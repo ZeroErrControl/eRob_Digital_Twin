@@ -1,0 +1,137 @@
+# eRob 关节模组数字孪生（eRob Digital Twin）
+
+**[English](README.md)** | **简体中文**
+
+面向 ZeroErr（零差云控）eRob 系列机器人关节模组的纯物理机理数字孪生仿真、参数体系与标准协议（CANopen / EtherCAT）通信工程包。
+
+所有型号与六轴整臂共用同一套闭环仿真架构：**20 kHz 伺服电流环 + 40 kHz 耦合机械 / 34-DOF 柔性 Newton 动力学**，包含波发生器 O2/O4 连续齿廓运动学、单边齿隙接触、多支路 HMS 预滑移滞回、广义 Maxwell 黏弹性松弛、内部动态柔度、高速输入端/低速输出端双端润滑脂剪切稀化流变以及四象限载荷相关啮合摩擦。支持量产模组的**位置（1）、速度（2）、电流（3）**三种闭环控制模式，并在仿真结果中自动计算区间能量积分**机电效率（电压电流输入 → 对外有用机械功输出）**。
+
+**适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **5 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`、`eRob110-120 V4`、`eRob110-120 V6`）；其余 39 份各缺 18 项基础物理参数（详见 [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) 与 [能力与待补项.md](能力与待补项.md)）。
+
+> 想把零差关节装进自己的 **NVIDIA Isaac Sim** 机器人场景做装配检查与法兰试转？请参阅独立指南：[在 Isaac Sim 中使用 eRob110I V6](Isaac-Sim-110_zh.md) · [零差 Hugging Face 公开 SimReady 资产（1.0.2）](https://huggingface.co/datasets/zeroerr/simready-erob)
+
+---
+
+## 快速开始
+
+### 1. 环境准备
+
+- 推荐环境：64 位 Windows，Python 3.11+（已在 Windows x64 / Python 3.14 实测通过，需包含 Tkinter）。
+- 在仓库根目录安装运行依赖：
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 2. 启动桌面工程台
+
+- **完整桌面入口**（单关节仿真 + 实体模组状态监控 + 整臂 Newton 示例）：
+  ```bash
+  python 打开产品.pyw
+  ```
+- **独立单关节工程台**：
+  ```bash
+  python 单关节工作台.pyw
+  ```
+  支持预设型号与六轴示例标定轴（J1～J6）切换、6 种标准激励波形、伺服三环 PID 与滤波器调整、分级机理参数编辑、基线 A/B 波形叠绘、8 项工程 KPI（含 `机电效率 η`）以及参数 JSON 导入/导出。首次运行会在本目录 `.cache/` 下自动编译缓存 Numba 内核。
+  > 提示：桌面界面默认加载六轴示例标定轴 `J1 (erob110_120)`（V4）；如需演示或测试 `eRob110-120 V6`，请在预设下拉框中选择 `标准型号 · erob110_120_v6`。
+
+### 3. 本地 Python 脚本直接调用（纯离线，无需网络/Web API）
+
+数字孪生仿真完全在本机离线运行，无需联网或外部 API。除图形界面外，也可在本地 Python 脚本中直接导入 `engine.joint.simulate` 进行批量仿真：
+
+```python
+import numpy as np
+from engine.joint import OperatingCondition, simulate
+
+t = np.arange(20001) / 20000.0                 # 1.0 s @ 20 kHz
+ref = np.where(t >= 0.05, 1.0, 0.0)            # 1.0 rad/s 速度阶跃
+
+result = simulate(
+    ref,
+    t,
+    model_id="erob110_120_v6",
+    control_mode=2,                            # 1=位置(rad), 2=速度(rad/s), 3=电流(A)
+    condition=OperatingCondition(
+        additional_load_inertia_kg_m2=0.0,
+        gravity_torque_amplitude_nm=0.0,
+    ),
+    external_load_torque_nm=60.0,              # 恒定外载阻力矩 (N·m)
+    capture_fields=("omega_l", "iq", "tau_tr_l"),
+)
+
+eff = result.efficiency
+print(f"机电总效率: {eff.overall_efficiency * 100:.1f}%")
+print(f"电输入能: {eff.electrical_input_energy_j:.2f} J, "
+      f"对外机械功: {eff.mechanical_output_energy_j:.2f} J, "
+      f"绕组铜损: {eff.copper_loss_energy_j:.2f} J")
+```
+
+### 4. 运行六轴 Newton 轨迹示例
+
+在仓库根目录运行默认回放脚本，可复现「机甲」与「神奈川冲浪里」两幅六轴轨迹（J1～J3 为 eRob110T V4，J4～J6 为 eRob70T V4；按 800 Hz 组点评分，两例落笔平面 / 法向 RMS 分别为 **0.0400 / 0.0534 mm** 与 **0.0556 / 0.1047 mm**，六轴启停扭矩需求校核全部通过，详见 [examples/README.md](examples/README.md)）：
+
+```bash
+python examples/run_examples.py
+```
+
+### 5. AI 实机标准协议控制工具包
+
+面向 AI Agent 与命令行的实体模组发现、参数读写、运动控制与采集工具包位于 [communication/ai_control_toolkit/](communication/ai_control_toolkit/README.md)，与桌面端共用 `communication/reference/` 下的同一套量产固件 `X5072917X` 标准协议字典（CANopen 250 项 + EDS V1.5、EtherCAT 236 项 + ESI V3.2.0）：
+
+- **AI 技能入口规范**：[communication/ai_control_toolkit/SKILL.md](communication/ai_control_toolkit/SKILL.md)
+- **统一标准协议命令行入口**（CANopen / EtherCAT）：
+  ```bash
+  python communication/ai_control_toolkit/scripts/zeroerr.py detect
+  ```
+
+> 注：本公开版保留 CANopen / EtherCAT 标准协议、EDS/ESI 与驱动故障码字典；Windows 下使用 GCAN USB-CAN 适配器进行 CANopen 通信时，请按 [communication/vendor/README.md](communication/vendor/README.md) 从 GCAN 官网下载对应位数的运行库。Custom-CAN 专有协议资料与运行库不随公开仓库分发，可按客户申请另行提供。
+
+---
+
+## 在 NVIDIA SimReady 与 Isaac Sim 中使用 eRob110I V6
+
+本仓库的桌面软件侧重**单关节闭环曲线、机电效率与六轴 Newton 轨迹仿真**；如果你需要把零差关节装进自己的 **NVIDIA Isaac Sim** 三维机器人场景中做装配干涉与运动验证，请按以下两层路径使用：
+
+1. **免费公开 OpenUSD SimReady 资产（即装即转，CC BY 4.0）**：
+   - 在 [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) 搜索 `robot joint actuator` 找到 **ZeroErr**（或直接前往 [零差 Hugging Face 公开仓库 1.0.2](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) 下载刚体版与可动版）。
+   - 公开可动版采用标准 OpenUSD 通用位置驱动，提供对照实物修订的外壳材质、顶盖刻字与固定壳体试转示例（`examples/flange_check.usda`），已通过 Isaac Sim 6.1 PhysX 与 Newton 基准测试。完整装配步骤见 [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) 与 [1.0.2 测试结果](https://huggingface.co/datasets/zeroerr/simready-erob/blob/1e4a71dfe69e616565cc35d309d5a5657013d998/TEST_RESULTS.md)。
+2. **高保真带载评估与 Isaac Sim 闭环扩展**：
+   - 公开 OpenUSD 资产不包含本仓库的电机电流环与减速器摩擦/效率/回差求解。如需在 Isaac Sim 中按实际工件质量、质心与惯量评估跟踪误差和电流，零差可提供型号匹配的单轴带载试用与实测对照服务（基于本仓库最新求解器的 Isaac Sim 联动扩展将在完成同工况验证后持续补充）。[联系零差咨询工况或申请样机](https://zeroerr.cn/inquiry/)
+
+---
+
+## 目录结构
+
+所有索引路径见 [产品索引.json](产品索引.json)（全部相对本目录）：
+
+| 目录 / 文件 | 说明 |
+|---|---|
+| [README.md](README.md) · [README_zh.md](README_zh.md) | 英文与简体中文仓库主说明 |
+| [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | eRob110I V6 在 NVIDIA SimReady 与 Isaac Sim 中的中英文下载、装配与试转指南 |
+| [打开产品.pyw](打开产品.pyw) | 整包桌面主界面（单关节仿真 / 实体模组状态 / 产品资料与整臂示例） |
+| [单关节工作台.pyw](单关节工作台.pyw) | 独立单关节闭环仿真与参数调优工程台 |
+| [engine/](engine/模型说明.md) | 20 kHz / 40 kHz 单关节闭环内核（`joint.py`）、机电效率汇总（`runtime/efficiency.py`）与 34-DOF 柔性 Newton 六轴求解器（`arm.py`） |
+| [parameters/](parameters/models) | 44 份型号参数库与装机参数映射层（含双端流变阻尼与候选温度流变接口） |
+| [assembly/](assembly/robot.json) | 六轴示例机械臂装配定义（`robot.json`）、示例标定轴参数（`installed_axes.json`）与编码器坐标映射 |
+| [knowledge/](knowledge/参数通用性与标定分级.md) | 型号索引（`models.json`）、参数通用性与标定分级说明、使用诊断指南与待补参数清单 |
+| [mechanics/](mechanics/README.md) | 18 个结构型号 36 组质量/重心/法兰惯量数据、原厂安装与总装图纸及三维模型官网下载页 |
+| [communication/](communication/README.md) | CANopen / EtherCAT 标准协议字典、官方 EDS/ESI、报错码字典、GCAN 官网安装指引，以及 [AI 标准协议实机控制工具包](communication/ai_control_toolkit/SKILL.md) |
+| [examples/](examples/README.md) | Newton 六轴整臂轨迹规划、闭环优化与离线回放示例（机甲 / 海浪） |
+| [能力与待补项.md](能力与待补项.md) | 当前覆盖型号、功能边界与待补项说明 |
+| [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache-2.0 开源许可证与零差云控（ZeroErr）来源署名声明 |
+
+---
+
+## 说明与边界
+
+- **效率口径**：`SimulationResult.efficiency` 按三相 dq 互易折算电功率输入 $P_{\text{in,elec}} = c_{3\text{ph}} v_{q,\text{delay}} i_q$ 与扣除模组自身输出端内摩擦后的对外有用机械功率 $P_{\text{out,mech}}$ 做区间能量积分计算；含绕组铜损与全部机械传动阻尼损耗，不含电机铁损与驱动器开关损耗。
+- **参数标定与更多型号**：当前产品包暂不包含参数辨识脚本；参数通用性与标定分级见 [knowledge/参数通用性与标定分级.md](knowledge/参数通用性与标定分级.md)，后续将持续标定并增量更新型号参数集；如需关节参数帮助，请联系零差技术支持。
+- **量产多轴通信**：示例中提供的双图案用于离线轨迹规划与闭环仿真演示；量产模组实机多轴 CSP 请基于 CANopen 或 EtherCAT 同步周期构建主站通信，详见 [communication/README.md](communication/README.md)。
+
+---
+
+## 开源许可与来源说明
+
+- 本仓库代码、文档、参数集与示例采用 **[Apache License 2.0](LICENSE)** 开源发布。任何二次分发、修改、公开展示或项目集成，请遵守许可证条款并保留根目录 [NOTICE](NOTICE) 中的 **ZeroErr Control（零差云控）** 来源署名声明。
+- 托管于 Hugging Face 的公开 OpenUSD 模型（`zeroerr/simready-erob`）单独适用其自身的 CC BY 4.0 许可；第三方 Python 依赖及外部驱动（如 GCAN、Npcap）保留原权利方许可条款，详见 [communication/ai_control_toolkit/THIRD_PARTY.md](communication/ai_control_toolkit/THIRD_PARTY.md)。
