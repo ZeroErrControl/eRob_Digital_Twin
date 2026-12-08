@@ -1,0 +1,254 @@
+{
+  "description": "eRob T V4 规格与示例机械模型参数。扭矩按模组输出侧表示。",
+  "torque_assessment": {
+    "field": "start_stop_allowable_torque_Nm",
+    "official_label": "启停峰值扭矩",
+    "rule": "abs(required_output_torque_Nm) <= start_stop_allowable_torque_Nm"
+  },
+  "modules": {
+    "eRob110T_V4": {
+      "output_flange_tilt_stiffness_Nm_rad": 180000,
+      "mass_braked_kg": 4.49,
+      "mass_without_brake_kg": 4.31,
+      "motor_rotor_inertia_braked_kg_m2": 0.000285402,
+      "motor_rotor_inertia_without_brake_kg_m2": 0.000277434,
+      "rotor_inertia_original_unit": "g*mm^2; multiply by 1e-9 to obtain kg*m^2",
+      "ratios": {
+        "50": {
+          "rated_torque_Nm": 51,
+          "average_allowable_torque_Nm": 72,
+          "start_stop_allowable_torque_Nm": 127,
+          "instantaneous_max_allowable_torque_Nm": 242,
+          "output_speed_rpm_at_48V_rated_load": 60
+        },
+        "80": {
+          "rated_torque_Nm": 82,
+          "average_allowable_torque_Nm": 113,
+          "start_stop_allowable_torque_Nm": 178,
+          "instantaneous_max_allowable_torque_Nm": 332,
+          "output_speed_rpm_at_48V_rated_load": 37.5
+        },
+        "100": {
+          "rated_torque_Nm": 87,
+          "average_allowable_torque_Nm": 140,
+          "start_stop_allowable_torque_Nm": 204,
+          "instantaneous_max_allowable_torque_Nm": 369,
+          "output_speed_rpm_at_48V_rated_load": 30
+        },
+        "120": {
+          "rated_torque_Nm": 87,
+          "average_allowable_torque_Nm": 140,
+          "start_stop_allowable_torque_Nm": 217,
+          "instantaneous_max_allowable_torque_Nm": 395,
+          "output_speed_rpm_at_48V_rated_load": 25
+        },
+        "160": {
+          "rated_torque_Nm": 87,
+          "average_allowable_torque_Nm": 140,
+          "start_stop_allowable_torque_Nm": 229,
+          "instantaneous_max_allowable_torque_Nm": 408,
+          "output_speed_rpm_at_48V_rated_load": 18.75
+        }
+      },
+      "mass_properties": {
+        "braked": {
+          "model": "110TV4带刹车",
+          "mass_kg": 4.49,
+          "com_m": [
+            0.05908,
+            0.00409,
+            -2e-05
+          ],
+          "inertia_flange_kg_m2": [
+            [
+              0.00793228131,
+              0.00134031233,
+              -1.142388e-05
+            ],
+            [
+              0.00134031233,
+              0.02397933511,
+              1.69337e-06
+            ],
+            [
+              -1.142388e-05,
+              1.69337e-06,
+              0.02438053078
+            ]
+          ],
+          "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
+        },
+        "without_brake": {
+          "model": "110TV4无刹车",
+          "mass_kg": 4.31,
+          "com_m": [
+            0.05934,
+            0.00423,
+            -2e-05
+          ],
+          "inertia_flange_kg_m2": [
+            [
+              0.00785975257,
+              0.00134007048,
+              -1.160481e-05
+            ],
+            [
+              0.00134007048,
+              0.02358222433,
+              1.76647e-06
+            ],
+            [
+              -1.160481e-05,
+              1.76647e-06,
+              0.02398346129
+            ]
+          ],
+          "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
+        }
+      },
+      "output_frame_to_cad_rotation": [
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "eRob70T_V4": {
+      "output_flange_tilt_stiffness_Nm_rad": 86000,
+      "mass_braked_kg": 1.24,
+      "mass_without_brake_kg": 1.18,
+      "motor_rotor_inertia_braked_kg_m2": 5.0996e-05,
+      "motor_rotor_inertia_without_brake_kg_m2": 4.7767e-05,
+      "rotor_inertia_original_unit": "g*mm^2; multiply by 1e-9 to obtain kg*m^2",
+      "ratios": {
+        "50": {
+          "rated_torque_Nm": 7,
+          "average_allowable_torque_Nm": 9,
+          "start_stop_allowable_torque_Nm": 23,
+          "instantaneous_max_allowable_torque_Nm": 46,
+          "output_speed_rpm_at_48V_rated_load": 60
+        },
+        "80": {
+          "rated_torque_Nm": 10,
+          "average_allowable_torque_Nm": 14,
+          "start_stop_allowable_torque_Nm": 30,
+          "instantaneous_max_allowable_torque_Nm": 61,
+          "output_speed_rpm_at_48V_rated_load": 37.5
+        },
+        "100": {
+          "rated_torque_Nm": 10,
+          "average_allowable_torque_Nm": 14,
+          "start_stop_allowable_torque_Nm": 36,
+          "instantaneous_max_allowable_torque_Nm": 70,
+          "output_speed_rpm_at_48V_rated_load": 30
+        },
+        "120": {
+          "rated_torque_Nm": 10,
+          "average_allowable_torque_Nm": 14,
+          "start_stop_allowable_torque_Nm": 36,
+          "instantaneous_max_allowable_torque_Nm": 70,
+          "output_speed_rpm_at_48V_rated_load": 25
+        }
+      },
+      "mass_properties": {
+        "braked": {
+          "model": "70TV4带刹车",
+          "mass_kg": 1.24,
+          "com_m": [
+            0.03941,
+            -0.00267,
+            0.0
+          ],
+          "inertia_flange_kg_m2": [
+            [
+              0.00092143153,
+              -0.00014795618,
+              -5.7218e-07
+            ],
+            [
+              -0.00014795618,
+              0.00288292374,
+              4.6392e-07
+            ],
+            [
+              -5.7218e-07,
+              4.6392e-07,
+              0.00294128733
+            ]
+          ],
+          "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
+        },
+        "without_brake": {
+          "model": "70TV4无刹车",
+          "mass_kg": 1.18,
+          "com_m": [
+            0.04121,
+            0.00288,
+            -5e-05
+          ],
+          "inertia_flange_kg_m2": [
+            [
+              0.00089505102,
+              0.00015215888,
+              -3.80548e-06
+            ],
+            [
+              0.00015215888,
+              0.0029586531,
+              1.2134e-06
+            ],
+            [
+              -3.80548e-06,
+              1.2134e-06,
+              0.00301752204
+            ]
+          ],
+          "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
+        }
+      },
+      "output_frame_to_cad_rotation": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          -1,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "robot_selection": {
+    "J1_J3": {
+      "module": "eRob110T_V4",
+      "gear_ratio": 120,
+      "braked": true
+    },
+    "J4_J6": {
+      "module": "eRob70T_V4",
+      "gear_ratio": 100,
+      "braked": true
+    }
+  },
+  "inertia_note": "电机转子惯量用于电机轴，整模组的输出法兰惯量用于装配。两者按各自坐标和参考点使用。",
+  "output_flange_tilt_model": "输出法兰在垂直于输出轴的两个方向采用相同弯矩转角刚度，转动中心取法兰原点。此值为整臂仿真设置。",
+  "mass_property_frame": "质量张量以输出法兰端面中心为原点。X 沿芯轴，Y 沿安装底座方向，Z 按右手定则。"
+}

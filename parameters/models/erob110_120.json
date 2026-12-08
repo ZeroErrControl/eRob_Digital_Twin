@@ -1,0 +1,347 @@
+{
+  "schema_version": 2,
+  "parameter_set_version": 17,
+  "output_contract_version": 2,
+  "default_output_profile": "standard",
+  "model_id": "erob110_120",
+  "display_name": "eRob110-120 V4",
+  "configuration_id": null,
+  "runtime_id": "two_inertia_hms_v1",
+  "controller": {
+    "current_kp": 105,
+    "current_ki": 20,
+    "velocity_kp": 2800,
+    "velocity_ki": 70,
+    "position_kp": 600
+  },
+  "parameters": {
+    "phys": {
+      "Vdc": 48,
+      "Kt": 0.131,
+      "current_to_torque_gain_scale": 0.813,
+      "Jm": 0.000265243839007207,
+      "Jl": 0.000795731517021621,
+      "Bm": 0.00149,
+      "Bl": 0.81,
+      "N": 120,
+      "Nkin": 121,
+      "TauG": 0,
+      "theta_l0": 0,
+      "L": 0.00019066169656039084,
+      "R": 0.097,
+      "pole_pairs": 8,
+      "psi_f": 0.007757983172275077
+    },
+    "trans": {
+      "relaxation": {
+        "tau_s": 0.0,
+        "stiffness_Nm_per_rad": 0.0
+      },
+      "spring": {
+        "type": "asym_pwl3",
+        "k1_positive": 56178.13238719289,
+        "k1_negative": 40634.05351235851,
+        "k2_positive": 83594.43535746535,
+        "k2_negative": 75000.36891503556,
+        "k3_positive": 83594.43535746535,
+        "k3_negative": 87688.24936142417,
+        "h1_positive": 0.0014322085029471834,
+        "h2_positive": 0.0019444873042726402,
+        "h1_negative": 0.001242239812845867,
+        "h2_negative": 0.001976179961541884,
+        "h1": 0.0013372241578965252,
+        "h2": 0.001960333632907262,
+        "k1": 48406.0929497757,
+        "k0": 85641.34235944477,
+        "h0": 0.001960333632907262,
+        "speed_gain": {
+          "enable": true,
+          "encoder_counts_per_rev": 524288,
+          "speed_count_s": [
+            10000.0,
+            30000.0,
+            50000.0,
+            70000.0,
+            100000.0,
+            110000.0,
+            120000.0,
+            130000.0,
+            140000.0,
+            150000.0,
+            160000.0,
+            170000.0
+          ],
+          "gain": [
+            1.0,
+            1.00561,
+            1.01485,
+            1.02144,
+            1.02994,
+            1.04056,
+            1.04843,
+            1.05367,
+            1.05747,
+            1.06046,
+            1.06576,
+            1.06555
+          ],
+          "source": "dual_encoder_speed_gain"
+        }
+      },
+      "hms": {
+        "enable": true,
+        "j": [
+          428152.00685704773
+        ],
+        "W": [
+          5.0
+        ],
+        "r": [
+          1.1678095442559516e-05
+        ]
+      },
+      "backlash": {
+        "enable": true,
+        "total_gap_rad": 2.42406840554768e-05,
+        "substeps": 4
+      }
+    },
+    "fric": {
+      "m": {
+        "Tc": 0.07086802532754652,
+        "Ts": 0.08504163039305583,
+        "ws": 1,
+        "p": 1.5,
+        "w_eps": 0.1,
+        "low_speed_boost": 0.122,
+        "low_speed_ws": 1000000000000.0,
+        "low_speed_p": 1.0,
+        "low_speed_w_eps": 38.72
+      },
+      "l": {
+        "Tc": 0.11594117390464867,
+        "Ts": 0.1391294086855784,
+        "ws": 0.5,
+        "p": 1.5,
+        "w_eps": 0.1,
+        "low_speed_boost": 0.535,
+        "low_speed_ws": 1000000000000.0,
+        "low_speed_p": 1.0,
+        "low_speed_w_eps": 0.32
+      }
+    },
+    "sim": {
+      "Fs": 20000,
+      "event_substeps": 2
+    },
+    "delay": {
+      "i": 5e-05,
+      "w": 0.00015,
+      "theta": 0.00015
+    },
+    "filt": {
+      "fc_fb": 800,
+      "zeta_fb_pct": 60,
+      "fc_out": 600,
+      "zeta_out_pct": 80,
+      "fc_ff": 300,
+      "zeta_ff_pct": 60,
+      "FF_pct": 100
+    },
+    "ffcur": {
+      "enable": true,
+      "fc_posref": 300,
+      "zeta_posref_pct": 60,
+      "Kff_vel": 0,
+      "Kff_acc": 0,
+      "torque_offset_current_A": 0
+    },
+    "lim": {
+      "uImax": 23.28,
+      "iWmax": 30.025,
+      "IqMax": 30.025
+    },
+    "enc": {
+      "bits_m": 17,
+      "bits_l": 19,
+      "rep_arcsec_m": 10,
+      "rep_arcsec_l": 2,
+      "rho_rep_m": 0.99,
+      "rho_rep_l": 0.99
+    },
+    "obs": {
+      "menc_o1_enable": false,
+      "menc_o1_sin_rad": null,
+      "menc_o1_cos_rad": null,
+      "menc_o16_enable": false,
+      "menc_o16_phase_rad": null,
+      "menc_o16_base_rad": null,
+      "menc_o16_load_phase_cos_rad": null,
+      "menc_o16_load_phase_sin_rad": null,
+      "menc_o16_load_phase_zero_rad": null,
+      "menc_o16_low_speed_gain_rad": null,
+      "menc_o16_low_speed_decay_count_s": null,
+      "menc_o16_load_abs_gain_rad": null,
+      "menc_o16_load_signed_gain_rad": null,
+      "menc_o16_load_state_decay_count_s": null,
+      "menc_o16_load_torque_scale_Nm": null
+    },
+    "load_o16": {
+      "enable": false,
+      "gain": null,
+      "phase_rad": null,
+      "theta_source": "motor",
+      "source": "tau_load_abs"
+    },
+    "order2_mesh_energy": {
+      "enable": true,
+      "rest_error_amp_rad": 0.00012291226351973786,
+      "rest_error_phase_rad": 1.2439190681081698,
+      "rest_error_abs_sin_rad_per_Nm": -9.639615978786331e-08,
+      "rest_error_abs_cos_rad_per_Nm": -1.5543763136317935e-06,
+      "rest_error_gravity_weight": 2.3154453774731105,
+      "stiffness_mod_depth": 0.0,
+      "stiffness_phase_rad": 2.1311629116152297,
+      "damping_Nm_s_per_rad": 428.87644772953655,
+      "bulk_damping_Nm_s_per_rad": 0.0,
+      "local_hms_enable": false,
+      "backbone_rest_error_enable": true,
+      "relative_mesh_phase": true,
+      "rest_error_o4_sin_rad": 0.0,
+      "rest_error_o4_cos_rad": 0.0
+    },
+    "order2_flex_series": {
+      "enable": true,
+      "incremental_about_quasistatic": true,
+      "inertance_kg_m2": 1.0,
+      "stiffness_neg_Nm_per_rad": 353296.36331125477,
+      "damping_neg_Nm_s_per_rad": 367.5280362530603,
+      "stiffness_pos_Nm_per_rad": 353296.36331125477,
+      "damping_pos_Nm_s_per_rad": 367.5280362530603,
+      "side_span_Nm": 5.0,
+      "source_neg_sin_rad_per_Nm": 0.0,
+      "source_neg_cos_rad_per_Nm": 0.0,
+      "source_pos_sin_rad_per_Nm": 0.0,
+      "source_pos_cos_rad_per_Nm": 0.0,
+      "alignment_power": 2.0,
+      "alignment_floor": 1.0,
+      "relative_mesh_phase": true,
+      "direction_speed_span_rad_s": 0.01,
+      "neutral_stiffness_multiplier": 1.0,
+      "low_load_frequency_gain": 0.0,
+      "low_load_torque_scale_Nm": 50.0,
+      "force_neg_sin_ratio": 0.0,
+      "force_neg_cos_ratio": 0.0,
+      "force_pos_sin_ratio": 0.0,
+      "force_pos_cos_ratio": 0.0,
+      "force_neg_sin_dir_ratio": 0.0,
+      "force_neg_cos_dir_ratio": 0.0,
+      "force_pos_sin_dir_ratio": 0.0,
+      "force_pos_cos_dir_ratio": 0.0,
+      "load_share_torque_Nm": 1e+30,
+      "load_share_onset_Nm": 0.0,
+      "load_transition_onset_Nm": 50.0,
+      "load_transition_span_Nm": 10.0,
+      "force_neg_sin_load_ratio": 0.0,
+      "force_neg_cos_load_ratio": 0.0,
+      "force_pos_sin_load_ratio": 0.0,
+      "force_pos_cos_load_ratio": 0.0,
+      "force_neg_sin_dir_load_ratio": 0.0,
+      "force_neg_cos_dir_load_ratio": 0.0,
+      "force_pos_cos_dir_load_ratio": 0.0,
+      "force_pos_sin_dir_load_ratio": 0.0,
+      "envelope_recruitment_enable": false,
+      "envelope_force_floor": 0.0,
+      "envelope_onset_Nm": 25.0,
+      "envelope_span_Nm": 5.0,
+      "envelope_charge_tau_s": 0.2,
+      "envelope_release_tau_s": 15.0,
+      "envelope_low_sin_ratio": 0.0,
+      "envelope_low_cos_ratio": 0.0
+    },
+    "order2_contact": {
+      "enable": false,
+      "mode": "te",
+      "source_amp_rad": 8.625724200256244e-06,
+      "phase_rad": 0.05657283921399293,
+      "noload_source_sin_rad": 3.982821114183651e-05,
+      "noload_source_cos_rad": 8.245314711511155e-05,
+      "source_recruitment_onset_Nm": 30.0,
+      "source_recruitment_span_Nm": 3.0,
+      "k0": 1.0,
+      "c0": 0.0
+    },
+    "order2_wg_potential": {
+      "enable": false,
+      "fixed_sin_torque_Nm": -0.0034474438883430854,
+      "fixed_cos_torque_Nm": 0.0016511874975237088,
+      "noload_fixed_sin_torque_Nm": -0.0014560097448388333,
+      "noload_fixed_cos_torque_Nm": 0.0018630223516076195,
+      "relative_sin_torque_Nm": -0.001328734460682368,
+      "relative_cos_torque_Nm": -0.001491178778660717,
+      "relative_loss_sin_torque_Nm": -0.00229212933966023,
+      "relative_loss_cos_torque_Nm": 0.0012282269270606995,
+      "relative_loss_speed_eps_rad_s": 0.1,
+      "load_sin_torque_Nm": 0.0,
+      "load_cos_torque_Nm": 0.0,
+      "load_scale_Nm": 50.0,
+      "coordinate_law_enable": false,
+      "loss_enable": false
+    },
+    "wbias": {
+      "value": 0
+    },
+    "velavg": {
+      "enable": false,
+      "a_time": 0.001,
+      "b": 1
+    },
+    "module_body": {
+      "model": "110TV4带刹车",
+      "mass_kg": 4.49,
+      "com_m": [
+        0.05908,
+        0.00409,
+        -2e-05
+      ],
+      "inertia_flange_kg_m2": [
+        [
+          0.00793228131,
+          0.00134031233,
+          -1.142388e-05
+        ],
+        [
+          0.00134031233,
+          0.02397933511,
+          1.69337e-06
+        ],
+        [
+          -1.142388e-05,
+          1.69337e-06,
+          0.02438053078
+        ]
+      ],
+      "frame": "output_flange_X_shaft_Y_base_Z_right_handed",
+      "source": "mechanics/docs/官网全型号质量统计.xlsx"
+    },
+    "harmonic_mechanics": {
+      "enable": true,
+      "relaxation_branches": [],
+      "compliance_modes": [],
+      "mesh_quadrant_loss": {
+        "mu_sym": 0.125,
+        "mu_quad": 0.0,
+        "preload_Nm": 16.0,
+        "speed_eps_rad_s": 3.0,
+        "power_scale_W": 8.0
+      }
+    },
+    "thermal_compensation_candidate": {
+      "status": "candidate",
+      "enable": false,
+      "t_ref_C": 27.0,
+      "gamma_eta_per_K": 0.022,
+      "alpha_kt_per_K": -0.0011
+    }
+  }
+}

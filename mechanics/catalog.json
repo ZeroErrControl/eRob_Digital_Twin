@@ -1,0 +1,1651 @@
+{
+  "frame": "Manufacturer output frame: flange-face centre, X along shaft; T housing Y along mounting base.",
+  "body_properties": {
+    "70FV3": {
+      "braked": {
+        "mass_kg": 0.83,
+        "com_m": [
+          0.0296,
+          0.00015,
+          1e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00053226427,
+            6.43751e-06,
+            5.7051e-07
+          ],
+          [
+            6.43751e-06,
+            0.00128073698,
+            -7.9591e-07
+          ],
+          [
+            5.7051e-07,
+            -7.9591e-07,
+            0.00127748284
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 0.77,
+        "com_m": [
+          0.03004,
+          0.00019,
+          1e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00052005443,
+            7.98394e-06,
+            3.0934e-07
+          ],
+          [
+            7.98394e-06,
+            0.00125193835,
+            -7.7358e-07
+          ],
+          [
+            3.0934e-07,
+            -7.7358e-07,
+            0.0012491007
+          ]
+        ]
+      }
+    },
+    "70IV4": {
+      "braked": {
+        "mass_kg": 0.93,
+        "com_m": [
+          0.03577,
+          0.00012,
+          -0.00015
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00057551024,
+            6.75612e-06,
+            -8.73043e-06
+          ],
+          [
+            6.75612e-06,
+            0.00182995527,
+            1.61698e-06
+          ],
+          [
+            -8.73043e-06,
+            1.61698e-06,
+            0.00183082
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 0.87,
+        "com_m": [
+          0.03593,
+          0.00013,
+          -0.00017
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00055391993,
+            6.82043e-06,
+            -8.79733e-06
+          ],
+          [
+            6.82043e-06,
+            0.00174521729,
+            1.58328e-06
+          ],
+          [
+            -8.79733e-06,
+            1.58328e-06,
+            0.00174608013
+          ]
+        ]
+      }
+    },
+    "70IV5": {
+      "braked": {
+        "mass_kg": 0.88,
+        "com_m": [
+          0.03215,
+          5e-05,
+          -0.00024
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00053762606,
+            4.9567e-07,
+            -1.204124e-05
+          ],
+          [
+            4.9567e-07,
+            0.00148353864,
+            -1.05002e-06
+          ],
+          [
+            -1.204124e-05,
+            -1.05002e-06,
+            0.00148615973
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 0.82,
+        "com_m": [
+          0.03194,
+          -7e-05,
+          -0.00017
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.0005268449,
+            -3.5168e-06,
+            -8.94856e-06
+          ],
+          [
+            -3.5168e-06,
+            0.00141270485,
+            9.007e-08
+          ],
+          [
+            -8.94856e-06,
+            9.007e-08,
+            0.00141363492
+          ]
+        ]
+      }
+    },
+    "70TV4": {
+      "braked": {
+        "mass_kg": 1.24,
+        "com_m": [
+          0.03941,
+          -0.00267,
+          0.0
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00092143153,
+            -0.00014795618,
+            -5.7218e-07
+          ],
+          [
+            -0.00014795618,
+            0.00288292374,
+            4.6392e-07
+          ],
+          [
+            -5.7218e-07,
+            4.6392e-07,
+            0.00294128733
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.18,
+        "com_m": [
+          0.04121,
+          0.00288,
+          -5e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00089505102,
+            0.00015215888,
+            -3.80548e-06
+          ],
+          [
+            0.00015215888,
+            0.0029586531,
+            1.2134e-06
+          ],
+          [
+            -3.80548e-06,
+            1.2134e-06,
+            0.00301752204
+          ]
+        ]
+      }
+    },
+    "80FV4": {
+      "braked": {
+        "mass_kg": 0.95,
+        "com_m": [
+          0.02579,
+          0.0003,
+          -3e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00078343655,
+            1.388477e-05,
+            -1.17772e-06
+          ],
+          [
+            1.388477e-05,
+            0.00120885648,
+            4.6763e-07
+          ],
+          [
+            -1.17772e-06,
+            4.6763e-07,
+            0.00121834389
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 0.89,
+        "com_m": [
+          0.0256,
+          0.00032,
+          -3e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00076560749,
+            1.374227e-05,
+            -1.192e-06
+          ],
+          [
+            1.374227e-05,
+            0.00114938233,
+            4.5147e-07
+          ],
+          [
+            -1.192e-06,
+            4.5147e-07,
+            0.00115894253
+          ]
+        ]
+      }
+    },
+    "80IV5": {
+      "braked": {
+        "mass_kg": 1.25,
+        "com_m": [
+          0.0361,
+          0.00011,
+          -7e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.0009179111,
+            9.58938e-06,
+            -6.18557e-06
+          ],
+          [
+            9.58938e-06,
+            0.00265493167,
+            1.24683e-06
+          ],
+          [
+            -6.18557e-06,
+            1.24683e-06,
+            0.00265362615
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.19,
+        "com_m": [
+          0.03614,
+          0.00012,
+          -7e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00089692843,
+            9.7527e-06,
+            -5.97424e-06
+          ],
+          [
+            9.7527e-06,
+            0.00256645056,
+            1.33617e-06
+          ],
+          [
+            -5.97424e-06,
+            1.33617e-06,
+            0.00256509778
+          ]
+        ]
+      }
+    },
+    "80IV6": {
+      "braked": {
+        "mass_kg": 1.09,
+        "com_m": [
+          0.03001,
+          -0.00014,
+          1e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00087428652,
+            -7.55425e-06,
+            6.3114e-07
+          ],
+          [
+            -7.55425e-06,
+            0.0016853777,
+            -8.5957e-07
+          ],
+          [
+            6.3114e-07,
+            -8.5957e-07,
+            0.001680663
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.03,
+        "com_m": [
+          0.02954,
+          -8e-05,
+          8e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.0008828622,
+            -4.48928e-06,
+            4.95293e-06
+          ],
+          [
+            -4.48928e-06,
+            0.00162928594,
+            1.9169e-07
+          ],
+          [
+            4.95293e-06,
+            1.9169e-07,
+            0.00162662195
+          ]
+        ]
+      }
+    },
+    "80TV5": {
+      "braked": {
+        "mass_kg": 1.94,
+        "com_m": [
+          0.04359,
+          0.00254,
+          0.0
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00185075206,
+            0.00024850424,
+            1.53039e-06
+          ],
+          [
+            0.00024850424,
+            0.00559079239,
+            -2.6371e-07
+          ],
+          [
+            1.53039e-06,
+            -2.6371e-07,
+            0.00567295114
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.88,
+        "com_m": [
+          0.04433,
+          0.00264,
+          0.0
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00181772451,
+            0.00024706043,
+            -2.828e-08
+          ],
+          [
+            0.00024706043,
+            0.00549853375,
+            -2.1431e-07
+          ],
+          [
+            -2.828e-08,
+            -2.1431e-07,
+            0.00558518547
+          ]
+        ]
+      }
+    },
+    "90IV3": {
+      "braked": {
+        "mass_kg": 1.87,
+        "com_m": [
+          0.041816,
+          5.3e-05,
+          -9e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00182846,
+            7.948e-06,
+            -1.274e-05
+          ],
+          [
+            7.948e-06,
+            0.005351397,
+            1.98e-06
+          ],
+          [
+            -1.274e-05,
+            1.98e-06,
+            0.005352981
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.75,
+        "com_m": [
+          0.042062,
+          5.5e-05,
+          -9.3e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00175562,
+            7.871e-06,
+            -1.2505e-05
+          ],
+          [
+            7.871e-06,
+            0.005104739,
+            1.923e-06
+          ],
+          [
+            -1.2505e-05,
+            1.923e-06,
+            0.005106169
+          ]
+        ]
+      }
+    },
+    "90IV6": {
+      "braked": {
+        "mass_kg": 1.639,
+        "com_m": [
+          0.0355,
+          8.3e-05,
+          6.3e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.001712965103,
+            1.1206837e-05,
+            1.0053431e-05
+          ],
+          [
+            1.1206837e-05,
+            0.003633827048,
+            6.38521e-07
+          ],
+          [
+            1.0053431e-05,
+            6.38521e-07,
+            0.003636388207
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 1.506,
+        "com_m": [
+          0.035258,
+          0.000125,
+          5.5e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.0016118962,
+            1.284286e-05,
+            9.153623e-06
+          ],
+          [
+            1.284286e-05,
+            0.00333247013,
+            6.81696e-07
+          ],
+          [
+            9.153623e-06,
+            6.81696e-07,
+            0.003338675857
+          ]
+        ]
+      }
+    },
+    "90TV3": {
+      "braked": {
+        "mass_kg": 2.6,
+        "com_m": [
+          0.04838,
+          0.00294,
+          2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00323135607,
+            0.00044805478,
+            -6.5567e-07
+          ],
+          [
+            0.00044805478,
+            0.00960757693,
+            -2.35984e-06
+          ],
+          [
+            -6.5567e-07,
+            -2.35984e-06,
+            0.00974677878
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 2.48,
+        "com_m": [
+          0.0487,
+          0.00311,
+          2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00315959303,
+            0.00044826152,
+            -8.6897e-07
+          ],
+          [
+            0.00044826152,
+            0.00932141036,
+            -2.46652e-06
+          ],
+          [
+            -8.6897e-07,
+            -2.46652e-06,
+            0.00946060734
+          ]
+        ]
+      }
+    },
+    "110IV4": {
+      "braked": {
+        "mass_kg": 3.06,
+        "com_m": [
+          0.047717,
+          2.3e-05,
+          6.7e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.003903858,
+            5.106e-06,
+            1.6328e-05
+          ],
+          [
+            5.106e-06,
+            0.011433582,
+            -1.337e-06
+          ],
+          [
+            1.6328e-05,
+            -1.337e-06,
+            0.011438857
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 2.88,
+        "com_m": [
+          0.047865,
+          2.4e-05,
+          6.8e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.003831329,
+            5.073e-06,
+            1.6071e-05
+          ],
+          [
+            5.073e-06,
+            0.011120578,
+            -1.318e-06
+          ],
+          [
+            1.6071e-05,
+            -1.318e-06,
+            0.011125705
+          ]
+        ]
+      }
+    },
+    "110IV6": {
+      "braked": {
+        "mass_kg": 2.68,
+        "com_m": [
+          0.0384,
+          2e-05,
+          -6e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00405423965,
+            -7.1437e-07,
+            -1.199409e-05
+          ],
+          [
+            -7.1437e-07,
+            0.00707455972,
+            -1.84572e-06
+          ],
+          [
+            -1.199409e-05,
+            -1.84572e-06,
+            0.00707616217
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 2.57,
+        "com_m": [
+          0.03806,
+          3e-05,
+          -6e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00398372416,
+            1.27636e-06,
+            -1.111094e-05
+          ],
+          [
+            1.27636e-06,
+            0.00677166207,
+            -1.40628e-06
+          ],
+          [
+            -1.111094e-05,
+            -1.40628e-06,
+            0.00677330932
+          ]
+        ]
+      }
+    },
+    "110TV4": {
+      "braked": {
+        "mass_kg": 4.49,
+        "com_m": [
+          0.05908,
+          0.00409,
+          -2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00793228131,
+            0.00134031233,
+            -1.142388e-05
+          ],
+          [
+            0.00134031233,
+            0.02397933511,
+            1.69337e-06
+          ],
+          [
+            -1.142388e-05,
+            1.69337e-06,
+            0.02438053078
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 4.31,
+        "com_m": [
+          0.05934,
+          0.00423,
+          -2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00785975257,
+            0.00134007048,
+            -1.160481e-05
+          ],
+          [
+            0.00134007048,
+            0.02358222433,
+            1.76647e-06
+          ],
+          [
+            -1.160481e-05,
+            1.76647e-06,
+            0.02398346129
+          ]
+        ]
+      }
+    },
+    "142IV4": {
+      "braked": {
+        "mass_kg": 6.7,
+        "com_m": [
+          0.061067,
+          -0.000162,
+          -0.00017
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.016917503,
+            -0.000128026,
+            -0.000136453
+          ],
+          [
+            -0.000128026,
+            0.041723532,
+            8.574e-06
+          ],
+          [
+            -0.000136453,
+            8.574e-06,
+            0.04166481
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 6.49,
+        "com_m": [
+          0.061216,
+          -0.000168,
+          -0.000176
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.016780319,
+            -0.000128335,
+            -0.000136569
+          ],
+          [
+            -0.000128335,
+            0.040969373,
+            8.627e-06
+          ],
+          [
+            -0.000136569,
+            8.627e-06,
+            0.040910769
+          ]
+        ]
+      }
+    },
+    "142TV4": {
+      "braked": {
+        "mass_kg": 8.22,
+        "com_m": [
+          0.06844,
+          0.0051,
+          -2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.02566534,
+            0.00367817,
+            -6.8e-07
+          ],
+          [
+            0.00367817,
+            0.06367652,
+            -3.18e-06
+          ],
+          [
+            -6.8e-07,
+            -3.18e-06,
+            0.06464911
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 8.01,
+        "com_m": [
+          0.06867,
+          0.00523,
+          -2e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.02552762,
+            0.00367845,
+            -4.8e-07
+          ],
+          [
+            0.00367845,
+            0.0628412,
+            -3.1e-06
+          ],
+          [
+            -4.8e-07,
+            -3.1e-06,
+            0.06381384
+          ]
+        ]
+      }
+    },
+    "170IV3": {
+      "braked": {
+        "mass_kg": 9.5,
+        "com_m": [
+          0.059526,
+          0.000114,
+          0.000149
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.031058,
+            0.000135,
+            0.000195
+          ],
+          [
+            0.000135,
+            0.061696,
+            -7e-06
+          ],
+          [
+            0.000195,
+            -7e-06,
+            0.061644
+          ]
+        ]
+      },
+      "without_brake": {
+        "mass_kg": 9.29,
+        "com_m": [
+          0.059397,
+          0.000116,
+          0.000152
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.030919,
+            0.000135,
+            0.000195
+          ],
+          [
+            0.000135,
+            0.06081,
+            -7e-06
+          ],
+          [
+            0.000195,
+            -7e-06,
+            0.060759
+          ]
+        ]
+      }
+    },
+    "70FV4": {
+      "braked": {
+        "mass_kg": 0.74,
+        "com_m": [
+          0.02532,
+          -8e-05,
+          6e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00046686042,
+            -1.87341e-06,
+            1.88351e-06
+          ],
+          [
+            -1.87341e-06,
+            0.00087737851,
+            5.2654e-07
+          ],
+          [
+            1.88351e-06,
+            5.2654e-07,
+            0.00087952073
+          ]
+        ],
+        "nominal_outer_diameter_mm": 70,
+        "nominal_length_mm": 60,
+        "source_documents": [
+          "eRob70FXXI-BXX-18CT_V4_MC2B.EX.XX.pdf",
+          "eRob70FXXI-BXX-18ET_V4_MC2B.EX.XX.pdf"
+        ],
+        "drawing_source": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_B_V4.zip"
+      },
+      "without_brake": {
+        "mass_kg": 0.63,
+        "com_m": [
+          0.02124,
+          -2e-05,
+          6e-05
+        ],
+        "inertia_flange_kg_m2": [
+          [
+            0.00040147998,
+            -4.5829e-07,
+            1.75407e-06
+          ],
+          [
+            -4.5829e-07,
+            0.00057412652,
+            8.8e-10
+          ],
+          [
+            1.75407e-06,
+            8.8e-10,
+            0.00057557054
+          ]
+        ],
+        "nominal_outer_diameter_mm": 70,
+        "nominal_length_mm": 51,
+        "source_documents": [
+          "eRob70FXXI-FXX-18CT_V4_MC2B.EX.XX.pdf",
+          "eRob70FXXI-FXX-18ET_V4_MC2B.EX.XX.pdf"
+        ],
+        "drawing_source": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_F_V4.zip"
+      }
+    }
+  },
+  "geometry": {
+    "70FV3": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18CX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18CX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18CX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18CX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18CX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18CX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18EX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18EX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18EX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18EX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/B/eRob70F%C3%97%C3%97I-B-XX-18EX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob70F××I-B-XX-18EX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18CX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18CX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18CX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18CX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18CX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18CX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18EX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18EX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18EX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18EX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70F/F/eRob70F%C3%97%C3%97I-F-XX-18EX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob70F××I-F-XX-18EX_V3_MC2A.BX.XX"
+      }
+    ],
+    "70IV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob70H××I-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18CX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob70H××I-XX-18CX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18CX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob70H××I-XX-18CX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18CX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob70H××I-XX-18CX_V4_MC2B.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob70H××I-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18EX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob70H××I-XX-18EX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18EX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob70H××I-XX-18EX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V4/eRob70H%C3%97%C3%97I-XX-18EX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob70H××I-XX-18EX_V4_MC2B.DX.XX"
+      }
+    ],
+    "70IV5": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V5/eRob70H%C3%97%C3%97I-XX-18CX_V5_MC2D.DX.XX.zip",
+        "drawing": "eRob70H××I-XX-18CX_V5_MC2D.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob70I/V5/eRob70H%C3%97%C3%97I-XX-18EX_V5_MC2D.DX.XX.zip",
+        "drawing": "eRob70H××I-XX-18EX_V5_MC2D.DX.XX"
+      }
+    ],
+    "70TV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob70T/V4/eRob70H%C3%97%C3%97T-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob70H××T-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob70T/V4/eRob70H%C3%97%C3%97T-XX-18CX_V4_MC2B.CX.XX.zip",
+        "drawing": "eRob70H××T-XX-18CX_V4_MC2B.CX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob70T/V4/eRob70H%C3%97%C3%97T-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob70H××T-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob70T/V4/eRob70H%C3%97%C3%97T-XX-18EX_V4_MC2B.CX.XX.zip",
+        "drawing": "eRob70H××T-XX-18EX_V4_MC2B.CX.XX"
+      }
+    ],
+    "80FV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80F/eRob80F_V4/eRob80FXXI-XX-18CX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob80FXXI-XX-18CX_V4_MC2B.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80F/eRob80F_V4/eRob80FXXI-XX-18EX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob80FXXI-XX-18EX_V4_MC2B.DX.XX"
+      }
+    ],
+    "80IV5": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18CX_V5_MC2D.9X.XX.zip",
+        "drawing": "eRob80H××I-XX-18CX_V5_MC2D.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18CX_V5_MC2D.AX.XX.zip",
+        "drawing": "eRob80H××I-XX-18CX_V5_MC2D.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18CX_V5_MC2D.BX.XX.zip",
+        "drawing": "eRob80H××I-XX-18CX_V5_MC2D.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18CX_V5_MC2D.DX.XX.zip",
+        "drawing": "eRob80H××I-XX-18CX_V5_MC2D.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18EX_V5_MC2D.9X.XX.zip",
+        "drawing": "eRob80H××I-XX-18EX_V5_MC2D.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18EX_V5_MC2D.AX.XX.zip",
+        "drawing": "eRob80H××I-XX-18EX_V5_MC2D.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18EX_V5_MC2D.BX.XX.zip",
+        "drawing": "eRob80H××I-XX-18EX_V5_MC2D.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V5/eRob80H%C3%97%C3%97I-XX-18EX_V5_MC2D.DX.XX.zip",
+        "drawing": "eRob80H××I-XX-18EX_V5_MC2D.DX.XX"
+      }
+    ],
+    "80IV6": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V6/eRob80HxxI-XX-18CX_V6_MC2E.EX.XX.zip",
+        "drawing": "eRob80HxxI-XX-18CX_V6_MC2E.EX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob80I/V6/eRob80HxxI-XX-18EX_V6_MC2E.EX.XX.zip",
+        "drawing": "eRob80HxxI-XX-18EX_V6_MC2E.EX.XX"
+      }
+    ],
+    "80TV5": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob80T/V5/eRob80H%C3%97%C3%97T-XX-18CX_V5_MC2D.9X.XX.zip",
+        "drawing": "eRob80H××T-XX-18CX_V5_MC2D.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob80T/V5/eRob80H%C3%97%C3%97T-XX-18CX_V5_MC2D.CX.XX.zip",
+        "drawing": "eRob80H××T-XX-18CX_V5_MC2D.CX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob80T/V5/eRob80H%C3%97%C3%97T-XX-18EX_V5_MC2D.9X.XX.zip",
+        "drawing": "eRob80H××T-XX-18EX_V5_MC2D.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob80T/V5/eRob80H%C3%97%C3%97T-XX-18EX_V5_MC2D.CX.XX.zip",
+        "drawing": "eRob80H××T-XX-18EX_V5_MC2D.CX.XX"
+      }
+    ],
+    "90IV3": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18CX_V3_MC1A.9X.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V3_MC1A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18CX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18CX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18CX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18CX_V3_MC2A.DX.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V3_MC2A.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18EX_V3_MC1A.9X.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V3_MC1A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18EX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18EX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18EX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V3/eRob90H%C3%97%C3%97I-XX-18EX_V3_MC2A.DX.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V3_MC2A.DX.XX"
+      }
+    ],
+    "90IV6": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V6/eRob90H%C3%97%C3%97I-XX-18CX_V6_MC2E.DX.XX.zip",
+        "drawing": "eRob90H××I-XX-18CX_V6_MC2E.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob90I/V6/eRob90H%C3%97%C3%97I-XX-18EX_V6_MC2E.DX.XX.zip",
+        "drawing": "eRob90H××I-XX-18EX_V6_MC2E.DX.XX"
+      }
+    ],
+    "90TV3": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18CX_V3_MC1A.9X.XX.zip",
+        "drawing": "eRob90H××T-XX-18CX_V3_MC1A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18CX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob90H××T-XX-18CX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18CX_V3_MC2A.CX.XX.zip",
+        "drawing": "eRob90H××T-XX-18CX_V3_MC2A.CX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18EX_V3_MC1A.9X.XX.zip",
+        "drawing": "eRob90H××T-XX-18EX_V3_MC1A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18EX_V3_MC2A.9X.XX.zip",
+        "drawing": "eRob90H××T-XX-18EX_V3_MC2A.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob90T/V3/eRob90H%C3%97%C3%97T-XX-18EX_V3_MC2A.CX.XX.zip",
+        "drawing": "eRob90H××T-XX-18EX_V3_MC2A.CX.XX"
+      }
+    ],
+    "110IV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18CX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18CX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18CX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V4_MC2B.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18EX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V4/eRob110H%C3%97%C3%97I-XX-18EX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V4_MC2B.DX.XX"
+      }
+    ],
+    "110IV6": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18CX_V6_MC2E.AX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V6_MC2E.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18CX_V6_MC2E.BX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V6_MC2E.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18CX_V6_MC2E.DX.XX.zip",
+        "drawing": "eRob110H××I-XX-18CX_V6_MC2E.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18EX_V6_MC2E.AX.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V6_MC2E.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18EX_V6_MC2E.BX.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V6_MC2E.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob110I/V6/eRob110H%C3%97%C3%97I-XX-18EX_V6_MC2E.DX.XX.zip",
+        "drawing": "eRob110H××I-XX-18EX_V6_MC2E.DX.XX"
+      }
+    ],
+    "110TV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob110H××T-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18CX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob110H××T-XX-18CX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18CX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob110H××T-XX-18CX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob110H××T-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18EX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob110H××T-XX-18EX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob110T/V4/eRob110H%C3%97%C3%97T-XX-18EX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob110H××T-XX-18EX_V4_MC2B.BX.XX"
+      }
+    ],
+    "142IV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob142H××I-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18CX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob142H××I-XX-18CX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18CX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob142H××I-XX-18CX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18CX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob142H××I-XX-18CX_V4_MC2B.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18CX_V4_MC2B.FX.XX.zip",
+        "drawing": "eRob142H××I-XX-18CX_V4_MC2B.FX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob142H××I-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18EX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob142H××I-XX-18EX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18EX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob142H××I-XX-18EX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18EX_V4_MC2B.DX.XX.zip",
+        "drawing": "eRob142H××I-XX-18EX_V4_MC2B.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob142I/V4/eRob142H%C3%97%C3%97I-XX-18EX_V4_MC2B.FX.XX.zip",
+        "drawing": "eRob142H××I-XX-18EX_V4_MC2B.FX.XX"
+      }
+    ],
+    "142TV4": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18CX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob142H××T-XX-18CX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18CX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob142H××T-XX-18CX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18CX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob142H××T-XX-18CX_V4_MC2B.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18EX_V4_MC2B.9X.XX.zip",
+        "drawing": "eRob142H××T-XX-18EX_V4_MC2B.9X.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18EX_V4_MC2B.AX.XX.zip",
+        "drawing": "eRob142H××T-XX-18EX_V4_MC2B.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobT/eRob142T/V4/eRob142H%C3%97%C3%97T-XX-18EX_V4_MC2B.BX.XX.zip",
+        "drawing": "eRob142H××T-XX-18EX_V4_MC2B.BX.XX"
+      }
+    ],
+    "170IV3": [
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18CX_V3_MC1A.AX.XX.zip",
+        "drawing": "eRob170H××I-XX-18CX_V3_MC1A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18CX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob170H××I-XX-18CX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18CX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob170H××I-XX-18CX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18CX_V3_MC2A.DX.XX.zip",
+        "drawing": "eRob170H××I-XX-18CX_V3_MC2A.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18CX_V3_MC2A.FX.XX.zip",
+        "drawing": "eRob170H××I-XX-18CX_V3_MC2A.FX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18EX_V3_MC1A.AX.XX.zip",
+        "drawing": "eRob170H××I-XX-18EX_V3_MC1A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18EX_V3_MC2A.AX.XX.zip",
+        "drawing": "eRob170H××I-XX-18EX_V3_MC2A.AX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18EX_V3_MC2A.BX.XX.zip",
+        "drawing": "eRob170H××I-XX-18EX_V3_MC2A.BX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18EX_V3_MC2A.DX.XX.zip",
+        "drawing": "eRob170H××I-XX-18EX_V3_MC2A.DX.XX"
+      },
+      {
+        "url": "https://www.zeroerr.cn/static/download/eRobI/eRob170I/V3/eRob170H%C3%97%C3%97I-XX-18EX_V3_MC2A.FX.XX.zip",
+        "drawing": "eRob170H××I-XX-18EX_V3_MC2A.FX.XX"
+      }
+    ],
+    "70FV4": [
+      {
+        "url": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_B_V4.zip",
+        "drawing": "eRob70FXXI-BXX-18CT_V4_MC2B.EX.XX"
+      },
+      {
+        "url": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_B_V4.zip",
+        "drawing": "eRob70FXXI-BXX-18ET_V4_MC2B.EX.XX"
+      },
+      {
+        "url": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_F_V4.zip",
+        "drawing": "eRob70FXXI-FXX-18CT_V4_MC2B.EX.XX"
+      },
+      {
+        "url": "https://download.zeroerr.cn/static/download/eRobI/eRob70F/eRob70F_V4/eRob70F_F_V4.zip",
+        "drawing": "eRob70FXXI-FXX-18ET_V4_MC2B.EX.XX"
+      }
+    ]
+  },
+  "step_measurements": {
+    "eRob110H××I-XX-18EX_V4_MC2B.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 737586.52,
+      "bounding_box_size_mm": [
+        110.0,
+        118.6,
+        110.0
+      ]
+    },
+    "eRob110H××I-XX-18EX_V6_MC2E.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 642447.2,
+      "bounding_box_size_mm": [
+        110.0,
+        83.6,
+        110.0
+      ]
+    },
+    "eRob110H××T-XX-18CX_V4_MC2B.BX.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 1107007.14,
+      "bounding_box_size_mm": [
+        116.0,
+        133.0,
+        147.476
+      ]
+    },
+    "eRob110H××T-XX-18EX_V4_MC2B.BX.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 1106337.42,
+      "bounding_box_size_mm": [
+        116.0,
+        133.0,
+        147.476
+      ]
+    },
+    "eRob142H××I-XX-18EX_V4_MC2B.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 1840096.69,
+      "bounding_box_size_mm": [
+        137.3,
+        142.0,
+        142.0
+      ]
+    },
+    "eRob142H××T-XX-18EX_V4_MC2B.9X.XX": {
+      "solid_occurrences": 9,
+      "closed_solid_volume_sum_mm3": 2378999.99,
+      "bounding_box_size_mm": [
+        148.0,
+        164.0,
+        162.959
+      ]
+    },
+    "eRob170H××I-XX-18EX_V3_MC2A.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 2472017.58,
+      "bounding_box_size_mm": [
+        148.3,
+        170.0,
+        170.0
+      ]
+    },
+    "eRob70F××I-B-XX-18EX_V3_MC2A.9X.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 214551.0,
+      "bounding_box_size_mm": [
+        71.1,
+        70.0,
+        70.0
+      ]
+    },
+    "eRob70F××I-F-XX-18EX_V3_MC2A.9X.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 184620.52,
+      "bounding_box_size_mm": [
+        63.8,
+        70.0,
+        70.0
+      ]
+    },
+    "eRob70H××I-XX-18EX_V4_MC2B.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 245267.61,
+      "bounding_box_size_mm": [
+        78.7,
+        70.0,
+        70.0
+      ]
+    },
+    "eRob70H××I-XX-18EX_V5_MC2D.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 229783.23,
+      "bounding_box_size_mm": [
+        74.4,
+        70.0,
+        70.0
+      ]
+    },
+    "eRob70H××T-XX-18CX_V4_MC2B.CX.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 324883.81,
+      "bounding_box_size_mm": [
+        73.0,
+        85.0,
+        98.479
+      ]
+    },
+    "eRob70H××T-XX-18EX_V4_MC2B.CX.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 323357.76,
+      "bounding_box_size_mm": [
+        73.0,
+        85.0,
+        98.479
+      ]
+    },
+    "eRob80FXXI-XX-18EX_V4_MC2B.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 249349.85,
+      "bounding_box_size_mm": [
+        60.8,
+        80.0,
+        80.0
+      ]
+    },
+    "eRob80H××I-XX-18EX_V5_MC2D.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 315012.58,
+      "bounding_box_size_mm": [
+        87.6,
+        80.0,
+        80.0
+      ]
+    },
+    "eRob80HxxI-XX-18EX_V6_MC2E.EX.XX": {
+      "solid_occurrences": 5,
+      "closed_solid_volume_sum_mm3": 271444.62,
+      "bounding_box_size_mm": [
+        67.5,
+        80.0,
+        80.0
+      ]
+    },
+    "eRob80H××T-XX-18EX_V5_MC2D.9X.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 474639.83,
+      "bounding_box_size_mm": [
+        85.0,
+        97.0,
+        111.809
+      ]
+    },
+    "eRob90H××I-XX-18EX_V3_MC2A.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 510550.28,
+      "bounding_box_size_mm": [
+        102.3,
+        90.0,
+        90.0
+      ]
+    },
+    "eRob90H××I-XX-18EX_V6_MC2E.DX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 424935.23,
+      "bounding_box_size_mm": [
+        79.0,
+        90.0,
+        90.0
+      ]
+    },
+    "eRob90H××T-XX-18EX_V3_MC1A.9X.XX": {
+      "solid_occurrences": 2,
+      "closed_solid_volume_sum_mm3": 705009.9,
+      "bounding_box_size_mm": [
+        96.0,
+        109.0,
+        120.801
+      ]
+    },
+    "eRob70FXXI-BXX-18CT_V4_MC2B.EX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 200858.51,
+      "bounding_box_size_mm": [
+        70.0,
+        63.4,
+        70.0
+      ]
+    },
+    "eRob70FXXI-BXX-18ET_V4_MC2B.EX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 201104.85,
+      "bounding_box_size_mm": [
+        70.0,
+        63.4,
+        70.0
+      ]
+    },
+    "eRob70FXXI-FXX-18CT_V4_MC2B.EX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 168832.78,
+      "bounding_box_size_mm": [
+        70.0,
+        54.4,
+        70.0
+      ]
+    },
+    "eRob70FXXI-FXX-18ET_V4_MC2B.EX.XX": {
+      "solid_occurrences": 1,
+      "closed_solid_volume_sum_mm3": 168113.79,
+      "bounding_box_size_mm": [
+        70.0,
+        54.4,
+        70.0
+      ]
+    }
+  },
+  "cad_downloads": {
+    "directory": "https://www.zeroerr.cn/download/eRob.html",
+    "reference_arm_5kg": "https://www.zeroerr.cn/d/file/arms/cn/20260522/5KG%E6%9C%BA%E6%A2%B0%E8%87%82%E5%9B%BE%E7%BA%B8%E6%A8%A1%E5%9E%8B.zip"
+  }
+}

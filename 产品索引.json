@@ -1,0 +1,53 @@
+{
+  "product": "eRob 关节模组数字孪生",
+  "release_date": "2026-12-08",
+  "paths_relative_to": "product_root",
+  "desktop": "打开产品.pyw",
+  "module_workbench": "单关节工作台.pyw",
+  "usage": "README.md",
+  "coverage": "能力与待补项.md",
+  "models": "knowledge/models.json",
+  "parameter_generality_guide": "knowledge/参数通用性与标定分级.md",
+  "parameter_classification": "knowledge/parameter_classification.json",
+  "installed_parameters": "assembly/installed_axes.json",
+  "mechanical_catalog": "mechanics/catalog.json",
+  "manual_pages": "knowledge/manual_pages.json",
+  "diagnostic_guide": "knowledge/使用与诊断.md",
+  "measurement_channels": "knowledge/signals.json",
+  "communication": {
+    "guide": "communication/README.md",
+    "canopen": "communication/reference/canopen.json",
+    "canopen_eds": "communication/reference/ZeroErr Driver_V1.5.eds",
+    "ethercat": "communication/reference/ethercat.json",
+    "ethercat_esi": "communication/reference/ZeroErr Driver_V3.2.0.xml",
+    "faults": "communication/reference/faults.json",
+    "gcan_driver_guide": "communication/vendor/README.md",
+    "official_manuals_url": "https://www.zeroerr.cn/download/eRob.html",
+    "firmware_baseline": "X5072917X",
+    "ai_control_toolkit": "communication/ai_control_toolkit",
+    "ai_skill": "communication/ai_control_toolkit/SKILL.md",
+    "ai_cli": "communication/ai_control_toolkit/scripts/zeroerr.py"
+  },
+  "newton_assembly": "assembly/robot.json",
+  "newton_integration": "engine/模型说明.md",
+  "example_workflow": "examples/README.md",
+  "examples": [
+    {
+      "name": "图案一 · 机甲",
+      "directory": "examples/pattern_1"
+    },
+    {
+      "name": "图案二 · 神奈川冲浪里连续白描",
+      "directory": "examples/pattern_2"
+    }
+  ],
+  "model_parameter_gaps": "knowledge/型号参数缺项.md",
+  "mechanical_variants": "mechanics/三维模型官网下载.html",
+  "release_revision": 24,
+  "control_modes": [
+    "位置",
+    "速度",
+    "电流"
+  ],
+  "efficiency_module": "engine/runtime/efficiency.py"
+}

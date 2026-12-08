@@ -1,0 +1,2591 @@
+{
+  "firmware": "X5072917X",
+  "manual_file": "eRob CANopen and EtherCAT 用户手册 v1.10（官方下载：https://www.zeroerr.cn/download/eRob.html）",
+  "channel_guide": {
+    "codes": "驱动器 ErrorCode（CANopen / EtherCAT 对象 0x603F:00），16 位十六进制。0x6041 状态字的故障位说明当前是否在故障状态。同码有多个定义时，先用 controller_code 对照同次故障的 ConFlt，再看 discrimination 中的硬件条件。",
+    "controller_codes": "控制器 ConFlt 故障码，十进制。",
+    "firmware_warning_codes": "驱动 WarnCode 告警码，十六进制。0 表示无告警。此版已确认上报 0xFF00～0xFF02，其余五个编号保留厂商定义，适用通道待确认。",
+    "canopen_emcy": "CANopen EMCY 报文的 16 位错误码，十六进制。",
+    "ethercat_al_status": "EtherCAT 从站 AL Status Code 寄存器 0x0134，16 位十六进制。",
+    "sdo_abort": "CANopen 或 EtherCAT CoE 的 32 位 SDO 中止码，十六进制。",
+    "manual_cases": "手册按 0x603F 编号提供的故障现象、可能原因、排查建议与原 PDF 页。"
+  },
+  "schema_notes": {
+    "manual_pdf_page": "从 1 开始的 PDF 文件页码。",
+    "controller_code": "同一故障对应的当前固件 ConFlt 十进制值。驱动与控制器的编号分别查表。",
+    "manual_can_modbus_decimal": "原厂 V1.10 手册中列出的 CAN/Modbus 十进制编号。与当前固件不同的条目另附 current_controller_decimal。"
+  },
+  "codes": {
+    "0x0000": [
+      {
+        "description_zh": "无驱动故障",
+        "manual_pdf_page": 125,
+        "controller_code": 0
+      }
+    ],
+    "0x2110": [
+      {
+        "description_zh": "输入侧短路或对地漏电"
+      }
+    ],
+    "0x2120": [
+      {
+        "description_zh": "输入侧对地漏电"
+      }
+    ],
+    "0x2121": [
+      {
+        "description_zh": "输入侧 L1 相对地漏电"
+      }
+    ],
+    "0x2122": [
+      {
+        "description_zh": "输入侧 L2 相对地漏电"
+      }
+    ],
+    "0x2123": [
+      {
+        "description_zh": "输入侧 L3 相对地漏电"
+      }
+    ],
+    "0x2130": [
+      {
+        "description_zh": "输入侧发生短路"
+      }
+    ],
+    "0x2131": [
+      {
+        "description_zh": "输入 L1 与 L2 相间短路"
+      }
+    ],
+    "0x2132": [
+      {
+        "description_zh": "输入 L2 与 L3 相间短路"
+      }
+    ],
+    "0x2133": [
+      {
+        "description_zh": "输入 L3 与 L1 相间短路"
+      }
+    ],
+    "0x2211": [
+      {
+        "description_zh": "驱动器电流通道 1 异常。"
+      }
+    ],
+    "0x2212": [
+      {
+        "description_zh": "驱动器电流通道 2 异常。"
+      }
+    ],
+    "0x2213": [
+      {
+        "description_zh": "斜坡运行期间过流"
+      }
+    ],
+    "0x2214": [
+      {
+        "description_zh": "电机实际电流超过过流关断设置",
+        "manual_pdf_page": 125,
+        "controller_code": 1016
+      }
+    ],
+    "0x2220": [
+      {
+        "description_zh": "驱动器内部持续过流"
+      }
+    ],
+    "0x2221": [
+      {
+        "description_zh": "驱动器内部第 1 路持续过流"
+      }
+    ],
+    "0x2222": [
+      {
+        "description_zh": "驱动器内部第 2 路持续过流"
+      }
+    ],
+    "0x2230": [
+      {
+        "description_zh": "驱动器内部短路或对地漏电"
+      }
+    ],
+    "0x2240": [
+      {
+        "description_zh": "驱动器内部对地漏电"
+      }
+    ],
+    "0x2250": [
+      {
+        "description_zh": "实测三相电流之和超过允许误差",
+        "manual_pdf_page": 126,
+        "controller_code": 6000
+      }
+    ],
+    "0x2310": [
+      {
+        "description_zh": "持续过流"
+      }
+    ],
+    "0x2311": [
+      {
+        "description_zh": "第 1 路持续过流"
+      }
+    ],
+    "0x2312": [
+      {
+        "description_zh": "第 2 路持续过流"
+      }
+    ],
+    "0x2320": [
+      {
+        "description_zh": "电机侧短路或对地漏电"
+      }
+    ],
+    "0x2330": [
+      {
+        "description_zh": "电机侧对地漏电"
+      }
+    ],
+    "0x2331": [
+      {
+        "description_zh": "电机 U 相对地漏电"
+      }
+    ],
+    "0x2332": [
+      {
+        "description_zh": "电机 V 相对地漏电"
+      }
+    ],
+    "0x2333": [
+      {
+        "description_zh": "电机 W 相对地漏电"
+      }
+    ],
+    "0x2340": [
+      {
+        "description_zh": "电机侧短路"
+      }
+    ],
+    "0x2341": [
+      {
+        "description_zh": "U 相电流超过关断限值",
+        "manual_pdf_page": 127,
+        "controller_code": 1013
+      }
+    ],
+    "0x2342": [
+      {
+        "description_zh": "V 相电流超过关断限值",
+        "manual_pdf_page": 128,
+        "controller_code": 1014
+      }
+    ],
+    "0x2343": [
+      {
+        "description_zh": "W 相电流超过关断限值",
+        "manual_pdf_page": 129,
+        "controller_code": 1015
+      }
+    ],
+    "0x2350": [
+      {
+        "description_zh": "I²t 热负荷超过故障限值"
+      }
+    ],
+    "0x2351": [
+      {
+        "description_zh": "I²t 热负荷达到告警等级"
+      }
+    ],
+    "0x3110": [
+      {
+        "description_zh": "交流电源输入过压"
+      }
+    ],
+    "0x3111": [
+      {
+        "description_zh": "电源输入 L1 相过压"
+      }
+    ],
+    "0x3112": [
+      {
+        "description_zh": "电源输入 L2 相过压"
+      }
+    ],
+    "0x3113": [
+      {
+        "description_zh": "电源输入 L3 相过压"
+      }
+    ],
+    "0x3120": [
+      {
+        "description_zh": "交流电源输入欠压"
+      }
+    ],
+    "0x3121": [
+      {
+        "description_zh": "电源输入 L1 相欠压"
+      }
+    ],
+    "0x3122": [
+      {
+        "description_zh": "电源输入 L2 相欠压"
+      }
+    ],
+    "0x3123": [
+      {
+        "description_zh": "电源输入 L3 相欠压"
+      }
+    ],
+    "0x3130": [
+      {
+        "description_zh": "输入电源缺相"
+      }
+    ],
+    "0x3131": [
+      {
+        "description_zh": "输入电源缺 L1 相"
+      }
+    ],
+    "0x3132": [
+      {
+        "description_zh": "输入电源缺 L2 相"
+      }
+    ],
+    "0x3133": [
+      {
+        "description_zh": "输入电源缺 L3 相"
+      }
+    ],
+    "0x3134": [
+      {
+        "description_zh": "输入电源相序异常"
+      }
+    ],
+    "0x3140": [
+      {
+        "description_zh": "电源频率异常"
+      }
+    ],
+    "0x3141": [
+      {
+        "description_zh": "电源频率过高"
+      }
+    ],
+    "0x3142": [
+      {
+        "description_zh": "电源频率过低"
+      }
+    ],
+    "0x3210": [
+      {
+        "description_zh": "直流母线过压",
+        "manual_pdf_page": 130,
+        "controller_code": 1008
+      }
+    ],
+    "0x3211": [
+      {
+        "description_zh": "第 1 路过压"
+      }
+    ],
+    "0x3212": [
+      {
+        "description_zh": "第 2 路过压"
+      }
+    ],
+    "0x3220": [
+      {
+        "description_zh": "直流母线欠压",
+        "manual_pdf_page": 130,
+        "controller_code": 1009
+      }
+    ],
+    "0x3221": [
+      {
+        "description_zh": "第 1 路欠压"
+      }
+    ],
+    "0x3222": [
+      {
+        "description_zh": "第 2 路欠压"
+      }
+    ],
+    "0x3230": [
+      {
+        "description_zh": "负载异常，具体部件需进一步排查。"
+      }
+    ],
+    "0x3310": [
+      {
+        "description_zh": "输出侧过压"
+      }
+    ],
+    "0x3311": [
+      {
+        "description_zh": "输出 U 相过压"
+      }
+    ],
+    "0x3312": [
+      {
+        "description_zh": "输出 V 相过压"
+      }
+    ],
+    "0x3313": [
+      {
+        "description_zh": "输出 W 相过压"
+      }
+    ],
+    "0x3320": [
+      {
+        "description_zh": "电枢回路异常"
+      }
+    ],
+    "0x3321": [
+      {
+        "description_zh": "电枢回路断路"
+      }
+    ],
+    "0x3330": [
+      {
+        "description_zh": "励磁回路异常"
+      }
+    ],
+    "0x3331": [
+      {
+        "description_zh": "励磁回路断路"
+      }
+    ],
+    "0x4110": [
+      {
+        "description_zh": "驱动功率部分温度过高",
+        "manual_pdf_page": 132,
+        "controller_code": 1018
+      }
+    ],
+    "0x4120": [
+      {
+        "description_zh": "环境温度过低"
+      }
+    ],
+    "0x4130": [
+      {
+        "description_zh": "进风温度异常"
+      }
+    ],
+    "0x4140": [
+      {
+        "description_zh": "出风温度异常"
+      }
+    ],
+    "0x4210": [
+      {
+        "description_zh": "设备内部温度过高"
+      }
+    ],
+    "0x4220": [
+      {
+        "description_zh": "设备内部温度过低"
+      }
+    ],
+    "0x4300": [
+      {
+        "description_zh": "驱动装置温度异常"
+      }
+    ],
+    "0x4310": [
+      {
+        "description_zh": "驱动装置温度过高"
+      }
+    ],
+    "0x4320": [
+      {
+        "description_zh": "驱动装置温度过低"
+      }
+    ],
+    "0x4400": [
+      {
+        "description_zh": "电源部分温度异常"
+      }
+    ],
+    "0x4410": [
+      {
+        "description_zh": "电源部分温度过高"
+      }
+    ],
+    "0x4420": [
+      {
+        "description_zh": "电源部分温度过低"
+      }
+    ],
+    "0x5100": [
+      {
+        "description_zh": "供电系统异常"
+      }
+    ],
+    "0x5110": [
+      {
+        "description_zh": "低压供电系统异常"
+      }
+    ],
+    "0x5111": [
+      {
+        "description_zh": "U1 供电轨 ±15 V 异常"
+      }
+    ],
+    "0x5112": [
+      {
+        "description_zh": "U2 供电轨 +24 V 异常"
+      }
+    ],
+    "0x5113": [
+      {
+        "description_zh": "U3 供电轨 +5 V 异常"
+      }
+    ],
+    "0x5114": [
+      {
+        "description_zh": "厂商定义的 U4 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5115": [
+      {
+        "description_zh": "厂商定义的 U5 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5116": [
+      {
+        "description_zh": "厂商定义的 U6 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5117": [
+      {
+        "description_zh": "厂商定义的 U7 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5118": [
+      {
+        "description_zh": "厂商定义的 U8 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5119": [
+      {
+        "description_zh": "厂商定义的 U9 供电轨异常，具体接点和阈值待厂商确认"
+      }
+    ],
+    "0x5120": [
+      {
+        "description_zh": "中间电路供电异常"
+      }
+    ],
+    "0x5210": [
+      {
+        "description_zh": "测量电路异常"
+      }
+    ],
+    "0x5220": [
+      {
+        "description_zh": "计算电路异常"
+      }
+    ],
+    "0x5300": [
+      {
+        "description_zh": "操作单元异常"
+      }
+    ],
+    "0x5400": [
+      {
+        "description_zh": "功率单元异常"
+      }
+    ],
+    "0x5410": [
+      {
+        "description_zh": "输出级异常"
+      }
+    ],
+    "0x5420": [
+      {
+        "description_zh": "斩波器异常"
+      }
+    ],
+    "0x5430": [
+      {
+        "description_zh": "输入级异常"
+      }
+    ],
+    "0x5440": [
+      {
+        "description_zh": "触点异常"
+      }
+    ],
+    "0x5441": [
+      {
+        "description_zh": "厂商定义的第 1 组触点异常，具体接点待厂商确认"
+      }
+    ],
+    "0x5442": [
+      {
+        "description_zh": "厂商定义的第 2 组触点异常，具体接点待厂商确认"
+      }
+    ],
+    "0x5443": [
+      {
+        "description_zh": "厂商定义的第 3 组触点异常，具体接点待厂商确认"
+      }
+    ],
+    "0x5444": [
+      {
+        "description_zh": "厂商定义的第 4 组触点异常，具体接点待厂商确认"
+      }
+    ],
+    "0x5445": [
+      {
+        "description_zh": "厂商定义的第 5 组触点异常，具体接点待厂商确认"
+      }
+    ],
+    "0x5450": [
+      {
+        "description_zh": "熔断器异常"
+      }
+    ],
+    "0x5451": [
+      {
+        "description_zh": "S1 熔断器故障，关联 L1 相"
+      }
+    ],
+    "0x5452": [
+      {
+        "description_zh": "S2 熔断器故障，关联 L2 相"
+      }
+    ],
+    "0x5453": [
+      {
+        "description_zh": "S3 熔断器故障，关联 L3 相"
+      }
+    ],
+    "0x5454": [
+      {
+        "description_zh": "厂商定义的 S4 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5455": [
+      {
+        "description_zh": "厂商定义的 S5 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5456": [
+      {
+        "description_zh": "厂商定义的 S6 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5457": [
+      {
+        "description_zh": "厂商定义的 S7 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5458": [
+      {
+        "description_zh": "厂商定义的 S8 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5459": [
+      {
+        "description_zh": "厂商定义的 S9 熔断器异常，具体回路待厂商确认"
+      }
+    ],
+    "0x5500": [
+      {
+        "description_zh": "存储器错误；参数装载路径也用此码报告 Flash 校验失败"
+      }
+    ],
+    "0x5510": [
+      {
+        "description_zh": "随机存取存储器 RAM 异常"
+      }
+    ],
+    "0x5520": [
+      {
+        "description_zh": "ROM 或 EPROM 异常"
+      }
+    ],
+    "0x5530": [
+      {
+        "description_zh": "EEPROM 异常"
+      }
+    ],
+    "0x6010": [
+      {
+        "description_zh": "看门狗导致软件复位"
+      }
+    ],
+    "0x6310": [
+      {
+        "description_zh": "参数丢失"
+      }
+    ],
+    "0x6320": [
+      {
+        "description_zh": "参数错误"
+      }
+    ],
+    "0x7100": [
+      {
+        "description_zh": "功率部分错误"
+      }
+    ],
+    "0x7110": [
+      {
+        "description_zh": "制动斩波器异常"
+      }
+    ],
+    "0x7111": [
+      {
+        "description_zh": "制动斩波器失效"
+      }
+    ],
+    "0x7112": [
+      {
+        "description_zh": "制动斩波器过流"
+      }
+    ],
+    "0x7113": [
+      {
+        "description_zh": "制动斩波器保护回路异常"
+      }
+    ],
+    "0x7120": [
+      {
+        "description_zh": "电机异常"
+      }
+    ],
+    "0x7121": [
+      {
+        "description_zh": "电机堵转，驱动达到堵转判据",
+        "manual_pdf_page": 133,
+        "controller_code": 1007
+      }
+    ],
+    "0x7122": [
+      {
+        "description_zh": "电机或换相异常"
+      }
+    ],
+    "0x7123": [
+      {
+        "description_zh": "电机倾覆或失稳，固件仅定义电机类故障码"
+      }
+    ],
+    "0x7200": [
+      {
+        "description_zh": "测量电路异常"
+      }
+    ],
+    "0x7300": [
+      {
+        "description_zh": "传感器故障"
+      }
+    ],
+    "0x7301": [
+      {
+        "description_zh": "速度检测故障；本固件在换相检查发现无效 Hall 状态时使用"
+      }
+    ],
+    "0x7302": [
+      {
+        "description_zh": "测速器极性方向异常"
+      }
+    ],
+    "0x7303": [
+      {
+        "description_zh": "旋转变压器 1 故障"
+      }
+    ],
+    "0x7304": [
+      {
+        "description_zh": "编码器数据长度异常或旋转变压器 2 故障。请按设备实际使用的传感器确认。"
+      }
+    ],
+    "0x7305": [
+      {
+        "description_zh": "读取负载端单圈编码器时返回数据错误",
+        "manual_pdf_page": 133,
+        "controller_code": 3105
+      }
+    ],
+    "0x7306": [
+      {
+        "description_zh": "读取电机端单圈编码器时返回数据错误",
+        "manual_pdf_page": 134,
+        "controller_code": 3005
+      }
+    ],
+    "0x7308": [
+      {
+        "description_zh": "单圈编码器 PB3/BMU 故障引脚报错。请结合编码器型号确认是电机端还是负载端。"
+      }
+    ],
+    "0x7309": [
+      {
+        "description_zh": "多摩川负载编码器单圈计数数据错误"
+      }
+    ],
+    "0x730A": [
+      {
+        "description_zh": "多摩川负载编码器串行接收错误"
+      }
+    ],
+    "0x730B": [
+      {
+        "description_zh": "负载编码器报告多圈信息错误位"
+      }
+    ],
+    "0x730C": [
+      {
+        "description_zh": "电机编码器报告电池电量警告"
+      }
+    ],
+    "0x730D": [
+      {
+        "description_zh": "负载端多圈保持电池电压达到警告阈值",
+        "manual_pdf_page": 135,
+        "controller_code": 3109
+      }
+    ],
+    "0x730E": [
+      {
+        "description_zh": "电机端多圈保持电池电压过低",
+        "discrimination": "电机端多圈保持电池；当前硬件是否使用此定义需查编码器型号"
+      },
+      {
+        "description_zh": "多摩川负载编码器多圈计数数据错误",
+        "controller_code": 3108,
+        "discrimination": "多摩川负载编码器"
+      }
+    ],
+    "0x730F": [
+      {
+        "description_zh": "多摩川负载编码器返回的数据长度错误",
+        "controller_code": 3116,
+        "discrimination": "多摩川负载编码器"
+      },
+      {
+        "description_zh": "负载端多圈保持电池电压过低",
+        "manual_pdf_page": 135,
+        "controller_code": 3110,
+        "discrimination": "带保持电池的负载端多圈编码器"
+      }
+    ],
+    "0x7310": [
+      {
+        "description_zh": "速度测量或速度反馈异常"
+      }
+    ],
+    "0x7311": [
+      {
+        "description_zh": "电机编码器相邻采样位置增量超限",
+        "manual_pdf_page": 136,
+        "controller_code": 3121
+      }
+    ],
+    "0x7312": [
+      {
+        "description_zh": "负载编码器相邻采样位置增量超限"
+      }
+    ],
+    "0x7313": [
+      {
+        "description_zh": "电机编码器检测到电池变更或重新接入"
+      }
+    ],
+    "0x7314": [
+      {
+        "description_zh": "未读取到多摩川负载编码器数据",
+        "controller_code": 3115,
+        "discrimination": "多摩川负载编码器"
+      },
+      {
+        "description_zh": "负载多圈编码器检测到掉电或电池重新接入",
+        "manual_pdf_page": 137,
+        "controller_code": 3111,
+        "discrimination": "带保持电池的负载端多圈编码器"
+      }
+    ],
+    "0x7315": [
+      {
+        "description_zh": "负载编码器相邻采样位置增量超限",
+        "manual_pdf_page": 138,
+        "controller_code": 3120
+      }
+    ],
+    "0x7316": [
+      {
+        "description_zh": "多摩川电机编码器单圈计数数据错误"
+      }
+    ],
+    "0x7317": [
+      {
+        "description_zh": "多摩川电机编码器串行接收错误"
+      }
+    ],
+    "0x7318": [
+      {
+        "description_zh": "多摩川电机编码器多圈计数数据错误"
+      }
+    ],
+    "0x7319": [
+      {
+        "description_zh": "多摩川电机编码器返回的数据长度错误"
+      }
+    ],
+    "0x731A": [
+      {
+        "description_zh": "未读取到多摩川电机编码器数据"
+      }
+    ],
+    "0x731B": [
+      {
+        "description_zh": "多摩川编码器数据 CRC 校验失败"
+      }
+    ],
+    "0x7320": [
+      {
+        "description_zh": "位置反馈异常"
+      }
+    ],
+    "0x7330": [
+      {
+        "description_zh": "减速器传动变形超限"
+      }
+    ],
+    "0x7350": [
+      {
+        "description_zh": "当前配置的电机编码器类型不支持",
+        "manual_pdf_page": 141,
+        "controller_code": 3122
+      }
+    ],
+    "0x7351": [
+      {
+        "description_zh": "无有效或受支持的负载编码器"
+      }
+    ],
+    "0x7370": [
+      {
+        "description_zh": "负载多圈编码器启动失败"
+      }
+    ],
+    "0x7371": [
+      {
+        "description_zh": "负载多圈编码器配置异常"
+      }
+    ],
+    "0x7372": [
+      {
+        "description_zh": "负载多圈编码器计数器异常"
+      }
+    ],
+    "0x7373": [
+      {
+        "description_zh": "负载多圈编码器采样位置异常"
+      }
+    ],
+    "0x7374": [
+      {
+        "description_zh": "负载多圈编码器报告位置信息错误",
+        "manual_pdf_page": 139,
+        "controller_code": 3138
+      }
+    ],
+    "0x7375": [
+      {
+        "description_zh": "负载单圈编码器 PB3/BMU 引脚报错"
+      }
+    ],
+    "0x7376": [
+      {
+        "description_zh": "负载多圈编码器 nERR 引脚报错"
+      }
+    ],
+    "0x7377": [
+      {
+        "description_zh": "负载多圈编码器报告复位引脚状态异常",
+        "manual_pdf_page": 140,
+        "controller_code": 3137
+      }
+    ],
+    "0x7378": [
+      {
+        "description_zh": "负载编码器单圈与多圈芯片之间通信异常"
+      }
+    ],
+    "0x7379": [
+      {
+        "description_zh": "负载端 PVL 多圈编码器初始化失败"
+      }
+    ],
+    "0x737A": [
+      {
+        "description_zh": "负载端主单圈编码器初始化失败",
+        "manual_pdf_page": 140,
+        "controller_code": 3136
+      }
+    ],
+    "0x737B": [
+      {
+        "description_zh": "负载端编码器状态寄存器读取失败；单圈和多圈芯片共用该码"
+      }
+    ],
+    "0x737C": [
+      {
+        "description_zh": "负载多圈编码器复位失败"
+      }
+    ],
+    "0x737E": [
+      {
+        "description_zh": "电机端单圈编码器上电初始化失败",
+        "manual_pdf_page": 141,
+        "controller_code": 3142
+      }
+    ],
+    "0x737F": [
+      {
+        "description_zh": "读取电机编码器硬件分辨率失败"
+      }
+    ],
+    "0x7380": [
+      {
+        "description_zh": "负载端辅助单圈编码器初始化失败"
+      }
+    ],
+    "0x7381": [
+      {
+        "description_zh": "电机编码器硬件分辨率配置异常"
+      }
+    ],
+    "0x7382": [
+      {
+        "description_zh": "电机端 PVL 多圈编码器启动失败",
+        "controller_code": 3144,
+        "discrimination": "电机端 PVL 多圈编码器"
+      },
+      {
+        "description_zh": "负载端编码器硬件分辨率错误",
+        "discrimination": "负载端编码器；本版暂不启用此硬件分辨率报错"
+      }
+    ],
+    "0x7384": [
+      {
+        "description_zh": "负载编码器多圈计数同步异常"
+      }
+    ],
+    "0x7400": [
+      {
+        "description_zh": "计算电路异常"
+      }
+    ],
+    "0x7500": [
+      {
+        "description_zh": "通信异常"
+      }
+    ],
+    "0x7510": [
+      {
+        "description_zh": "第 1 路串行接口异常"
+      }
+    ],
+    "0x7520": [
+      {
+        "description_zh": "第 2 路串行接口异常"
+      }
+    ],
+    "0x7600": [
+      {
+        "description_zh": "外部数据存储异常"
+      }
+    ],
+    "0x8130": [
+      {
+        "description_zh": "CANopen 生命周期监测或消费者心跳超时，本驱动报告 CAN 心跳丢失",
+        "manual_pdf_page": 142,
+        "controller_code": 4003
+      }
+    ],
+    "0x8141": [
+      {
+        "description_zh": "CAN 总线离线触发驱动故障。",
+        "controller_code": 4005
+      }
+    ],
+    "0x8300": [
+      {
+        "description_zh": "转矩控制异常"
+      }
+    ],
+    "0x8311": [
+      {
+        "description_zh": "转矩过大"
+      }
+    ],
+    "0x8312": [
+      {
+        "description_zh": "电机启动困难"
+      }
+    ],
+    "0x8313": [
+      {
+        "description_zh": "停止时的转矩异常"
+      }
+    ],
+    "0x8321": [
+      {
+        "description_zh": "驱动转矩不足"
+      }
+    ],
+    "0x8331": [
+      {
+        "description_zh": "转矩故障"
+      }
+    ],
+    "0x8400": [
+      {
+        "description_zh": "电机速度跟踪误差超过驱动允许值",
+        "manual_pdf_page": 143,
+        "controller_code": 1021
+      }
+    ],
+    "0x8401": [
+      {
+        "description_zh": "电机速度超过允许的最高速度",
+        "manual_pdf_page": 145,
+        "controller_code": 1019
+      }
+    ],
+    "0x8500": [
+      {
+        "description_zh": "位置跟踪误差超过驱动允许值",
+        "manual_pdf_page": 146,
+        "controller_code": 1020
+      }
+    ],
+    "0x8600": [
+      {
+        "description_zh": "定位控制器异常"
+      }
+    ],
+    "0x8611": [
+      {
+        "description_zh": "位置跟随误差"
+      }
+    ],
+    "0x8612": [
+      {
+        "description_zh": "参考给定超出范围"
+      }
+    ],
+    "0x8700": [
+      {
+        "description_zh": "同步控制器异常"
+      }
+    ],
+    "0x8800": [
+      {
+        "description_zh": "卷取控制器异常"
+      }
+    ],
+    "0x8900": [
+      {
+        "description_zh": "过程数据监控异常"
+      }
+    ],
+    "0xA000": [
+      {
+        "description_zh": "EtherCAT 主站掉线或退出 OP，驱动检测到状态发生变化",
+        "manual_pdf_page": 148,
+        "controller_code": 4004
+      }
+    ],
+    "0xF001": [
+      {
+        "description_zh": "减速过程异常"
+      }
+    ],
+    "0xF002": [
+      {
+        "description_zh": "次同步运行异常"
+      }
+    ],
+    "0xF003": [
+      {
+        "description_zh": "行程运行异常"
+      }
+    ],
+    "0xF004": [
+      {
+        "description_zh": "EtherCAT 接口初始化失败",
+        "manual_pdf_page": 149,
+        "controller_code": 4001
+      }
+    ],
+    "0xF005": [
+      {
+        "description_zh": "安全转矩关断 STO 已激活",
+        "manual_pdf_page": 149,
+        "controller_code": 1022
+      }
+    ],
+    "0xF006": [
+      {
+        "description_zh": "多圈计数错误",
+        "manual_pdf_page": 150,
+        "controller_code": 3154
+      }
+    ],
+    "0xF007": [
+      {
+        "description_zh": "多圈计数同步错误"
+      }
+    ],
+    "0xF008": [
+      {
+        "description_zh": "直流母线低于驱动允许的最小供电电压",
+        "manual_pdf_page": 150,
+        "controller_code": 1005
+      }
+    ],
+    "0xFF08": [
+      {
+        "description_zh": "电机端单圈编码器上电位置计算错误",
+        "manual_pdf_page": 151,
+        "controller_code": 3007
+      }
+    ],
+    "0xFF09": [
+      {
+        "description_zh": "负载端主单圈编码器上电位置计算错误",
+        "manual_pdf_page": 152,
+        "controller_code": 3009
+      }
+    ],
+    "0xFF0A": [
+      {
+        "description_zh": "负载端辅助单圈编码器上电位置计算错误",
+        "manual_pdf_page": 153,
+        "controller_code": 3010
+      }
+    ]
+  },
+  "controller_codes": {
+    "0": [
+      {
+        "description_zh": "无控制器故障"
+      }
+    ],
+    "30": [
+      {
+        "description_zh": "从 Flash 装载数据时校验和错误"
+      }
+    ],
+    "1005": [
+      {
+        "description_zh": "母线电压低于驱动允许的最低供电电压"
+      }
+    ],
+    "1007": [
+      {
+        "description_zh": "电机堵转"
+      }
+    ],
+    "1008": [
+      {
+        "description_zh": "母线电压超过过压阈值"
+      }
+    ],
+    "1009": [
+      {
+        "description_zh": "母线电压低于欠压阈值"
+      }
+    ],
+    "1013": [
+      {
+        "description_zh": "U 相电流过大"
+      }
+    ],
+    "1014": [
+      {
+        "description_zh": "V 相电流过大"
+      }
+    ],
+    "1015": [
+      {
+        "description_zh": "W 相电流过大"
+      }
+    ],
+    "1016": [
+      {
+        "description_zh": "电机电流超过关断限值"
+      }
+    ],
+    "1018": [
+      {
+        "description_zh": "功率模块温度过高"
+      }
+    ],
+    "1019": [
+      {
+        "description_zh": "电机速度高于允许的最高速度"
+      }
+    ],
+    "1020": [
+      {
+        "description_zh": "位置跟踪误差超限"
+      }
+    ],
+    "1021": [
+      {
+        "description_zh": "速度跟踪误差超限"
+      }
+    ],
+    "1022": [
+      {
+        "description_zh": "安全转矩关断 STO 已激活"
+      }
+    ],
+    "2001": [
+      {
+        "description_zh": "Flash 中已保存的数组长度小于当前定义"
+      }
+    ],
+    "2002": [
+      {
+        "description_zh": "Flash 中已保存的数组长度大于当前定义"
+      }
+    ],
+    "2003": [
+      {
+        "description_zh": "Flash 中已保存的值超出当前定义范围"
+      }
+    ],
+    "2004": [
+      {
+        "description_zh": "Flash 装载过程中遇到意外的空 CAN 对象号"
+      }
+    ],
+    "2005": [
+      {
+        "description_zh": "Flash 中已保存的轴数多于当前预期"
+      }
+    ],
+    "2006": [
+      {
+        "description_zh": "Flash 中已保存的轴数少于当前预期"
+      }
+    ],
+    "2007": [
+      {
+        "description_zh": "输入整形的频率或阻尼参数错误或越界"
+      }
+    ],
+    "2008": [
+      {
+        "description_zh": "电机功率限制参数无效，固件定义的后备峰值为 200 mA、连续值为 100 mA"
+      }
+    ],
+    "3002": [
+      {
+        "description_zh": "多摩川电机编码器单圈位置数据错误"
+      }
+    ],
+    "3003": [
+      {
+        "description_zh": "多摩川编码器数据 CRC 校验失败"
+      }
+    ],
+    "3005": [
+      {
+        "description_zh": "读取电机单圈编码器时返回的数据有误"
+      }
+    ],
+    "3006": [
+      {
+        "description_zh": "电机单圈编码器 PB3/BMU 故障位被置位"
+      }
+    ],
+    "3007": [
+      {
+        "description_zh": "电机单圈编码器上电位置计算错误"
+      }
+    ],
+    "3008": [
+      {
+        "description_zh": "多摩川电机编码器多圈计数错误",
+        "discrimination": "多摩川电机编码器"
+      },
+      {
+        "description_zh": "负载 PVL 多圈编码器 nERR 引脚报错",
+        "discrimination": "负载端 PVL 多圈编码器；本版暂不启用此报警"
+      }
+    ],
+    "3009": [
+      {
+        "description_zh": "负载主单圈编码器上电位置计算错误"
+      }
+    ],
+    "3010": [
+      {
+        "description_zh": "负载辅助单圈编码器上电位置计算错误"
+      }
+    ],
+    "3013": [
+      {
+        "description_zh": "多摩川电机编码器串行接收错误"
+      }
+    ],
+    "3022": [
+      {
+        "description_zh": "未读到多摩川电机编码器数据"
+      }
+    ],
+    "3023": [
+      {
+        "description_zh": "多摩川电机编码器返回的数据长度错误"
+      }
+    ],
+    "3101": [
+      {
+        "description_zh": "多摩川负载编码器单圈位置数据错误"
+      }
+    ],
+    "3105": [
+      {
+        "description_zh": "读取负载单圈编码器时返回的数据有误"
+      }
+    ],
+    "3106": [
+      {
+        "description_zh": "负载单圈编码器 PB3/BMU 故障位被置位"
+      }
+    ],
+    "3108": [
+      {
+        "description_zh": "多摩川负载编码器多圈计数错误"
+      }
+    ],
+    "3109": [
+      {
+        "description_zh": "负载多圈保持电池电压达到警告阈值"
+      }
+    ],
+    "3110": [
+      {
+        "description_zh": "负载多圈保持电池电压过低"
+      }
+    ],
+    "3111": [
+      {
+        "description_zh": "负载多圈编码器检测到掉电或电池重新接入"
+      }
+    ],
+    "3113": [
+      {
+        "description_zh": "多摩川负载编码器串行接收错误"
+      }
+    ],
+    "3115": [
+      {
+        "description_zh": "未读到多摩川负载编码器数据"
+      }
+    ],
+    "3116": [
+      {
+        "description_zh": "多摩川负载编码器返回的数据长度错误"
+      }
+    ],
+    "3120": [
+      {
+        "description_zh": "负载编码器相邻采样位置增量超限"
+      }
+    ],
+    "3121": [
+      {
+        "description_zh": "电机编码器相邻采样位置增量超限"
+      }
+    ],
+    "3122": [
+      {
+        "description_zh": "配置的电机编码器类型不支持"
+      }
+    ],
+    "3123": [
+      {
+        "description_zh": "配置的负载编码器类型不支持"
+      }
+    ],
+    "3130": [
+      {
+        "description_zh": "负载多圈编码器启动失败"
+      }
+    ],
+    "3131": [
+      {
+        "description_zh": "负载多圈编码器配置错误"
+      }
+    ],
+    "3132": [
+      {
+        "description_zh": "负载多圈编码器计数器错误"
+      }
+    ],
+    "3133": [
+      {
+        "description_zh": "负载多圈编码器采样位置异常"
+      }
+    ],
+    "3134": [
+      {
+        "description_zh": "负载单圈与多圈芯片之间通信错误"
+      }
+    ],
+    "3135": [
+      {
+        "description_zh": "负载 PVL 多圈编码器启动错误"
+      }
+    ],
+    "3136": [
+      {
+        "description_zh": "负载主单圈编码器启动错误"
+      }
+    ],
+    "3137": [
+      {
+        "description_zh": "负载多圈编码器报告复位引脚状态异常"
+      }
+    ],
+    "3138": [
+      {
+        "description_zh": "负载多圈编码器报告位置信息错误"
+      }
+    ],
+    "3140": [
+      {
+        "description_zh": "读取负载编码器状态寄存器失败"
+      }
+    ],
+    "3141": [
+      {
+        "description_zh": "读取电机编码器硬件分辨率失败"
+      }
+    ],
+    "3142": [
+      {
+        "description_zh": "电机单圈编码器启动错误"
+      }
+    ],
+    "3143": [
+      {
+        "description_zh": "读取负载编码器硬件分辨率失败"
+      }
+    ],
+    "3144": [
+      {
+        "description_zh": "电机 PVL 多圈编码器启动错误"
+      }
+    ],
+    "3145": [
+      {
+        "description_zh": "负载辅助单圈编码器启动错误"
+      }
+    ],
+    "3146": [
+      {
+        "description_zh": "电机编码器硬件分辨率配置异常"
+      }
+    ],
+    "3147": [
+      {
+        "description_zh": "负载编码器硬件分辨率配置异常"
+      }
+    ],
+    "3148": [
+      {
+        "description_zh": "负载单圈编码器 I/O 报错"
+      }
+    ],
+    "3149": [
+      {
+        "description_zh": "负载多圈编码器 I/O 报错"
+      }
+    ],
+    "3150": [
+      {
+        "description_zh": "电机换相检测到无效 Hall 状态"
+      }
+    ],
+    "3151": [
+      {
+        "description_zh": "负载多圈计数同步错误"
+      }
+    ],
+    "3154": [
+      {
+        "description_zh": "负载编码器多圈计数错误"
+      }
+    ],
+    "4001": [
+      {
+        "description_zh": "EtherCAT 硬件初始化错误"
+      }
+    ],
+    "4002": [
+      {
+        "description_zh": "RS-485 Modbus 通信断开"
+      }
+    ],
+    "4003": [
+      {
+        "description_zh": "CANopen 心跳监测超时"
+      }
+    ],
+    "4004": [
+      {
+        "description_zh": "EtherCAT 主站掉线或驱动退出 OP"
+      }
+    ],
+    "4005": [
+      {
+        "description_zh": "CAN 总线离线。已使能且通信中断反应 0x6007 设为 1 时，驱动器进入故障、失能并抱闸。"
+      }
+    ],
+    "5001": [
+      {
+        "description_zh": "减速器机械传动变形超过允许值"
+      }
+    ],
+    "5002": [
+      {
+        "description_zh": "转矩传感器 K2 标定参数有误"
+      }
+    ],
+    "6000": [
+      {
+        "description_zh": "三相电流之和超出允许误差"
+      }
+    ]
+  },
+  "firmware_warning_codes": {
+    "0x0000": [
+      {
+        "description_zh": "无当前告警"
+      }
+    ],
+    "0xFF00": [
+      {
+        "description_zh": "速度跟踪误差告警"
+      }
+    ],
+    "0xFF01": [
+      {
+        "description_zh": "位置跟踪误差告警"
+      }
+    ],
+    "0xFF02": [
+      {
+        "description_zh": "堵转告警"
+      }
+    ],
+    "0xFF03": [
+      {
+        "description_zh": "电机端编码器位置跳变"
+      }
+    ],
+    "0xFF04": [
+      {
+        "description_zh": "负载端编码器位置跳变"
+      }
+    ],
+    "0xFF05": [
+      {
+        "description_zh": "负载单圈编码器 I/O 报错"
+      }
+    ],
+    "0xFF06": [
+      {
+        "description_zh": "负载多圈编码器 I/O 报错"
+      }
+    ],
+    "0xFF07": [
+      {
+        "description_zh": "EtherCAT 通信报告丢帧"
+      }
+    ]
+  },
+  "canopen_emcy": {
+    "0x0000": [
+      {
+        "description_zh": "错误复位或未发生错误",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8110": [
+      {
+        "description_zh": "CAN 控制器或接收缓冲区溢出",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8120": [
+      {
+        "description_zh": "CAN 控制器进入错误被动状态",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8130": [
+      {
+        "description_zh": "节点生命守护失败或消费者心跳超时",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8140": [
+      {
+        "description_zh": "CAN 控制器已从总线关闭状态恢复",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8141": [
+      {
+        "description_zh": "CAN 控制器进入总线离线状态（bus-off）。",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8150": [
+      {
+        "description_zh": "待发送通信对象的 CAN 标识符发生冲突",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8210": [
+      {
+        "description_zh": "PDO 长度错误，接收方未处理此 PDO",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x8220": [
+      {
+        "description_zh": "PDO 数据长度超过允许值",
+        "protocol": "CANopen"
+      }
+    ]
+  },
+  "ethercat_al_status": {
+    "0x0000": [
+      {
+        "description_zh": "EtherCAT 应用层正常",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0001": [
+      {
+        "description_zh": "未指定具体原因的应用层错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0002": [
+      {
+        "description_zh": "从站内存不足",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0006": [
+      {
+        "description_zh": "固件与 EEPROM 内容不匹配，需经 BOOT 到 INIT 状态转换",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0007": [
+      {
+        "description_zh": "固件更新失败，旧固件仍在运行",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0011": [
+      {
+        "description_zh": "当前请求的状态转换无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0012": [
+      {
+        "description_zh": "请求的应用层状态无法识别",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0013": [
+      {
+        "description_zh": "从站不支持 Bootstrap 状态",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0014": [
+      {
+        "description_zh": "未找到有效固件",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0015": [
+      {
+        "description_zh": "BOOT 状态下的邮箱配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0016": [
+      {
+        "description_zh": "PREOP 状态下的邮箱配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0017": [
+      {
+        "description_zh": "同步管理器配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0018": [
+      {
+        "description_zh": "从站没有有效的过程输入数据",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0019": [
+      {
+        "description_zh": "从站没有有效的过程输出数据",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001A": [
+      {
+        "description_zh": "从站同步错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001B": [
+      {
+        "description_zh": "同步管理器看门狗超时",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001C": [
+      {
+        "description_zh": "同步管理器类型不兼容",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001D": [
+      {
+        "description_zh": "过程输出配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001E": [
+      {
+        "description_zh": "过程输入配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x001F": [
+      {
+        "description_zh": "看门狗配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0020": [
+      {
+        "description_zh": "从站需冷启动",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0021": [
+      {
+        "description_zh": "从站需进入 INIT 状态",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0022": [
+      {
+        "description_zh": "从站需进入 PREOP 状态",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0023": [
+      {
+        "description_zh": "从站需进入 SAFEOP 状态",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0024": [
+      {
+        "description_zh": "过程输入映射无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0025": [
+      {
+        "description_zh": "过程输出映射无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0026": [
+      {
+        "description_zh": "从站配置相互矛盾",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0027": [
+      {
+        "description_zh": "从站不支持自由运行模式",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0028": [
+      {
+        "description_zh": "从站不支持请求的同步模式",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0029": [
+      {
+        "description_zh": "自由运行模式要求三缓冲区",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x002A": [
+      {
+        "description_zh": "后台任务看门狗超时",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x002B": [
+      {
+        "description_zh": "过程输入和输出数据均无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x002C": [
+      {
+        "description_zh": "严重同步错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x002D": [
+      {
+        "description_zh": "从站报告当前没有同步错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x002E": [
+      {
+        "description_zh": "EtherCAT 周期短于从站支持的最小周期",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0030": [
+      {
+        "description_zh": "分布式时钟同步配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0031": [
+      {
+        "description_zh": "分布式时钟锁存配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0032": [
+      {
+        "description_zh": "分布式时钟锁相环错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0033": [
+      {
+        "description_zh": "分布式时钟同步 I/O 错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0034": [
+      {
+        "description_zh": "分布式时钟同步事件超时",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0035": [
+      {
+        "description_zh": "分布式时钟同步周期配置无效",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0036": [
+      {
+        "description_zh": "分布式时钟 SYNC0 周期错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0037": [
+      {
+        "description_zh": "分布式时钟 SYNC1 周期错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0041": [
+      {
+        "description_zh": "AoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0042": [
+      {
+        "description_zh": "EoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0043": [
+      {
+        "description_zh": "CoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0044": [
+      {
+        "description_zh": "FoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0045": [
+      {
+        "description_zh": "SoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x004F": [
+      {
+        "description_zh": "VoE 邮箱协议出错",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0050": [
+      {
+        "description_zh": "无法访问从站 EEPROM",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0051": [
+      {
+        "description_zh": "从站 EEPROM 错误",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0052": [
+      {
+        "description_zh": "外部硬件或必要信号未就绪，从站拒绝状态切换",
+        "protocol": "EtherCAT"
+      }
+    ],
+    "0x0070": [
+      {
+        "description_zh": "检测到的模组标识列表 0xF030 与配置列表 0xF050 不匹配",
+        "protocol": "EtherCAT"
+      }
+    ]
+  },
+  "sdo_abort": {
+    "0x00000000": [
+      {
+        "description_zh": "SDO 传输成功",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x05030000": [
+      {
+        "description_zh": "分段传输的交替位未按预期翻转",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "分段传输的交替位未按预期翻转",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x05040000": [
+      {
+        "description_zh": "SDO 传输超时",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "SDO 传输超时",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x05040001": [
+      {
+        "description_zh": "收到无法识别的 SDO 命令字",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "收到无法识别的 SDO 命令字",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x05040002": [
+      {
+        "description_zh": "SDO 块传输的块大小无效",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x05040003": [
+      {
+        "description_zh": "SDO 块传输的序号无效",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x05040004": [
+      {
+        "description_zh": "SDO 块传输的 CRC 校验失败",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x05040005": [
+      {
+        "description_zh": "SDO 传输所需内存不足",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "SDO 传输所需内存不足",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06010000": [
+      {
+        "description_zh": "对象不支持请求的访问方式",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象不支持请求的访问方式",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06010001": [
+      {
+        "description_zh": "尝试读取只写对象",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "尝试读取只写对象",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06010002": [
+      {
+        "description_zh": "尝试写入只读对象",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "尝试写入只读对象",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06010003": [
+      {
+        "description_zh": "子索引 0 的值尚未清零，当前不允许写入此项",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06010004": [
+      {
+        "description_zh": "对象不支持一次访问所有子索引",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06020000": [
+      {
+        "description_zh": "对象字典中没有该索引",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象字典中没有该索引",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06040041": [
+      {
+        "description_zh": "对象不允许映射到 PDO",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象不允许映射到 PDO",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06040042": [
+      {
+        "description_zh": "映射后的数据长度超过 PDO 容量",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "映射后的数据长度超过 PDO 容量",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06040043": [
+      {
+        "description_zh": "对象映射或参数设置不兼容",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象映射或参数设置不兼容",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06040047": [
+      {
+        "description_zh": "从站内部配置不兼容",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "从站内部配置不兼容",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06060000": [
+      {
+        "description_zh": "因硬件错误无法访问对象",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "因硬件错误无法访问对象",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06070010": [
+      {
+        "description_zh": "传输的数据类型或长度与对象定义不符",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "传输的数据类型或长度与对象定义不符",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06070012": [
+      {
+        "description_zh": "写入的数据长度超过对象定义",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "写入的数据长度超过对象定义",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06070013": [
+      {
+        "description_zh": "写入的数据长度不足",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "写入的数据长度不足",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090011": [
+      {
+        "description_zh": "对象字典中没有该子索引",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象字典中没有该子索引",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090030": [
+      {
+        "description_zh": "参数值超出允许范围",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "参数值超出允许范围",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090031": [
+      {
+        "description_zh": "参数值超过最大值",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "参数值超过最大值",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090032": [
+      {
+        "description_zh": "参数值低于最小值",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "参数值低于最小值",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090033": [
+      {
+        "description_zh": "检测到的模组标识列表与配置列表不匹配",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x06090036": [
+      {
+        "description_zh": "参数的最大值小于最小值",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "参数的最大值小于最小值",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x060A0023": [
+      {
+        "description_zh": "对象访问需要的资源不可用",
+        "protocol": "CANopen"
+      }
+    ],
+    "0x08000000": [
+      {
+        "description_zh": "设备报告通用错误，报文未指定具体原因",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "设备报告通用错误，报文未指定具体原因",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x08000020": [
+      {
+        "description_zh": "数据无法传输或存储",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "数据无法传输或存储",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x08000021": [
+      {
+        "description_zh": "因驱动处于本地控制，当前无法传输或存储该数据",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "因驱动处于本地控制，当前无法传输或存储该数据",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x08000022": [
+      {
+        "description_zh": "驱动当前状态不允许传输或存储该数据",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "驱动当前状态不允许传输或存储该数据",
+        "protocol": "EtherCAT CoE"
+      }
+    ],
+    "0x08000023": [
+      {
+        "description_zh": "对象字典不存在或无法使用",
+        "protocol": "CANopen"
+      },
+      {
+        "description_zh": "对象字典不存在或无法使用",
+        "protocol": "EtherCAT CoE"
+      }
+    ]
+  },
+  "manual_cases": {
+    "0x0000": {
+      "pdf_page": 125,
+      "message": "伺服准备好",
+      "manual_can_modbus_decimal": 0,
+      "cause": "该系统工作正常，无任何错误",
+      "possible_causes": "—",
+      "diagnosis": "—"
+    },
+    "0x2214": {
+      "pdf_page": 125,
+      "message": "电机电流过流",
+      "manual_can_modbus_decimal": 1016,
+      "cause": "检测到电机电流超过最大电机电流（关断）设置",
+      "possible_causes": "1. 电流回路中Kp和Ki的设置不合理2. 最大电机电流（关断）设置不合理3. 载荷过重、冲击过大（机械碰撞、机械突然加重、机械变形）4.电机电源线之间或电机电源线与壳体之间短路",
+      "diagnosis": "1. 检查参数是否为出厂参数（电流回路的Kp和Ki，最大电机电流（关断））2. 排除负载影响，空载测试，查看是否仍报此错误"
+    },
+    "0x2250": {
+      "pdf_page": 126,
+      "message": "电机三相电流和超限",
+      "manual_can_modbus_decimal": 6000,
+      "cause": "检出三相电流和误差超过阀值",
+      "possible_causes": "1.不合理的电流回路Kp、Ki设置2.不合理的三相电流和误差设置3.负载过重，过冲击（机械碰撞、机械突然加重、 机械扭曲）4.电机接线错误，断线",
+      "diagnosis": "1.检查电流回路Kp、Ki设置（查看eTuner上位机电流回路界面）2.检查三相电流和误差设置（查看eTuner上位机安全电源界面），设置等于最大电机电流（关断）即可，建议不要修改出厂值。3.减轻负载，排除机械故障（润滑油干涩、轴承卡壳、机械锈死等）4.正确连接电机三相线"
+    },
+    "0x2341": {
+      "pdf_page": 127,
+      "message": "U相过流",
+      "manual_can_modbus_decimal": 1013,
+      "cause": "U相电流超过最大单相电流（关断）",
+      "possible_causes": "1. 不合理的电流回路Kp、Ki设置2. 不合理的最大单相电流（关断）设置3. 负载过重，过冲击（机械碰撞、机械突然加重、 机械扭曲）4. 电机动力线之间或与外壳短路",
+      "diagnosis": "1. 检查电流回路Kp、Ki设置（查看eTuner上位机电流回路界面）2. 检查单相电流设置（查看 eTuner 上位机安全电源界面），应大于等于最大电机电流（关断）3. 减轻负载，排除机械故障（润滑油干涩、轴承卡壳、机械锈死等）4. 检查外部接线"
+    },
+    "0x2342": {
+      "pdf_page": 128,
+      "message": "V相过流",
+      "manual_can_modbus_decimal": 1014,
+      "cause": "V相电流超过最大单相电流（关断）",
+      "possible_causes": "1. 不合理的电流回路Kp、Ki设置2. 不合理的最大单相电流（关断）设置3. 负载过重，过冲击（机械碰撞、机械突然加重、 机械扭曲）4. 电机动力线之间或与外壳短路",
+      "diagnosis": "1. 检查电流回路Kp、Ki设置（查看eTuner上位机电流回路界面）2. 检查单相电流设置（查看 eTuner 上位机安全电源界面），应大于等于最大电机电流（关断）3. 减轻负载，排除机械故障（润滑油干涩、轴承卡壳、机械锈死等）4. 检查外部接线"
+    },
+    "0x2343": {
+      "pdf_page": 129,
+      "message": "W相过流",
+      "manual_can_modbus_decimal": 1015,
+      "cause": "W相电流超过最大单相电流（关断）",
+      "possible_causes": "1. 不合理的电流回路Kp、Ki设置2. 不合理的最大单相电流（关断）设置3. 负载过重，过冲击（机械碰撞、机械突然加重、 机械扭曲）4. 电机动力线之间或与外壳短路",
+      "diagnosis": "1. 检查电流回路Kp、Ki设置（查看eTuner上位机电流回路界面）2. 检查单相电流设置（查看 eTuner 上位机安全电源界面），应大于等于最大电机电流（关断）3. 减轻负载，排除机械故障（润滑油干涩、轴承卡壳、机械锈死等）4. 检查外部接线"
+    },
+    "0x3210": {
+      "pdf_page": 130,
+      "message": "母线电压过压",
+      "manual_can_modbus_decimal": 1008,
+      "cause": "母线电压高于最高允许电压设置",
+      "possible_causes": "1. 电源电压过高2. 不合理的最高允许电压设置3. 重负载下速度过大.电机受力方向与运行方向相同时，工作在回馈制动状态4. 动态制动导致母线电压升高",
+      "diagnosis": "1. 检查电源2. 检查最高允许电压设置（查看eTuner上位机安全电源界面）3. 减轻负载、降低速度或使用电源泄放模块4. 使用电源泄放模块"
+    },
+    "0x3220": {
+      "pdf_page": 130,
+      "message": "母线电压欠压",
+      "cause": "母线电压低于最低允许电压设置",
+      "possible_causes": "1. 电源电压过低2. 不合理的最低允许电压设置3. 电源功率不足4. 电机动力线之间或与外壳短路5. 重负载下启动加速度过大，瞬间启动电流过大6. 过载或结构卡滞，导致瞬间启动电流过大",
+      "manual_can_modbus_decimal": 1009,
+      "diagnosis": "1. 检查电源功率输出是否满足实际运行的要求。2. 打开eTuner上位机的安全电源界面，查看最小允许母线电压是否设置合理。3. 检查关节电源接线，确认是否存在多个eRob模组串联接线，如果存在多个eRob模组串联接线，也可能引起母线电压欠压报警，请参考eRob机器人关节模组用户手册_V3.35《6.1.电源接线方式说明》。4. 减轻负载，降低加速度。5. 减轻负载，移除干涉部分。"
+    },
+    "0x4110": {
+      "pdf_page": 132,
+      "message": "功率部分温度过高",
+      "manual_can_modbus_decimal": 1018,
+      "cause": "功率器件温度传感器超过最高允许温度",
+      "possible_causes": "1. 散热不良2. 不合理的最高工作温度设置3. 环境温度较高4. 额定功率不足以驱动负载，长时间过载导致电流持续维持在很大的值，造成温度快速上升",
+      "diagnosis": "1. 加强散热（如安装在大面积金属板上、加装散热风扇）2. 检查最高工作温度设置（查看eTuner上位机安全电源界面），应小于853. 查看《eRob机器人关节模组用户手册》安全事项说明的安全使用环境4. 检查电机电流，选择合适的电机、驱动器、负载"
+    },
+    "0x7121": {
+      "pdf_page": 133,
+      "message": "电机堵转",
+      "manual_can_modbus_decimal": 1007,
+      "cause": "电机运行状态触发电机堵转设置：电机电流大于堵转电流且电机速度小于堵转速度且持续时间大于堵转时间",
+      "possible_causes": "1. 负载过重，机械卡死，运行阻力过大2. 不合理的持续电流设置3. 不合理的堵转保护设置4. 错误的电角度补偿值",
+      "diagnosis": "1. 检查机械结构，核算电机力矩2. 检查持续电流设置（查看eTuner上位机安全电源界面）3. 检查堵转保护设置（查看eTuner上位机堵转保护界面）4. 正确的设置电角度补偿值"
+    },
+    "0x7305": {
+      "pdf_page": 133,
+      "manual_can_modbus_decimal": 3105,
+      "cause": "发送读取负载端单圈编码器位置信息的命令时返回的数据出错。",
+      "possible_causes": "1.供电电压不稳，母线电压跌落至19V以下时导致编码器无法正常工作，从而导致返回的信息出错。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.请更新至最新固件",
+      "message": "负载端单圈编码器读取数据错误"
+    },
+    "0x7306": {
+      "pdf_page": 134,
+      "message": "电机端单圈编码器读取的数据出错。",
+      "manual_can_modbus_decimal": 3005,
+      "cause": "发送读取电机端单圈编码器位置信息的命令时返回的数据出错。",
+      "possible_causes": "1.供电电压不稳，母线电压跌落至19V以下时导致编码器无法正常工作，从而导致返回的信息出错。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.请更新至最新固件"
+    },
+    "0x730D": {
+      "pdf_page": 135,
+      "message": "电池警告错误",
+      "manual_can_modbus_decimal": 3109,
+      "cause": "负载端编码器多圈保持用电池电压低于警告电压3.15V",
+      "possible_causes": "1. 电池正常消耗至警告电压报警2. 使用了错误的电池3. 电池线路异常导致过快的损耗",
+      "diagnosis": "1. 更换新电池并参照《eRob 机器人关节模组用户手册10.4 使用多圈功能的关节位置和注意事项》执行复位操作，并确认设备零点2. 更换正确的电池并执行正确的复位操作，并确认设备零点3. 检查线缆，更换新电池并执行正确的复位操作，并确认设备零点"
+    },
+    "0x730F": {
+      "pdf_page": 135,
+      "message": "电池电压低",
+      "cause": "负载端编码器多圈保持用电池电压低于工作电压3.05V",
+      "possible_causes": "1. 电池消耗至低压报警后并继续使用消耗至错误报警电压2. 使用了错误的电池3. 多圈电池接口松动。4. 未连接电池",
+      "manual_can_modbus_decimal": 3110,
+      "diagnosis": "1. 更换新电池并参照《eRob 机器人关节模组用户手册10.4 使用多圈功能的关节位置和注意事项》执行复位操作，并确认设备零点2. 更换正确的电池并执行正确的复位操作，并确认设备零点3. 检查线缆，更换新电池并执行正确的复位操作，并确认设备零点4. 安装电池并执行正确的复位操作，并确认设备零点"
+    },
+    "0x7311": {
+      "pdf_page": 136,
+      "message": "采样的电机端位置误差超限",
+      "cause": "相邻两个采样周期读取的电机端编码器反馈位置的差值过大",
+      "manual_can_modbus_decimal": 3121,
+      "possible_causes": "1. 电源快速的跌落或者波动，导致编码器供电不稳定，进而导致读数异常。2. 错误的电机端编码器配置（类型、参数、分辨率等）。3. 编码器硬件电路故障。4. 码盘安装异常。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.是否是快速断电上电时出现此报错（最新固件已修复此问题）。3. 电机失能情况下，通过eTuner上位机示波器采集“电机转角”查看是否存在较大的跳变。4. 运动过程中触发此报错，则检查是否存在异响"
+    },
+    "0x7314": {
+      "pdf_page": 137,
+      "message": "检测到多圈计数用电池重新接入过，重置负载端编码器清除该报警",
+      "cause": "负载编码器多圈保持用电池电压高于工作电压3.05V 以上情况下负载编码器经历过电池更换",
+      "manual_can_modbus_decimal": 3111,
+      "possible_causes": "1. 负载编码器经历过电池更换，安装电池后未执行负载端编码器复位2. 多圈电池接口松动",
+      "diagnosis": "参照《eRob机器人关节模组用户手册10.4 使用多圈功能的关节位置和注意事项》执行复位操作，并确认设备零点"
+    },
+    "0x7315": {
+      "pdf_page": 138,
+      "message": "采样的负载端位置误差超限",
+      "manual_can_modbus_decimal": 3120,
+      "cause": "相邻两个采样周期读取到的负载端编码器差值过大",
+      "possible_causes": "1. 电源快速的跌落或者波动，导致编码器供电不稳定，进而导致读数异常。2. 错误的负载端编码器配置（类型、参数、分辨率等）3. 编码器硬件电路故障4. 码盘安装异常",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.是否是快速断电上电时出现此报错（最新固件已修复此问题）3. 正常上电后，静止时，通过 eTuner 上位机“编码器”界面检查负载端编码器读数是否存在较大的跳动4 运动过程中触发此报错， 则检查是否存在异响"
+    },
+    "0x7374": {
+      "pdf_page": 139,
+      "message": "多圈位置错误",
+      "manual_can_modbus_decimal": 3138,
+      "cause": "负载编码器多圈保持用电池电压高于工作电压3.05V以上情况下负载编码器经历过电池更换",
+      "possible_causes": "1. 负载编码器经历过电池更换，安装电池后未执行负载端编码器复位2. 多圈电池接口松动",
+      "diagnosis": "参照《eRob机器人关节模组用户手册10.4 使用多圈功能的关节位置和注意事项》执行复位操作，并确认设备零点"
+    },
+    "0x7377": {
+      "pdf_page": 140,
+      "message": "检测到复位引脚的报错信息。",
+      "manual_can_modbus_decimal": 3137,
+      "cause": "上电初始化时多圈编码器的复位引脚检测到一个高电平。",
+      "possible_causes": "1. 电源快速的跌落或者波动，导致编码器供电不稳定，进而导致读数异常。2. 编码器硬件电路故障。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。"
+    },
+    "0x737A": {
+      "pdf_page": 140,
+      "message": "负载端单圈编码器启动错误",
+      "manual_can_modbus_decimal": 3136,
+      "cause": "上电初始化时读取负载端编码器的返回信息出错。",
+      "possible_causes": "1. 电源快速的跌落或者波动，导致编码器供电不稳定，进而导致读数异常。2. 编码器硬件电路故障。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.请更新至最新固件"
+    },
+    "0x7350": {
+      "pdf_page": 141,
+      "message": "电机端编码器类型不支持",
+      "manual_can_modbus_decimal": 3122,
+      "cause": "电机端编码器类型不支持",
+      "possible_causes": "1. 未配置电机端编码器2. 配置的电机端编码器类型不支持",
+      "diagnosis": "检查编码器配置"
+    },
+    "0x737E": {
+      "pdf_page": 141,
+      "message": "电机端单圈编码器启动错误",
+      "manual_can_modbus_decimal": 3142,
+      "cause": "上电初始化时读取电机端编码器的返回信息出错。",
+      "possible_causes": "1. 电源快速的跌落或者波动，导致编码器供电不稳定，进而导致读数异常。2. 编码器硬件电路故障。",
+      "diagnosis": "1.检查电源工作状态并测量电压是否稳定。2.请更新至最新固件"
+    },
+    "0x8130": {
+      "pdf_page": 142,
+      "message": "CAN心跳错误",
+      "manual_can_modbus_decimal": 4003,
+      "cause": "使能情况下，“心跳消费者”在配置的时间内没有检测到“心跳生产者”的“心跳”报文。如果“消费者心跳时间”等于0，心跳消费者将被禁用。",
+      "possible_causes": "1. 主站未正确配置消费者的心跳超时时间。2.CAN通信掉线。",
+      "diagnosis": "1. 检查“心跳消费者”的心跳超时时间配置是否大于“心跳生产者”发送的“心跳”报文的2倍，否则易误报从机认为主机掉站。2. 检查CAN通信线缆是否可靠连接。"
+    },
+    "0x8400": {
+      "pdf_page": 143,
+      "message": "速度误差超出限制值",
+      "manual_can_modbus_decimal": 1021,
+      "cause": "速度误差大于允许最大误差",
+      "possible_causes": "1. 不合适的速度环增益、积分参数2. 不合适的位置环增益3. 最大允许速度过低4. 持续电流、峰值电流过低5. 电机扭矩/功率不足6. 最大允许误差不合理7. 不合适的目标位置或目标速度8. 负载惯量/阻力过大9. 电流环参数不合理10. 输入电源电压过低，电源输出功率不足11. 错误的电角度补偿值",
+      "diagnosis": "1. 调节速度环，使之正确跟随（查看eTuner上位机PID设置界面）2. 调节位置环，使之正确跟随（查看eTuner上位机PID设置界面）3. 设置合适的最大允许速度（>1.2倍期望速度）（查看eTuner上位机安全速度界面）4. 设置更大的合适的持续电流、峰值电流（查看eTuner上位机安全电源界面）5. 检查电机的反转电流、极对数设置是否正确6. 设置合适的最大允许误差（查看eTuner上位机安全位置、安全速度界面）7. 检查伺服指令是否合理8. 检查负载情况，施加的负载是否超过电机所能输出的最大负载9. 核对电流环，使之正确跟随10. 检查电源电压，确认电源功率11. 正确的设置电角度补偿值"
+    },
+    "0x8401": {
+      "pdf_page": 145,
+      "message": "电机速度过高",
+      "manual_can_modbus_decimal": 1019,
+      "cause": "电机转速超过最大允许速度25%",
+      "possible_causes": "1. 错误的编码器配置（类型、参数、分辨率等）2. 错误的速度环增益、积分3. 错误的最大允许速度设置",
+      "diagnosis": "1. 检查编码器设置2. 重新调节速度环参数（查看eTuner上位机PID设置界面）3. 检查最大允许速度设置（查看eTuner上位机安全速度界面）"
+    },
+    "0x8500": {
+      "pdf_page": 146,
+      "message": "位置误差超出限制值",
+      "manual_can_modbus_decimal": 1020,
+      "cause": "位置误差大于允许最大误差",
+      "possible_causes": "1. 不合适的速度环增益、积分参数2. 不合适的位置环增益3. 最大允许速度过低4. 持续电流、峰值电流过低5. 电机扭矩/功率不足6. 最大允许误差不合理7. 不合适的目标位置或目标速度8. 负载惯量/阻力过大9. 电流环参数不合理10. 投入电源电压过低，电源输出功率不足11. 错误的电角度补偿值",
+      "diagnosis": "1. 调节速度环，使之正确跟随（查看eTuner上位机PID设置界面）2. 调节位置环，使之正确跟随（查看eTuner上位机PID设置界面）3. 设置合适的最大允许速度（>1.2倍期望速度）（查看eTuner上位机安全速度界面）4. 设置更大的合适的持续电流、峰值电流（查看eTuner上位机安全电源界面）5. 检查电机的反转电流、极对数是否设置正确6. 设置合适的最大允许误差（查看eTuner上位机安全位置、安全速度界面）7. 检查伺服指令是否合理8. 检查负载情况，施加的负载是否超过电机所能输出的最大负载9. 核对电流环，使之正确跟随10. 检查电源电压，确认电源功率11. 正确的设置电角度补偿值"
+    },
+    "0xA000": {
+      "pdf_page": 148,
+      "message": "主站掉线或退出OP至非OP状态",
+      "manual_can_modbus_decimal": 4004,
+      "cause": "使能情况下，发生EtherCAT通信中断或通信正常情况下发生EtherCAT切换至非Op状态。",
+      "possible_causes": "1. 正常使能情况下，发生了控制器断电或程序关闭，导致EtherCAT状态机从OP切换至非Op状态。2. 正常使能情况下，发生了控制器程序关闭，导致EtherCAT状态机从OP切换至非Op状态。3. 正常使能情况下，发生了控制器程序运行异常，导致EtherCAT状态机从OP切换至非Op状态。4. 正常使能情况下，发生了EtherCAT通讯线断开或接触不良。",
+      "diagnosis": "1. 检查并处理EtherCAT网线连接确保连接可靠。2. 检查上位机EtherCAT主站运行是否正常。3. 检查EtherCAT主站是否满足实时性的要求，更换实时性更强的上位机。"
+    },
+    "0xF004": {
+      "pdf_page": 149,
+      "message": "EtherCAT初始化错误",
+      "manual_can_modbus_decimal": 4001,
+      "cause": "EtherCAT程序初始化自检未通过",
+      "possible_causes": "1. 烧录了错误的驱动器固件2. 烧录了错误的EtherCATXML配置文件3.EtherCAT相关硬件故障",
+      "diagnosis": "1. 检查驱动器烧录固件版本2. 检查烧录的EtherCATXML配置文件3. 更换驱动器"
+    },
+    "0xF005": {
+      "pdf_page": 149,
+      "message": "STO功能被激活",
+      "manual_can_modbus_decimal": 1022,
+      "cause": "STO接口输入信号switchon",
+      "possible_causes": "STO接口输入信号switchon",
+      "diagnosis": "STO接口输入信号switchoff后可以清除该错误"
+    },
+    "0xF006": {
+      "pdf_page": 150,
+      "message": "多圈计数错误",
+      "manual_can_modbus_decimal": 3154,
+      "cause": "1. 在断电重启过程中,eRob关节模组未完全断电（Power指示灯未完全熄灭）立即重新上电2. 多圈模组重置负载端编码器",
+      "possible_causes": "1. 在断电重启过程中,eRob关节模组未完全断电（Power指示灯未完全熄灭）立即重新上电2. 多圈模组重置负载端编码器",
+      "diagnosis": "请更新至最新固件"
+    },
+    "0xF008": {
+      "pdf_page": 150,
+      "message": "母线电压低于允许的最小供电电压（19V）",
+      "manual_can_modbus_decimal": 1005,
+      "cause": "检测到当前模组的供电电压跌落到低于19V。",
+      "possible_causes": "1. 运动过程中由于特殊工况导致供电电源电压跌落",
+      "diagnosis": "1. 检查电源工作状态并测量电压是否稳定。2. 更换适合当前运行工况的电源3. 请更新至最新固件"
+    },
+    "0xFF08": {
+      "pdf_page": 151,
+      "message": "电机端单圈编码器上电位置计算错误",
+      "manual_can_modbus_decimal": 3007,
+      "cause": "上电启动时，从电机端单圈编码器芯片中读取到报位置计算错误的信息。",
+      "possible_causes": "1. 磁码盘质量问题或机械安装存在误差。2. 信号调理参数配置不当或校准不良。3. 游标校准不正确",
+      "diagnosis": "1. 检查磁码盘质量与机械安装（偏心、气隙、径向/切向位移）2. 重新执行信号调理校准（增益、偏移、相位）3. 重新计算并配置游标校准参数"
+    },
+    "0xFF09": {
+      "pdf_page": 152,
+      "message": "负载端主单圈编码器上电位置计算错误",
+      "manual_can_modbus_decimal": 3008,
+      "cause": "上电启动时，从负载端主单圈编码器芯片中读取到报位置计算错误的信息。",
+      "possible_causes": "1. 磁码盘质量问题或机械安装存在误差。2. 信号调理参数配置不当或校准不良。3. 游标校准不正确",
+      "diagnosis": "1. 检查磁码盘质量与机械安装（偏心、气隙、径向/切向位移）2. 重新执行信号调理校准（增益、偏移、相位）3. 重新计算并配置游标校准参数",
+      "current_controller_decimal": 3009,
+      "version_note": "手册列出的十进制编号与本版固件不同，在线 ConFlt 按 current_controller_decimal 字段解释。"
+    },
+    "0xFF0A": {
+      "pdf_page": 153,
+      "message": "负载端辅助单圈编码器上电位置计算错误",
+      "manual_can_modbus_decimal": 3009,
+      "cause": "上电启动时，从负载端辅助单圈编码器芯片中读取到报位置计算错误的信息。",
+      "possible_causes": "1. 磁码盘质量问题或机械安装存在误差。2. 信号调理参数配置不当或校准不良。3. 游标校准不正确",
+      "diagnosis": "1. 检查磁码盘质量与机械安装（偏心、气隙、径向/切向位移）2. 重新执行信号调理校准（增益、偏移、相位）3. 重新计算并配置游标校准参数",
+      "current_controller_decimal": 3010,
+      "version_note": "手册列出的十进制编号与本版固件不同，在线 ConFlt 按 current_controller_decimal 字段解释。"
+    }
+  },
+  "coverage_limits": [
+    "17 个 0x5114～0x5119、0x5441～0x5445、0x5454～0x5459 厂商专用编号只定义了供电轨、触点或熔断器类别，具体接线端和触发阈值待厂商提供。",
+    "故障字典包含跨硬件型号的分类，实际能触发哪些码取决于编码器、固件和保护配置。34 个驱动码有手册级故障案例。",
+    "0x7304 和 0x7308 的具体故障部位需结合传感器型号确认；0xFF03～0xFF07 的实际告警上报通道待确认。"
+  ]
+}

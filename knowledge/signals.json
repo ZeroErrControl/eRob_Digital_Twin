@@ -1,0 +1,302 @@
+{
+  "scope": "single_joint",
+  "signals": [
+    {
+      "source": "theta_m",
+      "signal_id": "motor_position_rad",
+      "unit": "rad",
+      "definition": "Motor-shaft angular position",
+      "frame": "motor_shaft",
+      "positive_direction": "positive_motor_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "omega_m",
+      "signal_id": "motor_velocity_rad_s",
+      "unit": "rad/s",
+      "definition": "Motor-shaft angular velocity",
+      "frame": "motor_shaft",
+      "positive_direction": "positive_motor_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "theta_l",
+      "signal_id": "load_position_rad",
+      "unit": "rad",
+      "definition": "Load-shaft angular position",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "omega_l",
+      "signal_id": "load_velocity_rad_s",
+      "unit": "rad/s",
+      "definition": "Load-shaft angular velocity",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "iq",
+      "signal_id": "motor_current_a",
+      "unit": "A",
+      "definition": "Simulated motor q-axis current",
+      "frame": "motor_q_axis",
+      "positive_direction": "positive_q_axis_current",
+      "sample_semantics": "electrical_state_after_solver_sample_k_update"
+    },
+    {
+      "source": "delta_h",
+      "signal_id": "transmission_deflection_load_rad",
+      "unit": "rad",
+      "definition": "motor_position/kinematic_ratio - load_position",
+      "frame": "load_equivalent",
+      "positive_direction": "motor_over_kinematic_ratio_minus_load",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "tau_em",
+      "signal_id": "electromagnetic_torque_on_motor_nm",
+      "unit": "N*m",
+      "definition": "Electromagnetic torque acting on the motor shaft",
+      "frame": "motor_shaft",
+      "positive_direction": "positive_action_on_motor_shaft",
+      "sample_semantics": "drive_applied_during_solver_sample_k"
+    },
+    {
+      "source": "tau_tr_l",
+      "signal_id": "transmission_torque_on_load_nm",
+      "unit": "N*m",
+      "definition": "Total transmission torque acting on the load shaft",
+      "frame": "load_shaft",
+      "positive_direction": "positive_action_on_load_shaft",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "tau_g_l",
+      "signal_id": "gravity_torque_on_load_nm",
+      "unit": "N*m",
+      "definition": "Gravity torque applied to the load shaft",
+      "frame": "load_shaft",
+      "positive_direction": "positive_action_on_load_shaft",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "tau_ext_l",
+      "signal_id": "external_torque_on_load_nm",
+      "unit": "N*m",
+      "definition": "External load torque applied during the solver sample",
+      "frame": "load_shaft",
+      "positive_direction": "same_generalized_direction_as_positive_gravity_torque",
+      "sample_semantics": "input_applied_during_solver_sample_k"
+    },
+    {
+      "source": "alpha_m",
+      "signal_id": "motor_acceleration_rad_s2",
+      "unit": "rad/s^2",
+      "definition": "Motor angular acceleration over the solver sample",
+      "frame": "motor_shaft",
+      "positive_direction": "positive_motor_rotation",
+      "sample_semantics": "increment_over_solver_sample_k"
+    },
+    {
+      "source": "alpha_l",
+      "signal_id": "load_acceleration_rad_s2",
+      "unit": "rad/s^2",
+      "definition": "Load angular acceleration over the solver sample",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "increment_over_solver_sample_k"
+    },
+    {
+      "source": "iq_cmd",
+      "signal_id": "current_reference_a",
+      "unit": "A",
+      "definition": "Current-loop reference after outer-loop processing",
+      "frame": "motor_q_axis",
+      "positive_direction": "positive_q_axis_current",
+      "sample_semantics": "command_for_solver_sample_k"
+    },
+    {
+      "source": "v_q_sat",
+      "signal_id": "q_axis_voltage_command_v",
+      "unit": "V",
+      "definition": "Saturated q-axis voltage command before delay",
+      "frame": "motor_q_axis",
+      "positive_direction": "positive_q_axis_voltage",
+      "sample_semantics": "command_for_solver_sample_k"
+    },
+    {
+      "source": "tau_f_m",
+      "signal_id": "motor_friction_torque_nm",
+      "unit": "N*m",
+      "definition": "Motor nonlinear plus viscous friction torque magnitude with model sign",
+      "frame": "motor_shaft",
+      "positive_direction": "resists_positive_motor_rotation",
+      "sample_semantics": "force_over_solver_sample_k"
+    },
+    {
+      "source": "tau_f_l",
+      "signal_id": "load_friction_torque_nm",
+      "unit": "N*m",
+      "definition": "Load nonlinear plus viscous friction torque magnitude with model sign",
+      "frame": "load_shaft",
+      "positive_direction": "resists_positive_load_rotation",
+      "sample_semantics": "force_over_solver_sample_k"
+    },
+    {
+      "source": "delta_h_dot",
+      "signal_id": "transmission_deflection_rate_rad_s",
+      "unit": "rad/s",
+      "definition": "Time derivative of transmission deflection",
+      "frame": "load_equivalent",
+      "positive_direction": "motor_over_kinematic_ratio_minus_load",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "theta_fixture",
+      "signal_id": "elastic_load_position_rad",
+      "unit": "rad",
+      "definition": "Elastic load angular position at the end of the solver step",
+      "frame": "elastic_load",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k_plus_1"
+    },
+    {
+      "source": "omega_fixture",
+      "signal_id": "elastic_load_velocity_rad_s",
+      "unit": "rad/s",
+      "definition": "Elastic load angular velocity at the end of the solver step",
+      "frame": "elastic_load",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k_plus_1"
+    },
+    {
+      "source": "tau_fixture_spring",
+      "signal_id": "elastic_load_spring_torque_nm",
+      "unit": "N*m",
+      "definition": "Torque transmitted from the load shaft through the elastic-load spring",
+      "frame": "elastic_load",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "force_flex_o2",
+      "signal_id": "flex_order2_drive_nm",
+      "unit": "N*m",
+      "definition": "Order-2 drive applied to the flexspline coordinate",
+      "frame": "load_equivalent",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "flex_source_state_tau",
+      "signal_id": "flex_source_state_torque_nm",
+      "unit": "N*m",
+      "definition": "Torque state driving the flexspline source",
+      "frame": "load_equivalent",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "flex_balance_drive",
+      "signal_id": "flex_balance_drive_nm",
+      "unit": "N*m",
+      "definition": "Incremental flexspline balance drive",
+      "frame": "load_equivalent",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "force_at_solver_sample_k"
+    },
+    {
+      "source": "flex_actual_main_torque",
+      "signal_id": "flex_main_torque_nm",
+      "unit": "N*m",
+      "definition": "Main transmission torque including coupled damping",
+      "frame": "load_equivalent",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "force_after_solver_sample_k_update"
+    },
+    {
+      "source": "iq_true_sample",
+      "signal_id": "current_true_sample_a",
+      "unit": "A",
+      "definition": "Physical current sampled by the controller before the electrical update",
+      "frame": "motor_q_axis",
+      "positive_direction": "positive_q_axis_current",
+      "sample_semantics": "electrical_state_before_solver_sample_k_update"
+    },
+    {
+      "source": "iq_meas",
+      "signal_id": "current_feedback_a",
+      "unit": "A",
+      "definition": "Current-loop feedback: sampled physical current plus sampling error",
+      "frame": "motor_q_axis",
+      "positive_direction": "positive_q_axis_current",
+      "sample_semantics": "electrical_state_before_solver_sample_k_update"
+    },
+    {
+      "source": "iq_sampling_error",
+      "signal_id": "current_sampling_error_a",
+      "unit": "A",
+      "definition": "Electrical-order-1 error added to current feedback",
+      "frame": "motor_q_axis",
+      "positive_direction": "feedback_minus_sampled_physical_current",
+      "sample_semantics": "electrical_state_before_solver_sample_k_update"
+    },
+    {
+      "source": "theta_e_sample",
+      "signal_id": "electrical_angle_sample_rad",
+      "unit": "rad",
+      "definition": "Unwrapped pole_pairs*theta_m + electrical_zero_rad at current sampling",
+      "frame": "motor_electrical",
+      "positive_direction": "positive_motor_rotation",
+      "sample_semantics": "physical_state_at_solver_sample_k"
+    },
+    {
+      "source": "backlash_gap_l",
+      "signal_id": "backlash_gap_rad",
+      "unit": "rad",
+      "definition": "Equivalent clearance component of the physical shaft difference at the control boundary",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_before_solver_sample_k_update"
+    },
+    {
+      "source": "backlash_gap_rate_l",
+      "signal_id": "backlash_gap_rate_rad_s",
+      "unit": "rad/s",
+      "definition": "Rate of the equivalent clearance component at the control boundary",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "physical_state_before_solver_sample_k_update"
+    },
+    {
+      "source": "backlash_contact_side",
+      "signal_id": "backlash_contact_side",
+      "unit": "1",
+      "definition": "-1 negative flank, 0 free, +1 positive flank, 2 bypassed; unilateral force state of the last velocity update",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "last_mechanical_velocity_update_in_solver_sample_k"
+    },
+    {
+      "source": "backlash_transmitted_torque_l",
+      "signal_id": "backlash_torque_nm",
+      "unit": "N*m",
+      "definition": "Equivalent unilateral port torque used by the last mechanical velocity update",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "last_mechanical_velocity_update_in_solver_sample_k"
+    },
+    {
+      "source": "backlash_events",
+      "signal_id": "backlash_event_count",
+      "unit": "1",
+      "definition": "Sampled flank contact and release transitions; direct flank-to-flank change counts as two",
+      "frame": "load_shaft",
+      "positive_direction": "positive_load_rotation",
+      "sample_semantics": "contact_state_changes_between_solver_samples"
+    }
+  ]
+}

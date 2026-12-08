@@ -1,0 +1,2452 @@
+{
+  "firmware": "X5072917X",
+  "objects": [
+    {
+      "object": "0x1000:0",
+      "index": 4096,
+      "subindex": 0,
+      "name": "Device type",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1001:0",
+      "index": 4097,
+      "subindex": 0,
+      "name": "Error register",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1008:0",
+      "index": 4104,
+      "subindex": 0,
+      "name": "Device name",
+      "datatype": "STRING(34)",
+      "bits": 272,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "DeviceName"
+      ]
+    },
+    {
+      "object": "0x1009:0",
+      "index": 4105,
+      "subindex": 0,
+      "name": "Hardware version",
+      "datatype": "STRING(4)",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "HardwareVersion"
+      ]
+    },
+    {
+      "object": "0x100A:0",
+      "index": 4106,
+      "subindex": 0,
+      "name": "Software version",
+      "datatype": "STRING(4)",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "SoftwareVersion"
+      ]
+    },
+    {
+      "object": "0x100B:0",
+      "index": 4107,
+      "subindex": 0,
+      "name": "Node ID",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1010:0",
+      "index": 4112,
+      "subindex": 0,
+      "name": "Store Parameters / Number of Entries",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1010:1",
+      "index": 4112,
+      "subindex": 1,
+      "name": "Store Parameters / Save All Parameters",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "",
+      "aliases": [
+        "StoreParameters"
+      ]
+    },
+    {
+      "object": "0x1C00:0",
+      "index": 7168,
+      "subindex": 0,
+      "name": "Sync manager type / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C00:1",
+      "index": 7168,
+      "subindex": 1,
+      "name": "Sync manager type / Elements [1]",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C00:2",
+      "index": 7168,
+      "subindex": 2,
+      "name": "Sync manager type / Elements [2]",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C00:3",
+      "index": 7168,
+      "subindex": 3,
+      "name": "Sync manager type / Elements [3]",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C00:4",
+      "index": 7168,
+      "subindex": 4,
+      "name": "Sync manager type / Elements [4]",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1018:0",
+      "index": 4120,
+      "subindex": 0,
+      "name": "Identity / Number of Entries",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1018:1",
+      "index": 4120,
+      "subindex": 1,
+      "name": "Identity / Vendor ID",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "VendorId"
+      ]
+    },
+    {
+      "object": "0x1018:2",
+      "index": 4120,
+      "subindex": 2,
+      "name": "Identity / Product Code",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "ProductCode"
+      ]
+    },
+    {
+      "object": "0x1018:3",
+      "index": 4120,
+      "subindex": 3,
+      "name": "Identity / Revision",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1018:4",
+      "index": 4120,
+      "subindex": 4,
+      "name": "Identity / Serial number",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "SerialNumber"
+      ]
+    },
+    {
+      "object": "0x10F1:0",
+      "index": 4337,
+      "subindex": 0,
+      "name": "Error Settings / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x10F1:1",
+      "index": 4337,
+      "subindex": 1,
+      "name": "Error Settings / Local Error Reaction",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x10F1:2",
+      "index": 4337,
+      "subindex": 2,
+      "name": "Error Settings / Sync Error Counter Limit",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:0",
+      "index": 7186,
+      "subindex": 0,
+      "name": "Sync Manager 2 Communication Type / number of PDOs",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:1",
+      "index": 7186,
+      "subindex": 1,
+      "name": "Sync Manager 2 Communication Type / Elements [1]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:2",
+      "index": 7186,
+      "subindex": 2,
+      "name": "Sync Manager 2 Communication Type / Elements [2]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:3",
+      "index": 7186,
+      "subindex": 3,
+      "name": "Sync Manager 2 Communication Type / Elements [3]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:4",
+      "index": 7186,
+      "subindex": 4,
+      "name": "Sync Manager 2 Communication Type / Elements [4]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:5",
+      "index": 7186,
+      "subindex": 5,
+      "name": "Sync Manager 2 Communication Type / Elements [5]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:6",
+      "index": 7186,
+      "subindex": 6,
+      "name": "Sync Manager 2 Communication Type / Elements [6]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:7",
+      "index": 7186,
+      "subindex": 7,
+      "name": "Sync Manager 2 Communication Type / Elements [7]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:8",
+      "index": 7186,
+      "subindex": 8,
+      "name": "Sync Manager 2 Communication Type / Elements [8]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:9",
+      "index": 7186,
+      "subindex": 9,
+      "name": "Sync Manager 2 Communication Type / Elements [9]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:10",
+      "index": 7186,
+      "subindex": 10,
+      "name": "Sync Manager 2 Communication Type / Elements [10]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:11",
+      "index": 7186,
+      "subindex": 11,
+      "name": "Sync Manager 2 Communication Type / Elements [11]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:12",
+      "index": 7186,
+      "subindex": 12,
+      "name": "Sync Manager 2 Communication Type / Elements [12]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:13",
+      "index": 7186,
+      "subindex": 13,
+      "name": "Sync Manager 2 Communication Type / Elements [13]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:14",
+      "index": 7186,
+      "subindex": 14,
+      "name": "Sync Manager 2 Communication Type / Elements [14]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:15",
+      "index": 7186,
+      "subindex": 15,
+      "name": "Sync Manager 2 Communication Type / Elements [15]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:16",
+      "index": 7186,
+      "subindex": 16,
+      "name": "Sync Manager 2 Communication Type / Elements [16]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:17",
+      "index": 7186,
+      "subindex": 17,
+      "name": "Sync Manager 2 Communication Type / Elements [17]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:18",
+      "index": 7186,
+      "subindex": 18,
+      "name": "Sync Manager 2 Communication Type / Elements [18]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:19",
+      "index": 7186,
+      "subindex": 19,
+      "name": "Sync Manager 2 Communication Type / Elements [19]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:20",
+      "index": 7186,
+      "subindex": 20,
+      "name": "Sync Manager 2 Communication Type / Elements [20]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:21",
+      "index": 7186,
+      "subindex": 21,
+      "name": "Sync Manager 2 Communication Type / Elements [21]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:22",
+      "index": 7186,
+      "subindex": 22,
+      "name": "Sync Manager 2 Communication Type / Elements [22]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:23",
+      "index": 7186,
+      "subindex": 23,
+      "name": "Sync Manager 2 Communication Type / Elements [23]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:24",
+      "index": 7186,
+      "subindex": 24,
+      "name": "Sync Manager 2 Communication Type / Elements [24]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:25",
+      "index": 7186,
+      "subindex": 25,
+      "name": "Sync Manager 2 Communication Type / Elements [25]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:26",
+      "index": 7186,
+      "subindex": 26,
+      "name": "Sync Manager 2 Communication Type / Elements [26]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:27",
+      "index": 7186,
+      "subindex": 27,
+      "name": "Sync Manager 2 Communication Type / Elements [27]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:28",
+      "index": 7186,
+      "subindex": 28,
+      "name": "Sync Manager 2 Communication Type / Elements [28]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:29",
+      "index": 7186,
+      "subindex": 29,
+      "name": "Sync Manager 2 Communication Type / Elements [29]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:30",
+      "index": 7186,
+      "subindex": 30,
+      "name": "Sync Manager 2 Communication Type / Elements [30]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C12:31",
+      "index": 7186,
+      "subindex": 31,
+      "name": "Sync Manager 2 Communication Type / Elements [31]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:0",
+      "index": 7187,
+      "subindex": 0,
+      "name": "Sync Manager 3 Communication Type / number of PDOs",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:1",
+      "index": 7187,
+      "subindex": 1,
+      "name": "Sync Manager 3 Communication Type / Elements [1]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:2",
+      "index": 7187,
+      "subindex": 2,
+      "name": "Sync Manager 3 Communication Type / Elements [2]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:3",
+      "index": 7187,
+      "subindex": 3,
+      "name": "Sync Manager 3 Communication Type / Elements [3]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:4",
+      "index": 7187,
+      "subindex": 4,
+      "name": "Sync Manager 3 Communication Type / Elements [4]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:5",
+      "index": 7187,
+      "subindex": 5,
+      "name": "Sync Manager 3 Communication Type / Elements [5]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:6",
+      "index": 7187,
+      "subindex": 6,
+      "name": "Sync Manager 3 Communication Type / Elements [6]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:7",
+      "index": 7187,
+      "subindex": 7,
+      "name": "Sync Manager 3 Communication Type / Elements [7]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:8",
+      "index": 7187,
+      "subindex": 8,
+      "name": "Sync Manager 3 Communication Type / Elements [8]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:9",
+      "index": 7187,
+      "subindex": 9,
+      "name": "Sync Manager 3 Communication Type / Elements [9]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:10",
+      "index": 7187,
+      "subindex": 10,
+      "name": "Sync Manager 3 Communication Type / Elements [10]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:11",
+      "index": 7187,
+      "subindex": 11,
+      "name": "Sync Manager 3 Communication Type / Elements [11]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:12",
+      "index": 7187,
+      "subindex": 12,
+      "name": "Sync Manager 3 Communication Type / Elements [12]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:13",
+      "index": 7187,
+      "subindex": 13,
+      "name": "Sync Manager 3 Communication Type / Elements [13]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:14",
+      "index": 7187,
+      "subindex": 14,
+      "name": "Sync Manager 3 Communication Type / Elements [14]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:15",
+      "index": 7187,
+      "subindex": 15,
+      "name": "Sync Manager 3 Communication Type / Elements [15]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:16",
+      "index": 7187,
+      "subindex": 16,
+      "name": "Sync Manager 3 Communication Type / Elements [16]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:17",
+      "index": 7187,
+      "subindex": 17,
+      "name": "Sync Manager 3 Communication Type / Elements [17]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:18",
+      "index": 7187,
+      "subindex": 18,
+      "name": "Sync Manager 3 Communication Type / Elements [18]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:19",
+      "index": 7187,
+      "subindex": 19,
+      "name": "Sync Manager 3 Communication Type / Elements [19]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:20",
+      "index": 7187,
+      "subindex": 20,
+      "name": "Sync Manager 3 Communication Type / Elements [20]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:21",
+      "index": 7187,
+      "subindex": 21,
+      "name": "Sync Manager 3 Communication Type / Elements [21]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:22",
+      "index": 7187,
+      "subindex": 22,
+      "name": "Sync Manager 3 Communication Type / Elements [22]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:23",
+      "index": 7187,
+      "subindex": 23,
+      "name": "Sync Manager 3 Communication Type / Elements [23]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:24",
+      "index": 7187,
+      "subindex": 24,
+      "name": "Sync Manager 3 Communication Type / Elements [24]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:25",
+      "index": 7187,
+      "subindex": 25,
+      "name": "Sync Manager 3 Communication Type / Elements [25]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:26",
+      "index": 7187,
+      "subindex": 26,
+      "name": "Sync Manager 3 Communication Type / Elements [26]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:27",
+      "index": 7187,
+      "subindex": 27,
+      "name": "Sync Manager 3 Communication Type / Elements [27]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:28",
+      "index": 7187,
+      "subindex": 28,
+      "name": "Sync Manager 3 Communication Type / Elements [28]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:29",
+      "index": 7187,
+      "subindex": 29,
+      "name": "Sync Manager 3 Communication Type / Elements [29]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:30",
+      "index": 7187,
+      "subindex": 30,
+      "name": "Sync Manager 3 Communication Type / Elements [30]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C13:31",
+      "index": 7187,
+      "subindex": 31,
+      "name": "Sync Manager 3 Communication Type / Elements [31]",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:0",
+      "index": 7218,
+      "subindex": 0,
+      "name": "SM output parameter / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:1",
+      "index": 7218,
+      "subindex": 1,
+      "name": "SM output parameter / Synchronization Type",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:2",
+      "index": 7218,
+      "subindex": 2,
+      "name": "SM output parameter / Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:4",
+      "index": 7218,
+      "subindex": 4,
+      "name": "SM output parameter / Synchronization Types supported",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:5",
+      "index": 7218,
+      "subindex": 5,
+      "name": "SM output parameter / Minimum Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:6",
+      "index": 7218,
+      "subindex": 6,
+      "name": "SM output parameter / Calc and Copy Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:8",
+      "index": 7218,
+      "subindex": 8,
+      "name": "SM output parameter / Get Cycle Time",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:9",
+      "index": 7218,
+      "subindex": 9,
+      "name": "SM output parameter / Delay Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:10",
+      "index": 7218,
+      "subindex": 10,
+      "name": "SM output parameter / Sync0 Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:11",
+      "index": 7218,
+      "subindex": 11,
+      "name": "SM output parameter / SM-Event Missed",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:12",
+      "index": 7218,
+      "subindex": 12,
+      "name": "SM output parameter / Cycle Time Too Small",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C32:32",
+      "index": 7218,
+      "subindex": 32,
+      "name": "SM output parameter / Sync Error",
+      "datatype": "BOOL",
+      "bits": 1,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:0",
+      "index": 7219,
+      "subindex": 0,
+      "name": "SM input parameter / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:1",
+      "index": 7219,
+      "subindex": 1,
+      "name": "SM input parameter / Synchronization Type",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:2",
+      "index": 7219,
+      "subindex": 2,
+      "name": "SM input parameter / Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:4",
+      "index": 7219,
+      "subindex": 4,
+      "name": "SM input parameter / Synchronization Types supported",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:5",
+      "index": 7219,
+      "subindex": 5,
+      "name": "SM input parameter / Minimum Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:6",
+      "index": 7219,
+      "subindex": 6,
+      "name": "SM input parameter / Calc and Copy Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:8",
+      "index": 7219,
+      "subindex": 8,
+      "name": "SM input parameter / Get Cycle Time",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:9",
+      "index": 7219,
+      "subindex": 9,
+      "name": "SM input parameter / Delay Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:10",
+      "index": 7219,
+      "subindex": 10,
+      "name": "SM input parameter / Sync0 Cycle Time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:11",
+      "index": 7219,
+      "subindex": 11,
+      "name": "SM input parameter / SM-Event Missed",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:12",
+      "index": 7219,
+      "subindex": 12,
+      "name": "SM input parameter / Cycle Time Too Small",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x1C33:32",
+      "index": 7219,
+      "subindex": 32,
+      "name": "SM input parameter / Sync Error",
+      "datatype": "BOOL",
+      "bits": 1,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x200A:0",
+      "index": 8202,
+      "subindex": 0,
+      "name": "Motor Stuck Parameters / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x200A:1",
+      "index": 8202,
+      "subindex": 1,
+      "name": "Motor Stuck Parameters / Motor locked-rotor current",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x200A:2",
+      "index": 8202,
+      "subindex": 2,
+      "name": "Motor Stuck Parameters / Motor locked-rotor time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x200A:3",
+      "index": 8202,
+      "subindex": 3,
+      "name": "Motor Stuck Parameters / Motor locked-rotor  velocity",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x20A0:0",
+      "index": 8352,
+      "subindex": 0,
+      "name": "Auxiliary position actual value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "AuxiliaryPosition"
+      ]
+    },
+    {
+      "object": "0x2205:0",
+      "index": 8709,
+      "subindex": 0,
+      "name": "Analog Input",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x2240:0",
+      "index": 8768,
+      "subindex": 0,
+      "name": "Motor Encoder Position",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "MotorEncPos"
+      ]
+    },
+    {
+      "object": "0x2241:0",
+      "index": 8769,
+      "subindex": 0,
+      "name": "Dual encoder difference value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "DualEncoderDifference"
+      ]
+    },
+    {
+      "object": "0x2242:0",
+      "index": 8770,
+      "subindex": 0,
+      "name": "Reset load side encoder",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x22A2:0",
+      "index": 8866,
+      "subindex": 0,
+      "name": "Drive Temperature",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2380:0",
+      "index": 9088,
+      "subindex": 0,
+      "name": "Current Loop Gains / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2380:1",
+      "index": 9088,
+      "subindex": 1,
+      "name": "Current Loop Gains / Current Loop Proportional Gain",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2380:2",
+      "index": 9088,
+      "subindex": 2,
+      "name": "Current Loop Gains / Current Loop integral Gain",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2381:0",
+      "index": 9089,
+      "subindex": 0,
+      "name": "Velocity Loop Gains / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2381:1",
+      "index": 9089,
+      "subindex": 1,
+      "name": "Velocity Loop Gains / Velocity Loop Proportional Gain",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2381:2",
+      "index": 9089,
+      "subindex": 2,
+      "name": "Velocity Loop Gains / Velocity Loop integral Gain",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2382:0",
+      "index": 9090,
+      "subindex": 0,
+      "name": "Position Loop Gains / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2382:1",
+      "index": 9090,
+      "subindex": 1,
+      "name": "Position Loop Gains / Position Loop Proportional Gain",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2382:2",
+      "index": 9090,
+      "subindex": 2,
+      "name": "Position Loop Gains / Position Loop integral Gain",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2420:0",
+      "index": 9248,
+      "subindex": 0,
+      "name": "Prepare Download",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x2422:0",
+      "index": 9250,
+      "subindex": 0,
+      "name": "Firmware Version Number",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "FirmwareVersion"
+      ]
+    },
+    {
+      "object": "0x2423:0",
+      "index": 9251,
+      "subindex": 0,
+      "name": "Firmware Length",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3000:0",
+      "index": 12288,
+      "subindex": 0,
+      "name": "Max Intergral",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B60:0",
+      "index": 15200,
+      "subindex": 0,
+      "name": "Velocity Error Window",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B61:0",
+      "index": 15201,
+      "subindex": 0,
+      "name": "Soft Velocity Following Error Window",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B62:0",
+      "index": 15202,
+      "subindex": 0,
+      "name": "Soft Position Following Error Window",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B63:0",
+      "index": 15203,
+      "subindex": 0,
+      "name": "Clear the warning code",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B67:0",
+      "index": 15207,
+      "subindex": 0,
+      "name": "Soft Motor locked-rotor protection setup / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B67:1",
+      "index": 15207,
+      "subindex": 1,
+      "name": "Soft Motor locked-rotor protection setup / Soft motor locked-rotor current",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B67:2",
+      "index": 15207,
+      "subindex": 2,
+      "name": "Soft Motor locked-rotor protection setup / Soft motor locked-rotor time",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B67:3",
+      "index": 15207,
+      "subindex": 3,
+      "name": "Soft Motor locked-rotor protection setup / Soft motor locked-rotor  velocity",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x3B68:0",
+      "index": 15208,
+      "subindex": 0,
+      "name": "Warning Code",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x3B69:0",
+      "index": 15209,
+      "subindex": 0,
+      "name": "Torque sensor",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x3B6A:0",
+      "index": 15210,
+      "subindex": 0,
+      "name": "Torque sensor ratio",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x4602:0",
+      "index": 17922,
+      "subindex": 0,
+      "name": "Release Brake",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x603F:0",
+      "index": 24639,
+      "subindex": 0,
+      "name": "Error code",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "ErrorCode"
+      ]
+    },
+    {
+      "object": "0x6040:0",
+      "index": 24640,
+      "subindex": 0,
+      "name": "Control word",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "Controlword"
+      ]
+    },
+    {
+      "object": "0x6041:0",
+      "index": 24641,
+      "subindex": 0,
+      "name": "Status word",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "Statusword"
+      ]
+    },
+    {
+      "object": "0x605A:0",
+      "index": 24666,
+      "subindex": 0,
+      "name": "Quick stop option code",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x605B:0",
+      "index": 24667,
+      "subindex": 0,
+      "name": "Shutdown option code",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x605C:0",
+      "index": 24668,
+      "subindex": 0,
+      "name": "Disable option code",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x605E:0",
+      "index": 24670,
+      "subindex": 0,
+      "name": "Fault reaction option code",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6060:0",
+      "index": 24672,
+      "subindex": 0,
+      "name": "Modes of operation",
+      "datatype": "SINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "OperationMode"
+      ]
+    },
+    {
+      "object": "0x6061:0",
+      "index": 24673,
+      "subindex": 0,
+      "name": "Modes of operation display",
+      "datatype": "SINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "ModeDisplay"
+      ]
+    },
+    {
+      "object": "0x6062:0",
+      "index": 24674,
+      "subindex": 0,
+      "name": "Position demand value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x6063:0",
+      "index": 24675,
+      "subindex": 0,
+      "name": "Position actual value*",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x6064:0",
+      "index": 24676,
+      "subindex": 0,
+      "name": "Position actual value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "Pos"
+      ]
+    },
+    {
+      "object": "0x6065:0",
+      "index": 24677,
+      "subindex": 0,
+      "name": "Following error window",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6066:0",
+      "index": 24678,
+      "subindex": 0,
+      "name": "Following error time out",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6067:0",
+      "index": 24679,
+      "subindex": 0,
+      "name": "Position window",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6068:0",
+      "index": 24680,
+      "subindex": 0,
+      "name": "Position window time",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6069:0",
+      "index": 24681,
+      "subindex": 0,
+      "name": "Velocity sensor actual value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x606A:0",
+      "index": 24682,
+      "subindex": 0,
+      "name": "Sensor selection code",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x606B:0",
+      "index": 24683,
+      "subindex": 0,
+      "name": "Velocity demand value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x606C:0",
+      "index": 24684,
+      "subindex": 0,
+      "name": "Actual velocity",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "SpdActual"
+      ]
+    },
+    {
+      "object": "0x606D:0",
+      "index": 24685,
+      "subindex": 0,
+      "name": "Velocity window",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x606E:0",
+      "index": 24686,
+      "subindex": 0,
+      "name": "Velocity window time",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x606F:0",
+      "index": 24687,
+      "subindex": 0,
+      "name": "Velocity threshold",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6070:0",
+      "index": 24688,
+      "subindex": 0,
+      "name": "Velocity threshold time",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6071:0",
+      "index": 24689,
+      "subindex": 0,
+      "name": "Target Torque",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "TargetTorque"
+      ]
+    },
+    {
+      "object": "0x6072:0",
+      "index": 24690,
+      "subindex": 0,
+      "name": "Max torque",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x6073:0",
+      "index": 24691,
+      "subindex": 0,
+      "name": "Max current",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x6074:0",
+      "index": 24692,
+      "subindex": 0,
+      "name": "Torque demand value",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x6075:0",
+      "index": 24693,
+      "subindex": 0,
+      "name": "Motor rated current",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "",
+      "aliases": [
+        "RatedCurrent"
+      ]
+    },
+    {
+      "object": "0x6076:0",
+      "index": 24694,
+      "subindex": 0,
+      "name": "Motor rated torque",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6077:0",
+      "index": 24695,
+      "subindex": 0,
+      "name": "Torque Actual Value",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "TorqueActual"
+      ]
+    },
+    {
+      "object": "0x6078:0",
+      "index": 24696,
+      "subindex": 0,
+      "name": "Current Actual Value",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "CurrentActual"
+      ]
+    },
+    {
+      "object": "0x6079:0",
+      "index": 24697,
+      "subindex": 0,
+      "name": "DC link circuit voltage",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T",
+      "aliases": [
+        "VBus"
+      ]
+    },
+    {
+      "object": "0x607A:0",
+      "index": 24698,
+      "subindex": 0,
+      "name": "Target position",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "TargetPosition"
+      ]
+    },
+    {
+      "object": "0x607B:0",
+      "index": 24699,
+      "subindex": 0,
+      "name": "Position range limit / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607B:1",
+      "index": 24699,
+      "subindex": 1,
+      "name": "Position range limit / Min position range limit",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607B:2",
+      "index": 24699,
+      "subindex": 2,
+      "name": "Position range limit / Max position range limit",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607C:0",
+      "index": 24700,
+      "subindex": 0,
+      "name": "Home offset",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607D:0",
+      "index": 24701,
+      "subindex": 0,
+      "name": "Software position limit / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607D:1",
+      "index": 24701,
+      "subindex": 1,
+      "name": "Software position limit / Min position limit",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607D:2",
+      "index": 24701,
+      "subindex": 2,
+      "name": "Software position limit / Max position limit",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607E:0",
+      "index": 24702,
+      "subindex": 0,
+      "name": "Polarity",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x607F:0",
+      "index": 24703,
+      "subindex": 0,
+      "name": "Max profile velocity",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6080:0",
+      "index": 24704,
+      "subindex": 0,
+      "name": "Max motor speed",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6081:0",
+      "index": 24705,
+      "subindex": 0,
+      "name": "Profile velocity",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "ProfileVelocity"
+      ]
+    },
+    {
+      "object": "0x6082:0",
+      "index": 24706,
+      "subindex": 0,
+      "name": "End velocity",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x6083:0",
+      "index": 24707,
+      "subindex": 0,
+      "name": "Profile acceleration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "Accel"
+      ]
+    },
+    {
+      "object": "0x6084:0",
+      "index": 24708,
+      "subindex": 0,
+      "name": "Profile deceleration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "Decel"
+      ]
+    },
+    {
+      "object": "0x6085:0",
+      "index": 24709,
+      "subindex": 0,
+      "name": "Quickstop Declaration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x6086:0",
+      "index": 24710,
+      "subindex": 0,
+      "name": "Motion profile type",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6087:0",
+      "index": 24711,
+      "subindex": 0,
+      "name": "Torque slope",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x6093:0",
+      "index": 24723,
+      "subindex": 0,
+      "name": "Position factor / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6093:1",
+      "index": 24723,
+      "subindex": 1,
+      "name": "Position factor / Numerator",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6093:2",
+      "index": 24723,
+      "subindex": 2,
+      "name": "Position factor / Feedconstant",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6094:0",
+      "index": 24724,
+      "subindex": 0,
+      "name": "Velocity encoder factor / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6094:1",
+      "index": 24724,
+      "subindex": 1,
+      "name": "Velocity encoder factor / Numerator",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6094:2",
+      "index": 24724,
+      "subindex": 2,
+      "name": "Velocity encoder factor / Divisor",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6095:0",
+      "index": 24725,
+      "subindex": 0,
+      "name": "Velocity factor 1 / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6095:1",
+      "index": 24725,
+      "subindex": 1,
+      "name": "Velocity factor 1 / Numerator",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6095:2",
+      "index": 24725,
+      "subindex": 2,
+      "name": "Velocity factor 1 / Divisor",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6097:0",
+      "index": 24727,
+      "subindex": 0,
+      "name": "Acceleration factor / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6097:1",
+      "index": 24727,
+      "subindex": 1,
+      "name": "Acceleration factor / Numerator",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6097:2",
+      "index": 24727,
+      "subindex": 2,
+      "name": "Acceleration factor / Divisor",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6098:0",
+      "index": 24728,
+      "subindex": 0,
+      "name": "Homing Method",
+      "datatype": "SINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6099:0",
+      "index": 24729,
+      "subindex": 0,
+      "name": "Homing speeds / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6099:1",
+      "index": 24729,
+      "subindex": 1,
+      "name": "Homing speeds / Speedduringsearchforswitch",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x6099:2",
+      "index": 24729,
+      "subindex": 2,
+      "name": "Homing speeds / Speedduringsearchforzero",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x609A:0",
+      "index": 24730,
+      "subindex": 0,
+      "name": "Homing Acceleration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60B0:0",
+      "index": 24752,
+      "subindex": 0,
+      "name": "Position Offset",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60B1:0",
+      "index": 24753,
+      "subindex": 0,
+      "name": "velocity Offset",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60B2:0",
+      "index": 24754,
+      "subindex": 0,
+      "name": "Torque Offset",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60C0:0",
+      "index": 24768,
+      "subindex": 0,
+      "name": "Interpolated sub mode select",
+      "datatype": "INT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C1:0",
+      "index": 24769,
+      "subindex": 0,
+      "name": "Interpolation data record / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C1:1",
+      "index": 24769,
+      "subindex": 1,
+      "name": "Interpolation data record / Interpolation position index",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C1:2",
+      "index": 24769,
+      "subindex": 2,
+      "name": "Interpolation data record / Interpolation position Time",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C2:0",
+      "index": 24770,
+      "subindex": 0,
+      "name": "Interpolation Time Period / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C2:1",
+      "index": 24770,
+      "subindex": 1,
+      "name": "Interpolation Time Period / Interpolation peroid",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C2:2",
+      "index": 24770,
+      "subindex": 2,
+      "name": "Interpolation Time Period / Interpolation index",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C5:0",
+      "index": 24773,
+      "subindex": 0,
+      "name": "Maximum acceleration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60C6:0",
+      "index": 24774,
+      "subindex": 0,
+      "name": "Maximum deceleration",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60E0:0",
+      "index": 24800,
+      "subindex": 0,
+      "name": "Positive torque limit value",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60E1:0",
+      "index": 24801,
+      "subindex": 0,
+      "name": "Negative torque limit value",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60F2:0",
+      "index": 24818,
+      "subindex": 0,
+      "name": "Position Option Code",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "rw",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0x60F4:0",
+      "index": 24820,
+      "subindex": 0,
+      "name": "Following error actual value",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x60FC:0",
+      "index": 24828,
+      "subindex": 0,
+      "name": "Position demand value increments",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x60FD:0",
+      "index": 24829,
+      "subindex": 0,
+      "name": "Digital inputs",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "T"
+    },
+    {
+      "object": "0x60FE:0",
+      "index": 24830,
+      "subindex": 0,
+      "name": "Digital Outputs",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R"
+    },
+    {
+      "object": "0x60FF:0",
+      "index": 24831,
+      "subindex": 0,
+      "name": "Target Velocity",
+      "datatype": "DINT",
+      "bits": 32,
+      "access": "rw",
+      "pdo_mapping": "R",
+      "aliases": [
+        "Speed"
+      ]
+    },
+    {
+      "object": "0x6502:0",
+      "index": 25858,
+      "subindex": 0,
+      "name": "Supported Drive Modes",
+      "datatype": "UDINT",
+      "bits": 32,
+      "access": "ro",
+      "pdo_mapping": "",
+      "aliases": [
+        "SupportedModes"
+      ]
+    },
+    {
+      "object": "0xF000:0",
+      "index": 61440,
+      "subindex": 0,
+      "name": "Modular device profile / SubIndex 000",
+      "datatype": "USINT",
+      "bits": 8,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0xF000:1",
+      "index": 61440,
+      "subindex": 1,
+      "name": "Modular device profile / Module index distance",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    },
+    {
+      "object": "0xF000:2",
+      "index": 61440,
+      "subindex": 2,
+      "name": "Modular device profile / Maximum number of modules",
+      "datatype": "UINT",
+      "bits": 16,
+      "access": "ro",
+      "pdo_mapping": ""
+    }
+  ]
+}

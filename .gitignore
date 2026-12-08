@@ -1,0 +1,30 @@
+# Python & Numba runtime caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.cache/
+*.nbc
+*.nbi
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Example & local runtime outputs
+examples/*/output/
+*.log
+*.jsonl
+
+# Optional user-downloaded third-party GCAN DLLs (do not commit)
+communication/vendor/windows/x64/*.dll
+communication/vendor/windows/x86/*.dll
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

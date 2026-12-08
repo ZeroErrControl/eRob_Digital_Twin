@@ -1,0 +1,975 @@
+{
+  "schema": "installed_six_v4",
+  "profile_id": "zeroerr_5kg_912mm_pure_mechanistic_v4",
+  "version": "4.4.0",
+  "status": "active",
+  "frame": "Module-local shaft radians for the J1-J6 six-axis example assembly.",
+  "usage": "Unified pure-mechanistic installed six-axis model (20 kHz servo + 40 kHz 34-DOF flexible Newton + O2/O4 geometric harmonic completion + dual-end input/output grease rheology + 4-quadrant harmonic mesh friction + per-unit candidate thermal rheology law; zero neural network).",
+  "units": {
+    "encoder_filter": "iC-MU sensor settings (FILT register code, MPC magnetic periods per rev). Motor/load FILT 5/5, MPC 64/32.",
+    "rest_error_amp_rad": "output rad (2x wave-generator kinematic amplitude, completed uniformly across flank recruitment)",
+    "rest_error_phase_rad": "rad (2x wave-generator kinematic phase)",
+    "rest_error_o4_sin_rad": "output rad (4x wave-generator harmonic sin component)",
+    "rest_error_o4_cos_rad": "output rad (4x wave-generator harmonic cos component)",
+    "rest_error_abs_sin_rad_per_Nm": "rad/N·m (load-magnitude dependent 2x wave-generator sin shift)",
+    "rest_error_abs_cos_rad_per_Nm": "rad/N·m (load-magnitude dependent 2x wave-generator cos shift)",
+    "stiffness_mod_depth": "dimensionless ratio (2x wave-generator mesh stiffness modulation depth)",
+    "stiffness_phase_rad": "rad (mesh stiffness modulation phase)",
+    "mesh_damping_Nm_s_per_rad": "flank-recruited mesh viscous damping, N·m·s/rad",
+    "bulk_damping_Nm_s_per_rad": "recruitment-independent flexspline bulk viscous damping, N·m·s/rad",
+    "k_pos_scale": "multiplier applied to positive-flank PWL stiffness slopes k1/k2/k3_positive",
+    "k_neg_scale": "multiplier applied to negative-flank PWL stiffness slopes k1/k2/k3_negative",
+    "h1_scale": "multiplier applied to PWL first transition deflection h1",
+    "backlash_arcsec": "total output-referred gear clearance, arcsec",
+    "flex_series_k_scale": "multiplier applied to incremental flexspline series stiffness",
+    "flex_series_c_scale": "multiplier applied to incremental flexspline series damping",
+    "hms_capacity_scale": "multiplier of Maxwell-slip branch torque capacities W; zero disables hysteresis",
+    "transmission_relaxation": "parallel relaxing spring across motor/ratio and load; tau_s (s), stiffness_Nm_per_rad (N·m/rad)",
+    "friction_m_scale": "multiplier applied to motor Tc, Ts, low-speed boost",
+    "friction_l_scale": "multiplier applied to load Tc, Ts, low-speed boost",
+    "load_presliding_Nm": "output Dahl presliding friction capacity, N·m",
+    "load_presliding_travel_rad": "output Dahl presliding characteristic travel, rad",
+    "rotor_inertia_scale": "multiplier applied to motor rotor axial inertia Jm",
+    "current_to_torque_gain_scale": "effective electromagnetic torque multiplier applied to nominal Kt",
+    "current_sampling_sincos_A": "A, electrical-order-1 current sampling error sin/cos",
+    "structural": "Newton 22-DOF structural stiffness multipliers (flange_110_scale, flange_70_scale, link2_scale, link3_scale) and material damping_time_s (s)",
+    "csp_servo": "board-native V4 CSP readback; VelFilt 1-5 speed feedback, 6-10 speed PI output",
+    "k_high_pos_scale": "multiplier applied to high-torque positive PWL slopes k2/k3_positive above h1",
+    "k_high_neg_scale": "multiplier applied to high-torque negative PWL slopes k2/k3_negative above h1",
+    "hms_multi_W_Nm": "N·m, per-branch Maxwell-slip hysteresis capacities paired with hms_multi_r_arcsec",
+    "hms_multi_r_arcsec": "arcsec, per-branch Maxwell-slip yield thresholds across micro-to-macro twist scales",
+    "harmonic_mechanics": "Pure-mechanistic 20 kHz harmonic constitutive block: extra Generalized Maxwell relaxation_branches (tau_s, stiffness_Nm_per_rad), zero-DC Port-Hamiltonian compliance_modes (freq_hz/zeta or inertance/damping, stiffness_Nm_per_rad), and passive 4-quadrant mesh_quadrant_loss (mu_sym >= |mu_quad| >= 0, preload_Nm, speed_eps_rad_s, power_scale_W)",
+    "input_viscous_scale": "multiplier applied to input-side high-speed viscous damping Bm",
+    "output_viscous_Nms_per_rad": "output-side low-speed cross-roller/mesh viscous damping Bl, N·m·s/rad",
+    "input_grease_thixotropic_Nm": "N·m on motor/wave-generator shaft, high-speed input grease thixotropic resistance",
+    "input_grease_knee_rad_s": "rad/s on motor/wave-generator shaft, high-speed shear-thinning knee angular velocity",
+    "output_grease_thixotropic_Nm": "N·m on output shaft, low-speed cross-roller/tooth-cavity grease thixotropic resistance",
+    "output_grease_knee_rad_s": "rad/s on output shaft, low-speed shear-thinning knee angular velocity",
+    "thermal_compensation_candidate": "Per-unit candidate rheological temperature scaling (status='candidate', enable=false by default; not forced across same-model units): t_ref_C (°C), gamma_eta_per_K (K^-1), alpha_kt_per_K (K^-1)"
+  },
+  "parameter_generality": {
+    "tiers": {
+      "spec_or_readback": {
+        "label_zh": "规格真值 / 板端直读（免标定）",
+        "transferable": "精确确定",
+        "action_zh": "按型号速比查表，并从驱动器直接读取伺服与滤波器寄存器，无需辨识。"
+      },
+      "same_model_transferable": {
+        "label_zh": "同型号大致通用（可跨台复用初值）",
+        "transferable": "大致通用",
+        "action_zh": "主要由电磁设计、转子几何、柔轮壁厚或润滑脂牌号决定，同型号同速比可直接复用标准值作初值。"
+      },
+      "unit_specific_noload": {
+        "label_zh": "单机特异 · 需空载标定",
+        "transferable": "不可通用（个体差异大）",
+        "action_zh": "受装配零位相位、油封/轴承预紧或注脂量影响，跨台借用误差大，需单模组空载标定。"
+      },
+      "unit_specific_loaded": {
+        "label_zh": "单机/装机特异 · 带载需标定（高精度整臂标定）",
+        "transferable": "初值可通用，精调需带载",
+        "action_zh": "空载下不可观测（not_identified）；一般场景沿用同型号通用初值，高动态/亚毫米轨迹任务需在带载工况下标定。"
+      },
+      "candidate_unit_specific": {
+        "label_zh": "候选参数 · 单机独立温度修正（暂不强制同型号共用）",
+        "transferable": "单机独立候选（candidate）",
+        "action_zh": "默认 enable=false 不改变正式冷态基线；按需开启时由单机标定参考温度 t_ref_C 与黏温指数 gamma_eta_per_K 同步缩放输入端与输出端流变阻尼。"
+      }
+    },
+    "fields": {
+      "phys.N_Nkin_Vdc_R_L_pole_pairs": {
+        "tier": "spec_or_readback",
+        "summary_zh": "标称速比 N、运动学速比 Nkin=N+1、母线电压 Vdc、相电阻 R、等效电感 L、极对数 pole_pairs。"
+      },
+      "enc_and_encoder_filter": {
+        "tier": "spec_or_readback",
+        "summary_zh": "双端编码器位数（17/19 bit）及 iC-MU 磁编硬件滤波档位 FILT 与磁周期数 MPC。"
+      },
+      "csp_servo": {
+        "tier": "spec_or_readback",
+        "summary_zh": "驱动板位置/速度/电流环增益、速度前馈及二阶滤波器 Q16 系数，直接从模组寄存器读回。"
+      },
+      "structural": {
+        "tier": "spec_or_readback",
+        "summary_zh": "输出法兰倾覆刚度（110T 180 kN·m/rad，70T 86 kN·m/rad）与 CAD 连杆截面刚度倍率，同结构高度通用。"
+      },
+      "current_to_torque_gain_scale": {
+        "tier": "same_model_transferable",
+        "summary_zh": "有效电磁转矩常数 Kt 倍率。同型号一致性好，且作为空载辨识的绝对力矩尺度基准；带载重力试验可进一步精修。"
+      },
+      "input_grease_knee_rad_s": {
+        "tier": "same_model_transferable",
+        "summary_zh": "高速输入端（波发生器轴承与内壁）润滑脂剪切稀化拐点角速度，主要由油脂牌号与速比决定，同型号通用性强。"
+      },
+      "output_grease_knee_rad_s": {
+        "tier": "same_model_transferable",
+        "summary_zh": "低速输出端（交叉滚子输出轴承与刚柔轮啮合腔）润滑脂剪切稀化拐点角速度，同型号高度通用。"
+      },
+      "input_viscous_scale": {
+        "tier": "same_model_transferable",
+        "summary_zh": "高速输入端基础油渐近黏性阻尼 Bm 倍率（作用于电机/波发生器轴 ω_m），同型号可作良好初值，空载多速阶梯可单机精修。"
+      },
+      "k_high_pos_scale": {
+        "tier": "same_model_transferable",
+        "summary_zh": "正向中高扭矩段（>h1）分段刚度倍率，柔轮多齿完全啮合后同型号通用性较好；高精度带载工况可微调。"
+      },
+      "k_high_neg_scale": {
+        "tier": "same_model_transferable",
+        "summary_zh": "负向中高扭矩段（>h1）分段刚度倍率，同型号可初步通用；大负载折返工况可微调。"
+      },
+      "hms_multi_r_arcsec": {
+        "tier": "same_model_transferable",
+        "summary_zh": "多支路 Maxwell-slip 滞回屈服转角网格，跨型号固定共用，仅各支路容量权重随个体标定。"
+      },
+      "load_presliding_travel_rad": {
+        "tier": "same_model_transferable",
+        "summary_zh": "输出端 Dahl 预滑移特征转角尺度，同系列通用。"
+      },
+      "rest_error_phase_rad": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "波发生器二倍频（O2）运动学传递误差相位，取决于单台装配零位；借用同型号其他轴相位可令纹波翻倍，需单台空载慢速恒速标定。"
+      },
+      "rest_error_amp_rad": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "波发生器二倍频（O2）运动学传递误差幅值，受零件偏心与椭圆度公差影响，空载慢速恒速段信噪比最高。"
+      },
+      "rest_error_o4_sin_rad": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "波发生器四倍频（O4）传递误差正弦分量，空载慢速段与 O2 同步锁相辨识；未标定时置 0。"
+      },
+      "rest_error_o4_cos_rad": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "波发生器四倍频（O4）传递误差余弦分量，空载慢速段与 O2 同步锁相辨识；未标定时置 0。"
+      },
+      "friction_m_scale": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "高速输入端（电机与波发生器轴承）固态库仑干摩擦倍率，受油封与轴承预紧力影响显著，需空载多速阶梯标定。"
+      },
+      "friction_l_scale": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "低速输出端（交叉滚子轴承与输出油封）固态库仑干摩擦倍率，与输出端流变阻尼共同作用于 ω_l。"
+      },
+      "input_grease_thixotropic_Nm": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "高速输入端波发生器侧润滑脂低速触变剪切阻力（N·m，作用于 ω_m），占总折算流变损耗主项，受单台注脂量与磨合影响需空载标定。"
+      },
+      "output_grease_thixotropic_Nm": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "低速输出端交叉滚子轴承与刚柔轮啮合腔润滑脂触变阻力（N·m，作用于 ω_l），决定空载随速柔轮扭转与过零齿隙阻尼。"
+      },
+      "output_viscous_Nms_per_rad": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "低速输出端交叉滚子轴承与啮合腔基础油黏性阻尼 Bl（N·m·s/rad，作用于 ω_l），可由空载双编码器随速/随温扭转差锚定。"
+      },
+      "rotor_inertia_scale": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "转子轴向惯量 Jm 倍率。同型号初值已很接近；空载高角加速度激励下 Jm*Nkin^2 占总惯量 >95%，可精确锁定 Jm/Kt。"
+      },
+      "current_sampling_sincos_A": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "电角度一阶电流采样偏置正余弦分量，空载慢速段按极对数锁相检测；未标定时置 [0, 0]。"
+      },
+      "backlash_arcsec": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "输出端等效总齿隙，出厂默认 5 角秒可初步通用；微幅过零往返与带载换向可单台精修。"
+      },
+      "load_presliding_Nm": {
+        "tier": "unit_specific_noload",
+        "summary_zh": "微幅换向输出侧 Dahl 预滑移容量，可在空载微幅往返与带载驻留段辨识。"
+      },
+      "k_pos_scale": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "正向起始分段刚度倍率。空载传递力矩极小不可观测，默认取 1.0；高精度带载定位建议实测标定。"
+      },
+      "k_neg_scale": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "负向起始分段刚度倍率。受波发生器椭圆装配偏心影响正反向非对称显著，高精度带载工况需正反向分别标定。"
+      },
+      "h1_scale": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "第一分段刚度拐点 h1 倍率，决定软啮合区向主刚度区过渡转角，需中大扭矩激励标定。"
+      },
+      "rest_error_abs_sin_rad_per_Nm": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "随传递扭矩幅值变化的 O2 谐波正弦漂移率，仅在带载下可观测；未标定时置 0。"
+      },
+      "rest_error_abs_cos_rad_per_Nm": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "随传递扭矩幅值变化的 O2 谐波余弦漂移率，仅在带载下可观测；未标定时置 0。"
+      },
+      "stiffness_mod_depth": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "啮合刚度随波发生器二倍频周期调制的深度，需带载运动激励；未标定时置 0。"
+      },
+      "stiffness_phase_rad": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "啮合刚度周期调制相位，不可跨台借用；未标定时置 0。"
+      },
+      "hms_multi_W_Nm": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "四支路 Prandtl-Ishlinskii HMS 滞回扭矩容量；同型号均值可作初值，精细轨迹跟踪需带载换向标定。"
+      },
+      "transmission_relaxation": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "主黏弹性应力松弛支路（tau_s, stiffness_Nm_per_rad），刻画急刹驻留蠕变，需带载急停停留工况标定。"
+      },
+      "mesh_damping_Nm_s_per_rad": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "齿面受载接触高频阻尼，同型号均值可作初值，高动态加减速工况可精修。"
+      },
+      "bulk_damping_Nm_s_per_rad": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "柔轮体阻尼，同型号量级一致（可初步通用），高动态急停振铃工况可精修。"
+      },
+      "harmonic_mechanics": {
+        "tier": "unit_specific_loaded",
+        "summary_zh": "含附加黏弹松弛支路、零静态偏置动态柔度模态及唯一受载齿面摩擦入口 mesh_quadrant_loss（mu_sym >= |mu_quad| >= 0）；整臂高精度应用通过多姿态带载录波联合标定。"
+      },
+      "thermal_compensation_candidate": {
+        "tier": "candidate_unit_specific",
+        "summary_zh": "单参数润滑脂流变温度修正候选（status='candidate'，默认 enable=false）：启用时按单机 t_ref_C 与 gamma_eta_per_K 对输入端与输出端流变阻尼同步乘 exp(-gamma_eta*(T-t_ref_C))，并计入永磁温漂 alpha_kt_per_K。"
+      }
+    },
+    "stiffness_stratification": [
+      {
+        "layer": "1. 结构刚度与输出法兰倾覆刚度",
+        "fields": "structural (flange_110_scale, flange_70_scale, link2_scale, link3_scale), output_flange_tilt_stiffness_Nm_rad",
+        "generality": "高度通用",
+        "dispersion": "由金属弹性模量与轴承/连杆 CAD 几何决定（110T V4 倾覆刚度 180 kN·m/rad，70T V4 为 86 kN·m/rad，整臂倍率均为 1.0）。",
+        "calibration_advice": "直接采用型号规格与连杆截面刚度，无需逐台标定。"
+      },
+      {
+        "layer": "2. 谐波传动中高扭矩主刚度（K2 / K3 段，>15%~20% 额定扭矩）",
+        "fields": "trans.spring.k2_positive/negative, k3_positive/negative, k_high_pos_scale, k_high_neg_scale, speed_gain",
+        "generality": "同型号大致通用",
+        "dispersion": "跨过初始啮合区后多齿完全贴合，刚度主要由柔轮筒体壁厚决定，同型号实测离散度约 CV 5%~15%。",
+        "calibration_advice": "无带载条件时直接复用同型号标准分段刚度曲线；高精度带载任务可精修高低段倍率。"
+      },
+      {
+        "layer": "3. 低扭矩起始啮合刚度（K1 段）、正反向刚度非对称比与拐点 h1",
+        "fields": "trans.spring.k1_positive/negative, k_pos_scale, k_neg_scale, h1_scale",
+        "generality": "中等偏强个体特异（小尺寸模组更明显）",
+        "dispersion": "微幅低载区受波发生器椭圆过盈公差与偏心影响：大尺寸 110T 同型号极差约 10%~12%（但正反向自身相差约 25%~30%）；小尺寸 70T 受微米级装配公差影响，个体及正反向间可相差 1.5~3 倍。",
+        "calibration_advice": "一般应用可用同型号均值；高精度定位/轨迹跟踪建议带载正反向标定。"
+      },
+      {
+        "layer": "4. 啮合刚度角度调制相位与装机耦合动态柔度",
+        "fields": "stiffness_mod_depth, stiffness_phase_rad, transmission_relaxation, harmonic_mechanics.compliance_modes",
+        "generality": "强个体 / 强装机特异",
+        "dispersion": "调制相位随装配零位在 [-π, π] 随机分布；内部动态柔度（7~26 Hz）与松弛支路同机械臂安装底座、悬臂连杆耦合相关。",
+        "calibration_advice": "未标定时调制深度与扩展动态柔度显式置零；装机后通过多姿态动态闭环录波标定。"
+      }
+    ]
+  },
+  "structural": {
+    "flange_110_scale": 1.0,
+    "flange_70_scale": 1.0,
+    "link2_scale": 1.0,
+    "link3_scale": 1.0,
+    "damping_time_s": 0.0
+  },
+  "joints": {
+    "J1": {
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "friction_m_scale": 1.211543,
+      "friction_l_scale": 1.382155,
+      "current_to_torque_gain_scale": 0.8199139921521172,
+      "model_id": "erob110_120",
+      "rest_error_amp_rad": 0.00011103,
+      "rest_error_phase_rad": -2.178789,
+      "current_sampling_sincos_A": [
+        0.0,
+        0.0
+      ],
+      "csp_servo": {
+        "PosGain:1": 750,
+        "VelGain:1": 5600,
+        "VelKi:1": 35,
+        "CurrGain": 105,
+        "CurrKi": 20,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.08389,
+      "k_pos_scale": 1.149741,
+      "k_neg_scale": 1.448232,
+      "h1_scale": 1.422304187599673,
+      "mesh_damping_Nm_s_per_rad": 100.29529540598065,
+      "bulk_damping_Nm_s_per_rad": 40.2999,
+      "hms_capacity_scale": 0.475,
+      "load_presliding_Nm": 0.02557,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 5.395132604042058,
+      "transmission_relaxation": {
+        "tau_s": 0.003652,
+        "stiffness_Nm_per_rad": 8231.23
+      },
+      "rest_error_abs_sin_rad_per_Nm": -8.456425624121426e-07,
+      "rest_error_abs_cos_rad_per_Nm": -1.79e-06,
+      "stiffness_mod_depth": 0.06139817366190417,
+      "stiffness_phase_rad": 0.32998870940727293,
+      "rest_error_o4_sin_rad": 1.75e-06,
+      "rest_error_o4_cos_rad": 2.42e-06,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.019074,
+            "stiffness_Nm_per_rad": 11.82
+          },
+          {
+            "tau_s": 0.162048,
+            "stiffness_Nm_per_rad": 12.64
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 13.515,
+            "zeta": 0.3482,
+            "stiffness_Nm_per_rad": 12.01
+          },
+          {
+            "freq_hz": 22.442,
+            "zeta": 0.2367,
+            "stiffness_Nm_per_rad": 37.36
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.126412,
+          "mu_quad": 0.01942,
+          "preload_Nm": 22.2075,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 8.0
+        }
+      },
+      "k_high_pos_scale": 1.0,
+      "k_high_neg_scale": 1.0,
+      "hms_multi_W_Nm": [
+        0.02547,
+        2.77631,
+        0.02031,
+        0.01653
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 0.83253515,
+      "output_viscous_Nms_per_rad": 0.658719,
+      "input_grease_thixotropic_Nm": 0.097867,
+      "input_grease_knee_rad_s": 35.5195,
+      "output_grease_thixotropic_Nm": 0.4295,
+      "output_grease_knee_rad_s": 0.2935,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 27.0,
+        "gamma_eta_per_K": 0.02248,
+        "alpha_kt_per_K": -0.0011
+      }
+    },
+    "J2": {
+      "mesh_damping_Nm_s_per_rad": 0.0,
+      "hms_capacity_scale": 0.175,
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "transmission_relaxation": {
+        "tau_s": 0.0112,
+        "stiffness_Nm_per_rad": 10813.29
+      },
+      "friction_m_scale": 0.737313,
+      "downstream_body_inertia_scale": 1.0,
+      "friction_l_scale": 1.267874,
+      "current_to_torque_gain_scale": 0.82,
+      "model_id": "erob110_120",
+      "rest_error_amp_rad": 7.62e-05,
+      "rest_error_phase_rad": 0.559686,
+      "current_sampling_sincos_A": [
+        -0.1113013753104159,
+        -0.02855498359628268
+      ],
+      "csp_servo": {
+        "PosGain:1": 750,
+        "VelGain:1": 5600,
+        "VelKi:1": 35,
+        "CurrGain": 105,
+        "CurrKi": 20,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.10678,
+      "k_pos_scale": 1.036738,
+      "k_neg_scale": 1.3206,
+      "h1_scale": 1.3120000000000003,
+      "bulk_damping_Nm_s_per_rad": 2.0198,
+      "load_presliding_Nm": 0.07479,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 11.541152901178325,
+      "rest_error_abs_sin_rad_per_Nm": 2.865063982396944e-08,
+      "rest_error_abs_cos_rad_per_Nm": -5.545881744682144e-07,
+      "stiffness_mod_depth": 0.053905991691059564,
+      "stiffness_phase_rad": 1.6970918782898463,
+      "rest_error_o4_sin_rad": -1.16e-05,
+      "rest_error_o4_cos_rad": 2.72e-06,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.041092,
+            "stiffness_Nm_per_rad": 12.59
+          },
+          {
+            "tau_s": 0.169356,
+            "stiffness_Nm_per_rad": 17.3
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 7.919,
+            "zeta": 0.5777,
+            "stiffness_Nm_per_rad": 12.36
+          },
+          {
+            "freq_hz": 26.144,
+            "zeta": 0.2677,
+            "stiffness_Nm_per_rad": 20.73
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.158173,
+          "mu_quad": -0.016591,
+          "preload_Nm": 10.6786,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 8.0
+        }
+      },
+      "k_high_pos_scale": 1.182442,
+      "k_high_neg_scale": 1.661407,
+      "hms_multi_W_Nm": [
+        0.00724,
+        0.31218,
+        0.00757,
+        0.02496
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 1.21013111,
+      "output_viscous_Nms_per_rad": 0.957481,
+      "input_grease_thixotropic_Nm": 0.144031,
+      "input_grease_knee_rad_s": 41.2078,
+      "output_grease_thixotropic_Nm": 0.632094,
+      "output_grease_knee_rad_s": 0.3406,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 26.0,
+        "gamma_eta_per_K": 0.029812,
+        "alpha_kt_per_K": -0.0011
+      }
+    },
+    "J3": {
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "friction_m_scale": 1.050818,
+      "friction_l_scale": 0.347406,
+      "current_to_torque_gain_scale": 0.8004619008001398,
+      "model_id": "erob110_120",
+      "rest_error_amp_rad": 5.809e-05,
+      "rest_error_phase_rad": -0.388888,
+      "current_sampling_sincos_A": [
+        0.0,
+        0.0
+      ],
+      "csp_servo": {
+        "PosGain:1": 750,
+        "VelGain:1": 5600,
+        "VelKi:1": 35,
+        "CurrGain": 105,
+        "CurrKi": 20,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.06434,
+      "k_pos_scale": 1.112856,
+      "k_neg_scale": 1.496066,
+      "h1_scale": 1.266576236355441,
+      "mesh_damping_Nm_s_per_rad": 0.0,
+      "bulk_damping_Nm_s_per_rad": 40.3363,
+      "hms_capacity_scale": 0.58,
+      "load_presliding_Nm": 0.01251,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 3.828150782610881,
+      "transmission_relaxation": {
+        "tau_s": 0.007669,
+        "stiffness_Nm_per_rad": 4342.78
+      },
+      "rest_error_abs_sin_rad_per_Nm": 1.0576193271650408e-07,
+      "rest_error_abs_cos_rad_per_Nm": -2.226453323766386e-08,
+      "stiffness_mod_depth": 0.03422176174118931,
+      "stiffness_phase_rad": -0.11648766286915241,
+      "rest_error_o4_sin_rad": -4.65e-06,
+      "rest_error_o4_cos_rad": 3.99e-06,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.046542,
+            "stiffness_Nm_per_rad": 25.43
+          },
+          {
+            "tau_s": 0.180493,
+            "stiffness_Nm_per_rad": 241.02
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 7.632,
+            "zeta": 0.6591,
+            "stiffness_Nm_per_rad": 10.1
+          },
+          {
+            "freq_hz": 25.388,
+            "zeta": 0.3019,
+            "stiffness_Nm_per_rad": 16.55
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.090832,
+          "mu_quad": -0.008962,
+          "preload_Nm": 8.0757,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 8.0
+        }
+      },
+      "k_high_pos_scale": 1.065651,
+      "k_high_neg_scale": 1.535773,
+      "hms_multi_W_Nm": [
+        0.00588,
+        2.23468,
+        0.14428,
+        0.14788
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 0.95584226,
+      "output_viscous_Nms_per_rad": 0.756282,
+      "input_grease_thixotropic_Nm": 0.123866,
+      "input_grease_knee_rad_s": 38.5784,
+      "output_grease_thixotropic_Nm": 0.543596,
+      "output_grease_knee_rad_s": 0.3188,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 27.0,
+        "gamma_eta_per_K": 0.014817,
+        "alpha_kt_per_K": -0.0011
+      }
+    },
+    "J4": {
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "friction_m_scale": 0.485364,
+      "friction_l_scale": 1.736213,
+      "current_to_torque_gain_scale": 0.863690240748646,
+      "model_id": "erob70_100",
+      "rest_error_amp_rad": 6.704e-05,
+      "rest_error_phase_rad": -1.002622,
+      "current_sampling_sincos_A": [
+        0.0,
+        0.0
+      ],
+      "csp_servo": {
+        "PosGain:1": 600,
+        "VelGain:1": 1200,
+        "VelKi:1": 50,
+        "CurrGain": 500,
+        "CurrKi": 60,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.1403,
+      "k_pos_scale": 0.552541,
+      "k_neg_scale": 1.055969,
+      "h1_scale": 1.4088351331009679,
+      "mesh_damping_Nm_s_per_rad": 0.0,
+      "bulk_damping_Nm_s_per_rad": 14.0859,
+      "hms_capacity_scale": 0.625,
+      "load_presliding_Nm": 0.19296,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 5.903464391254663,
+      "transmission_relaxation": {
+        "tau_s": 0.004245,
+        "stiffness_Nm_per_rad": 361.78
+      },
+      "flex_series_k_scale": 0.3090782596312169,
+      "flex_series_c_scale": 0.3,
+      "rest_error_abs_sin_rad_per_Nm": 8.567880010024488e-07,
+      "rest_error_abs_cos_rad_per_Nm": 4.5888969856779065e-06,
+      "stiffness_mod_depth": 0.10927197255316558,
+      "stiffness_phase_rad": -1.1281486472999278,
+      "rest_error_o4_sin_rad": -5.66e-06,
+      "rest_error_o4_cos_rad": 1.526e-05,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.045596,
+            "stiffness_Nm_per_rad": 16.45
+          },
+          {
+            "tau_s": 0.178814,
+            "stiffness_Nm_per_rad": 157.79
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 7.445,
+            "zeta": 0.6355,
+            "stiffness_Nm_per_rad": 16.39
+          },
+          {
+            "freq_hz": 24.031,
+            "zeta": 0.2383,
+            "stiffness_Nm_per_rad": 45.28
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.337034,
+          "mu_quad": -0.113138,
+          "preload_Nm": 6.6115,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 2.5
+        }
+      },
+      "k_high_pos_scale": 1.0,
+      "k_high_neg_scale": 1.310852,
+      "hms_multi_W_Nm": [
+        0.0095,
+        0.25686,
+        0.12076,
+        0.17924
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 1.24848517,
+      "output_viscous_Nms_per_rad": 0.136728,
+      "input_grease_thixotropic_Nm": 0.023262,
+      "input_grease_knee_rad_s": 66.7317,
+      "output_grease_thixotropic_Nm": 0.085214,
+      "output_grease_knee_rad_s": 0.6607,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 31.0,
+        "gamma_eta_per_K": 0.029315,
+        "alpha_kt_per_K": -0.0011
+      }
+    },
+    "J5": {
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "friction_m_scale": 1.778854,
+      "friction_l_scale": 1.110562,
+      "current_to_torque_gain_scale": 0.9619683420324088,
+      "model_id": "erob70_100",
+      "rest_error_amp_rad": 2.978e-05,
+      "rest_error_phase_rad": -3.130119,
+      "current_sampling_sincos_A": [
+        0.0,
+        0.0
+      ],
+      "csp_servo": {
+        "PosGain:1": 600,
+        "VelGain:1": 1200,
+        "VelKi:1": 50,
+        "CurrGain": 500,
+        "CurrKi": 60,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.22,
+      "k_pos_scale": 0.574442,
+      "k_neg_scale": 1.887044,
+      "h1_scale": 0.7437356982104905,
+      "mesh_damping_Nm_s_per_rad": 9.966042517259531,
+      "bulk_damping_Nm_s_per_rad": 20.2021,
+      "hms_capacity_scale": 0.5237268560384424,
+      "load_presliding_Nm": 0.4318,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 1.28,
+      "transmission_relaxation": {
+        "tau_s": 0.020723,
+        "stiffness_Nm_per_rad": 2585.1
+      },
+      "flex_series_k_scale": 0.3090782596312169,
+      "flex_series_c_scale": 0.3,
+      "rest_error_abs_sin_rad_per_Nm": -1.0559098298592593e-06,
+      "rest_error_abs_cos_rad_per_Nm": -9.125254316398777e-07,
+      "stiffness_mod_depth": 0.032612694590700285,
+      "stiffness_phase_rad": 0.7694013817058623,
+      "rest_error_o4_sin_rad": 1.972e-05,
+      "rest_error_o4_cos_rad": 2.269e-05,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.033697,
+            "stiffness_Nm_per_rad": 73.41
+          },
+          {
+            "tau_s": 0.167384,
+            "stiffness_Nm_per_rad": 111.68
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 10.65,
+            "zeta": 0.4212,
+            "stiffness_Nm_per_rad": 139.92
+          },
+          {
+            "freq_hz": 16.831,
+            "zeta": 0.3967,
+            "stiffness_Nm_per_rad": 235.24
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.197149,
+          "mu_quad": -0.088457,
+          "preload_Nm": 2.5794,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 2.5
+        }
+      },
+      "k_high_pos_scale": 0.791067,
+      "k_high_neg_scale": 1.332523,
+      "hms_multi_W_Nm": [
+        0.00795,
+        0.19611,
+        0.09501,
+        0.14073
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 0.70029383,
+      "output_viscous_Nms_per_rad": 0.076693,
+      "input_grease_thixotropic_Nm": 0.050638,
+      "input_grease_knee_rad_s": 66.9973,
+      "output_grease_thixotropic_Nm": 0.185497,
+      "output_grease_knee_rad_s": 0.6633,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 33.0,
+        "gamma_eta_per_K": 0.028899,
+        "alpha_kt_per_K": -0.0011
+      }
+    },
+    "J6": {
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      },
+      "friction_m_scale": 0.73851,
+      "friction_l_scale": 0.142857,
+      "current_to_torque_gain_scale": 0.8104693117436753,
+      "model_id": "erob70_100",
+      "rest_error_amp_rad": 3.179e-05,
+      "rest_error_phase_rad": 2.877641,
+      "current_sampling_sincos_A": [
+        0.0,
+        0.0
+      ],
+      "csp_servo": {
+        "PosGain:1": 600,
+        "VelGain:1": 1200,
+        "VelKi:1": 50,
+        "CurrGain": 500,
+        "CurrKi": 60,
+        "Velffwfactor": 16384,
+        "Velffwfilt": 5,
+        "VelFilt:1": 887,
+        "VelFilt:2": 1774,
+        "VelFilt:3": 887,
+        "VelFilt:4": -110580,
+        "VelFilt:5": 48593,
+        "VelFilt:6": 501,
+        "VelFilt:7": 1003,
+        "VelFilt:8": 501,
+        "VelFilt:9": -112020,
+        "VelFilt:10": 48492
+      },
+      "rotor_inertia_scale": 1.00664,
+      "k_pos_scale": 1.768033,
+      "k_neg_scale": 1.320755,
+      "h1_scale": 1.0267027266309445,
+      "mesh_damping_Nm_s_per_rad": 0.0,
+      "bulk_damping_Nm_s_per_rad": 0.3128,
+      "hms_capacity_scale": 0.625,
+      "load_presliding_Nm": 0.70416,
+      "load_presliding_travel_rad": 0.0005,
+      "backlash_arcsec": 4.370323420459311,
+      "transmission_relaxation": {
+        "tau_s": 0.019986,
+        "stiffness_Nm_per_rad": 1302.68
+      },
+      "flex_series_k_scale": 0.3090782596312169,
+      "flex_series_c_scale": 0.3,
+      "rest_error_abs_sin_rad_per_Nm": -2.0429999999999998e-06,
+      "rest_error_abs_cos_rad_per_Nm": -2.9491799334566634e-06,
+      "stiffness_mod_depth": 0.10347127852946614,
+      "stiffness_phase_rad": -0.8790823213620333,
+      "rest_error_o4_sin_rad": -1.113e-05,
+      "rest_error_o4_cos_rad": 2.173e-05,
+      "harmonic_mechanics": {
+        "enable": true,
+        "relaxation_branches": [
+          {
+            "tau_s": 0.040238,
+            "stiffness_Nm_per_rad": 82.2
+          },
+          {
+            "tau_s": 0.171695,
+            "stiffness_Nm_per_rad": 155.02
+          }
+        ],
+        "compliance_modes": [
+          {
+            "freq_hz": 9.271,
+            "zeta": 0.5713,
+            "stiffness_Nm_per_rad": 102.86
+          },
+          {
+            "freq_hz": 17.051,
+            "zeta": 0.5244,
+            "stiffness_Nm_per_rad": 158.17
+          }
+        ],
+        "mesh_quadrant_loss": {
+          "mu_sym": 0.331069,
+          "mu_quad": 0.195269,
+          "preload_Nm": 3.2992,
+          "speed_eps_rad_s": 3.0,
+          "power_scale_W": 2.5
+        }
+      },
+      "k_high_pos_scale": 1.0,
+      "k_high_neg_scale": 1.0,
+      "hms_multi_W_Nm": [
+        0.00795,
+        0.46471,
+        0.07038,
+        0.0901
+      ],
+      "hms_multi_r_arcsec": [
+        4.0,
+        18.0,
+        80.0,
+        320.0
+      ],
+      "input_viscous_scale": 1.06264942,
+      "output_viscous_Nms_per_rad": 0.116376,
+      "input_grease_thixotropic_Nm": 0.013017,
+      "input_grease_knee_rad_s": 64.1714,
+      "output_grease_thixotropic_Nm": 0.047686,
+      "output_grease_knee_rad_s": 0.6354,
+      "thermal_compensation_candidate": {
+        "status": "candidate",
+        "enable": false,
+        "t_ref_C": 35.0,
+        "gamma_eta_per_K": 0.010103,
+        "alpha_kt_per_K": -0.0011
+      }
+    }
+  }
+}

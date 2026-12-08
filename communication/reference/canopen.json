@@ -1,0 +1,2533 @@
+{
+  "firmware": "X5072917X",
+  "objects": [
+    {
+      "object": "0x0002:0",
+      "name": "Dummy0002",
+      "type": 2,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x0003:0",
+      "name": "Dummy0003",
+      "type": 3,
+      "bits": 16,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x0004:0",
+      "name": "Dummy0004",
+      "type": 4,
+      "bits": 32,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x0005:0",
+      "name": "Dummy0005",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x0006:0",
+      "name": "Dummy0006",
+      "type": 6,
+      "bits": 16,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x0007:0",
+      "name": "Dummy0007",
+      "type": 7,
+      "bits": 32,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1000:0",
+      "name": "Device Type",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1001:0",
+      "name": "Error Register",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": true,
+      "min": 0,
+      "max": 255
+    },
+    {
+      "object": "0x1003:0",
+      "name": "Number of errors",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1003:1",
+      "name": "Standard Error Field",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1003:2",
+      "name": "Standard Error Field",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1003:3",
+      "name": "Standard Error Field",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1003:4",
+      "name": "Standard Error Field",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1005:0",
+      "name": "COB-ID SYNC message",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1006:0",
+      "name": "Communication Cycle Period",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x100C:0",
+      "name": "Guard Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x100D:0",
+      "name": "Life Time Factor",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1010:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1010:1",
+      "name": "Save All Parameters",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1014:0",
+      "name": "COB-ID Emergency message",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1016:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1016:1",
+      "name": "Consumer Heartbeat Time",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1017:0",
+      "name": "Producer Heartbeat Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1018:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1018:1",
+      "name": "Vendor ID",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1018:2",
+      "name": "Product code",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1018:3",
+      "name": "Revision number",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1029:0",
+      "name": "Number of Error Classes",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "object": "0x1029:1",
+      "name": "Communication Error",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": 0,
+      "max": 2
+    },
+    {
+      "object": "0x1200:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1200:1",
+      "name": "COB ID Client to Server (Receive SDO)",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1200:2",
+      "name": "COB ID Server to Client (Transmit SDO)",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1400:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1400:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1400:2",
+      "name": "Transmission Type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1400:3",
+      "name": "Inhibit Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1400:5",
+      "name": "Event Timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1401:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1401:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1401:2",
+      "name": "Transmission Type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1401:3",
+      "name": "Inhibit Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1401:5",
+      "name": "Event Timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1402:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1402:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1402:2",
+      "name": "Transmission Type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1402:3",
+      "name": "Inhibit Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1402:5",
+      "name": "Event Timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1403:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1403:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1403:2",
+      "name": "Transmission Type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1403:3",
+      "name": "Inhibit Time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1403:5",
+      "name": "Event Timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1600:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1601:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1602:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1603:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1800:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1800:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1800:2",
+      "name": "transmission type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1800:3",
+      "name": "inhibit time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1800:5",
+      "name": "event timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1801:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1801:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1801:2",
+      "name": "transmission type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1801:3",
+      "name": "inhibit time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1801:5",
+      "name": "event timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1802:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1802:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1802:2",
+      "name": "transmission type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1802:3",
+      "name": "inhibit time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1802:5",
+      "name": "event timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1803:0",
+      "name": "Highest SubIndex Supported",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1803:1",
+      "name": "COB ID used by PDO",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1803:2",
+      "name": "transmission type",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1803:3",
+      "name": "inhibit time",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1803:5",
+      "name": "event timer",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A00:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A01:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A02:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:0",
+      "name": "number of mapped application objects in PDO",
+      "type": 5,
+      "bits": 8,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:1",
+      "name": "PDO mapping 1",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:2",
+      "name": "PDO mapping 2",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:3",
+      "name": "PDO mapping 3",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:4",
+      "name": "PDO mapping 4",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:5",
+      "name": "PDO mapping 5",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:6",
+      "name": "PDO mapping 6",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:7",
+      "name": "PDO mapping 7",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x1A03:8",
+      "name": "PDO mapping 8",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x20A0:0",
+      "name": "Auxiliary position actual value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2205:0",
+      "name": "Analog Input",
+      "type": 3,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2240:0",
+      "name": "Motor Encoder Position",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2241:0",
+      "name": "Dual encoder difference value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x22A2:0",
+      "name": "Drive Temperature",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2380:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": 2,
+      "max": 2
+    },
+    {
+      "object": "0x2380:1",
+      "name": "Current Loop Proportional Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2380:2",
+      "name": "Current Loop integral Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2381:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": 2,
+      "max": 2
+    },
+    {
+      "object": "0x2381:1",
+      "name": "Velocity Loop Proportional Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2381:2",
+      "name": "Velocity Loop integral Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2382:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": 2,
+      "max": 2
+    },
+    {
+      "object": "0x2382:1",
+      "name": "Position Loop Proportional Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2382:2",
+      "name": "Position Loop integral Gain",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x2F00:0",
+      "name": "NumberOfEntries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 8
+    },
+    {
+      "object": "0x2F00:1",
+      "name": "CanBusState",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:2",
+      "name": "CanTxErrCounter",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:3",
+      "name": "CanRxErrCounter",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:4",
+      "name": "CanBusOffRetryCount",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:5",
+      "name": "CanBusOffCount",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:6",
+      "name": "CanBusOffRecoverCount",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:7",
+      "name": "CanLastOfflineMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F00:8",
+      "name": "CanMaxOfflineMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F01:0",
+      "name": "NumberOfEntries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 5
+    },
+    {
+      "object": "0x2F01:1",
+      "name": "CanAutoRecover",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 1
+    },
+    {
+      "object": "0x2F01:2",
+      "name": "CanL1HoldoffMs",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 50
+    },
+    {
+      "object": "0x2F01:3",
+      "name": "CanL1MaxRetry",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 10
+    },
+    {
+      "object": "0x2F01:4",
+      "name": "CanL2HoldoffMs",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 200
+    },
+    {
+      "object": "0x2F01:5",
+      "name": "CanStableMs",
+      "type": 6,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 1000
+    },
+    {
+      "object": "0x2F02:0",
+      "name": "NumberOfEntries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 11
+    },
+    {
+      "object": "0x2F02:1",
+      "name": "CanEpStartMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:2",
+      "name": "CanEpBusOffs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:3",
+      "name": "CanEpHoldoffMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:4",
+      "name": "CanEpRejoinWaitMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:5",
+      "name": "CanEpOnlineFailMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:6",
+      "name": "CanEpRejoins",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:7",
+      "name": "CanEpFirstTxOkMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:8",
+      "name": "CanEpFlags",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:9",
+      "name": "CanEpisodeCount",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:10",
+      "name": "CanGuardNowMs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x2F02:11",
+      "name": "CanStaleTxCount",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x3B60:0",
+      "name": "Velocity Error Window",
+      "type": 7,
+      "bits": 32,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x3B69:0",
+      "name": "Torque sensor",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6007:0",
+      "name": "AbortConnectionOptionCode",
+      "type": 3,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null,
+      "default": 0
+    },
+    {
+      "object": "0x603F:0",
+      "name": "Error Code",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "object": "0x6040:0",
+      "name": "Controlword",
+      "type": 6,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "object": "0x6041:0",
+      "name": "Statusword",
+      "type": 6,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "object": "0x605B:0",
+      "name": "Shutdown option code",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x605E:0",
+      "name": "Fault reaction option code",
+      "type": 3,
+      "bits": 16,
+      "access": "rw",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6060:0",
+      "name": "Modes of operation",
+      "type": 2,
+      "bits": 8,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6061:0",
+      "name": "Modes of operation display",
+      "type": 2,
+      "bits": 8,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6062:0",
+      "name": "Position demand value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6064:0",
+      "name": "Position actual value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6065:0",
+      "name": "Following error window",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6067:0",
+      "name": "Position window",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6068:0",
+      "name": "Position window time",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x606B:0",
+      "name": "Velocity demand value",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x606C:0",
+      "name": "Velocity actual value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x606D:0",
+      "name": "Velocity window",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x606E:0",
+      "name": "Velocity window time",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x606F:0",
+      "name": "Velocity threshold",
+      "type": 6,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6071:0",
+      "name": "Target torque",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6074:0",
+      "name": "Torque demand value",
+      "type": 3,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6075:0",
+      "name": "Motor rated current",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6076:0",
+      "name": "Motor rated torque",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": 0,
+      "max": 4294967295
+    },
+    {
+      "object": "0x6077:0",
+      "name": "Torque actual value",
+      "type": 3,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6078:0",
+      "name": "Current actual value",
+      "type": 3,
+      "bits": 16,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6079:0",
+      "name": "DC link circuit voltage",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x607A:0",
+      "name": "Target Position",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x607C:0",
+      "name": "Home offset",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "object": "0x607D:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": 2,
+      "max": 2
+    },
+    {
+      "object": "0x607D:1",
+      "name": "Min position limit",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "object": "0x607D:2",
+      "name": "Max position limit",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "object": "0x607F:0",
+      "name": "Max profile velocity",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 100,
+      "max": null
+    },
+    {
+      "object": "0x6080:0",
+      "name": "Max motor speed",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 10,
+      "max": null
+    },
+    {
+      "object": "0x6081:0",
+      "name": "Profile velocity",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6083:0",
+      "name": "Profile acceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6084:0",
+      "name": "Profile deceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6085:0",
+      "name": "Quick stop deceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 1,
+      "max": 65500
+    },
+    {
+      "object": "0x6086:0",
+      "name": "Motion profile type",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": 0,
+      "max": 0
+    },
+    {
+      "object": "0x6087:0",
+      "name": "Torque slope",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6093:0",
+      "name": "number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6093:1",
+      "name": "Numerator",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6093:2",
+      "name": "feed constant",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6098:0",
+      "name": "Homing method",
+      "type": 2,
+      "bits": 8,
+      "access": "rww",
+      "pdo": true,
+      "min": 0,
+      "max": 35
+    },
+    {
+      "object": "0x6099:0",
+      "name": "number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6099:1",
+      "name": "Speed during search for switch",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 1,
+      "max": 20000
+    },
+    {
+      "object": "0x6099:2",
+      "name": "Speed during search for zero",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 1,
+      "max": 5000
+    },
+    {
+      "object": "0x609A:0",
+      "name": "Homing acceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60B0:0",
+      "name": "Position offset",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "object": "0x60B1:0",
+      "name": "Velocity offset",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": -2147483648,
+      "max": 2147483647
+    },
+    {
+      "object": "0x60B2:0",
+      "name": "Torque offset",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": -3000,
+      "max": 3000
+    },
+    {
+      "object": "0x60C0:0",
+      "name": "Interpolation sub mode select",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C1:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "const",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C1:1",
+      "name": "Parameter1 of ip function",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C1:2",
+      "name": "Parameter2 of ip function",
+      "type": 3,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C2:0",
+      "name": "Number of entries",
+      "type": 5,
+      "bits": 8,
+      "access": "ro",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C2:1",
+      "name": "Interpolation time units",
+      "type": 5,
+      "bits": 8,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C2:2",
+      "name": "Interpolation time index",
+      "type": 2,
+      "bits": 8,
+      "access": "rww",
+      "pdo": false,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60C5:0",
+      "name": "Max acceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 1,
+      "max": 65500
+    },
+    {
+      "object": "0x60C6:0",
+      "name": "Max deceleration",
+      "type": 7,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": 1,
+      "max": 65500
+    },
+    {
+      "object": "0x60F2:0",
+      "name": "Positioning option code",
+      "type": 6,
+      "bits": 16,
+      "access": "rww",
+      "pdo": true,
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "object": "0x60F4:0",
+      "name": "Following error actual value",
+      "type": 4,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60FD:0",
+      "name": "Digital inputs",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x60FF:0",
+      "name": "Target velocity",
+      "type": 4,
+      "bits": 32,
+      "access": "rww",
+      "pdo": true,
+      "min": null,
+      "max": null
+    },
+    {
+      "object": "0x6502:0",
+      "name": "Supported drive modes",
+      "type": 7,
+      "bits": 32,
+      "access": "ro",
+      "pdo": true,
+      "min": null,
+      "max": null
+    }
+  ]
+}

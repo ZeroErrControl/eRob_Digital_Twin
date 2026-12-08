@@ -1,0 +1,17 @@
+# Compatible with Python 3.11+ (verified on Windows x64, Python 3.14 with:
+# numpy 2.4.6, scipy 1.17.1, numba 0.65.1, matplotlib 3.11.0,
+# newton 1.7.0, warp-lang 1.19.0, python-can 4.6.1, canopen 2.4.1, pyserial 3.5, pysoem 1.1.13).
+
+# Core joint twin solver, desktop GUI, and six-axis Newton examples.
+numpy>=1.26,<3
+scipy>=1.11
+numba>=0.59
+matplotlib>=3.8
+newton>=1.0
+warp-lang>=1.5
+
+# Standard-protocol host transports (CANopen / EtherCAT).
+python-can>=4.3
+canopen>=2.3
+pyserial>=3.5
+pysoem>=1.1.12
