@@ -34,16 +34,21 @@
   "examples": [
     {
       "name": "图案一 · 机甲",
-      "directory": "examples/pattern_1"
+      "directory": "examples/pattern_1",
+      "real_alignment": "examples/pattern_1/real_alignment.png",
+      "real_measurement": "examples/pattern_1/real_measurement.npz",
+      "real_demo_video": "examples/pattern_1/real_demo_720p.mp4"
     },
     {
       "name": "图案二 · 神奈川冲浪里连续白描",
-      "directory": "examples/pattern_2"
+      "directory": "examples/pattern_2",
+      "real_alignment": "examples/pattern_2/real_alignment.png",
+      "real_measurement": "examples/pattern_2/real_measurement.npz"
     }
   ],
   "model_parameter_gaps": "knowledge/型号参数缺项.md",
   "mechanical_variants": "mechanics/三维模型官网下载.html",
-  "release_revision": 24,
+  "release_revision": 25,
   "control_modes": [
     "位置",
     "速度",

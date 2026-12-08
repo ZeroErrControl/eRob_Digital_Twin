@@ -6,9 +6,27 @@
 
 所有型号与六轴整臂共用同一套闭环仿真架构：**20 kHz 伺服电流环 + 40 kHz 耦合机械 / 34-DOF 柔性 Newton 动力学**，包含波发生器 O2/O4 连续齿廓运动学、单边齿隙接触、多支路 HMS 预滑移滞回、广义 Maxwell 黏弹性松弛、内部动态柔度、高速输入端/低速输出端双端润滑脂剪切稀化流变以及四象限载荷相关啮合摩擦。支持量产模组的**位置（1）、速度（2）、电流（3）**三种闭环控制模式，并在仿真结果中自动计算区间能量积分**机电效率（电压电流输入 → 对外有用机械功输出）**。
 
-**适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **5 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`、`eRob110-120 V4`、`eRob110-120 V6`）；其余 39 份各缺 18 项基础物理参数（详见 [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) 与 [能力与待补项.md](能力与待补项.md)）。
+**适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **6 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`（带载标定 `v15`）、`eRob110-120 V4`、`eRob110-120 V6`（带载标定 `v16`）、新增 **`eRob142-120`**（带载标定 `v13`））；其余 38 份各缺 18 项基础物理参数（详见 [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) 与 [能力与待补项.md](能力与待补项.md)）。
 
 > 想把零差关节装进自己的 **NVIDIA Isaac Sim** 机器人场景做装配检查与法兰试转？请参阅独立指南：[在 Isaac Sim 中使用 eRob110I V6](Isaac-Sim-110_zh.md) · [零差 Hugging Face 公开 SimReady 资产（1.0.2）](https://huggingface.co/datasets/zeroerr/simready-erob)
+
+---
+
+## 实机落纸验证（位置 / 速度 / 电流三通道高保真对齐）
+
+直接运行本仓库 `examples/` 中的两幅六轴绘画原版指令（[pattern_1/command.npz](examples/pattern_1/command.npz)、[pattern_2/command.npz](examples/pattern_2/command.npz)）在实机上完成全段落纸绘画，对照传统**理想刚体动力学**（忽略转子惯量、谐波柔顺/滞回、非线性润滑脂摩擦与伺服动态延迟）：
+
+| 实机 6 轴精确同拍指标（落笔段） | 图案一 · 机甲（29.985 s） | 图案二 · 神奈川冲浪里（28.000 s） |
+|---|---:|---:|
+| **位置对齐 RMS**（vs 理想刚体零跟踪误差） | **7.60 cnt**（`0.0052°`） vs `38.39 cnt`（**5.0×**） | **9.66 cnt**（`0.0066°`） vs `44.94 cnt`（**4.7×**） |
+| **速度对齐 RMS**（vs 理想指令微分速度） | **0.191 °/s** vs `1.858 °/s`（**9.7×**，J1～J4 `R² ≥ 0.9995`） | **0.204 °/s** vs `2.610 °/s`（**12.8×**，J1～J4 `R² ≥ 0.9994`） |
+| **电流对齐 RMS**（vs 理想刚体动力学电流） | **0.532 A** vs `3.159 A`（**5.9×**，J1～J4 `R² = 0.967～0.979`） | **0.619 A** vs `3.872 A`（**6.3×**，J1～J4 `R² = 0.968～0.982`） |
+| **末端 TCP（20 Hz 同步）** 孪生 vs 实机（平面 / 法向） | **0.0879 / 0.1224 mm**（实机 vs 目标 `0.1209 / 0.1275 mm`） | **0.0995 / 0.1471 mm**（实机 vs 目标 `0.1323 / 0.1799 mm`） |
+
+![图案一实机位置/速度/电流三通道对齐](examples/pattern_1/real_alignment.png)
+
+- **图案一实机落纸画图 720p 视频（MP4，9.2 MB）**：[examples/pattern_1/real_demo_720p.mp4](examples/pattern_1/real_demo_720p.mp4)
+- **双图案三通道对照图与随包轻量实测数据（纯实测，不含仿真数组）**：[图案一对齐图](examples/pattern_1/real_alignment.png) · [图案一实测数据](examples/pattern_1/real_measurement.npz) · [图案二对齐图](examples/pattern_2/real_alignment.png) · [图案二实测数据](examples/pattern_2/real_measurement.npz) · [详细说明](examples/README.md#实机落纸验证位置--速度--电流三通道高保真对齐)
 
 ---
 
@@ -117,7 +135,7 @@ python examples/run_examples.py
 | [knowledge/](knowledge/参数通用性与标定分级.md) | 型号索引（`models.json`）、参数通用性与标定分级说明、使用诊断指南与待补参数清单 |
 | [mechanics/](mechanics/README.md) | 18 个结构型号 36 组质量/重心/法兰惯量数据、原厂安装与总装图纸及三维模型官网下载页 |
 | [communication/](communication/README.md) | CANopen / EtherCAT 标准协议字典、官方 EDS/ESI、报错码字典、GCAN 官网安装指引，以及 [AI 标准协议实机控制工具包](communication/ai_control_toolkit/SKILL.md) |
-| [examples/](examples/README.md) | Newton 六轴整臂轨迹规划、闭环优化与离线回放示例（机甲 / 海浪） |
+| [examples/](examples/README.md) | Newton 六轴整臂轨迹规划、闭环优化、离线回放与实机三通道验证（机甲含 720p 实机视频 / 海浪） |
 | [能力与待补项.md](能力与待补项.md) | 当前覆盖型号、功能边界与待补项说明 |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache-2.0 开源许可证与零差云控（ZeroErr）来源署名声明 |
 

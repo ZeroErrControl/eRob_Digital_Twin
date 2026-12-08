@@ -8,16 +8,35 @@ Physics-based closed-loop digital twin, model parameter library, six-axis Newton
 
 All single-joint models and six-axis arm examples share one unified physics architecture: **20 kHz servo current loop + 40 kHz coupled flexible mechanics / 34-DOF Newton spatial dynamics**, modeling wave-generator O2/O4 kinematics, unilateral backlash contact, multi-branch HMS pre-sliding hysteresis, generalized Maxwell viscoelastic relaxation, internal dynamic compliance, dual-side shear-thinning grease rheology, and four-quadrant load-dependent meshing loss. The solver supports production **position (`1`), velocity (`2`), and current (`3`)** closed-loop control modes and computes interval-integrated **electromechanical efficiency** automatically.
 
-**Model coverage:** The repository includes **44 actuator parameter files**, of which **5 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
+**Model coverage:** The repository includes **44 actuator parameter files**, of which **6 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
 - `eRob70-100 V4` (`erob70_100`)
 - `eRob80-100 V6` (`erob80_100_v6`)
-- `eRob90-100 V6` (`erob90_100_v6`)
+- `eRob90-100 V6` (`erob90_100_v6`, updated loaded calibration `v15`)
 - `eRob110-120 V4` (`erob110_120`)
-- `eRob110-120 V6` (`erob110_120_v6`)
+- `eRob110-120 V6` (`erob110_120_v6`, updated loaded calibration `v16`)
+- `eRob142-120` (`erob142_120`, newly calibrated loaded model `v13`)
 
-The remaining 39 parameter files each list 18 pending physical parameters (see [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) and [能力与待补项.md](能力与待补项.md)) and will be populated incrementally as calibration progresses.
+The remaining 38 parameter files each list 18 pending physical parameters (see [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) and [能力与待补项.md](能力与待补项.md)) and will be populated incrementally as calibration progresses.
 
 > Looking to assemble and test **eRob110I V6** in your own **NVIDIA Isaac Sim** robot scene? See the dedicated guide: **[Using eRob110I V6 in Isaac Sim](Isaac-Sim-110.md)** · **[Public SimReady OpenUSD Assets on Hugging Face (1.0.2)](https://huggingface.co/datasets/zeroerr/simready-erob)**
+
+---
+
+## Real-Hardware Validation: Position / Velocity / Current Alignment
+
+Both published six-axis drawing trajectories ([pattern_1/command.npz](examples/pattern_1/command.npz) and [pattern_2/command.npz](examples/pattern_2/command.npz)) were executed **unmodified on paper** on the physical six-axis arm (`J1–J3: eRob110T V4`, `J4–J6: eRob70T V4`, `R8` compliant pen holder). Below is the exact-tick 6-axis comparison against real drive feedback, contrasted with **ideal rigid-body inverse dynamics** (which neglects rotor inertia, harmonic compliance/hysteresis, nonlinear grease friction, and servo dynamics):
+
+| 6-Axis Exact-Tick Metric (Ink / Full Path) | Pattern 1 · Mecha (29.985 s) | Pattern 2 · Great Wave (28.000 s) |
+|---|---:|---:|
+| **Position RMS** (vs. ideal rigid zero-lag) | **7.60 cnt** (`0.0052°`) vs. `38.39 cnt` (**5.0×**) | **9.66 cnt** (`0.0066°`) vs. `44.94 cnt` (**4.7×**) |
+| **Velocity RMS** (vs. ideal command derivative) | **0.191 °/s** vs. `1.858 °/s` (**9.7×**, J1–J4 `R² ≥ 0.9995`) | **0.204 °/s** vs. `2.610 °/s` (**12.8×**, J1–J4 `R² ≥ 0.9994`) |
+| **Current RMS** (vs. ideal rigid-body dynamics) | **0.532 A** vs. `3.159 A` (**5.9×**, J1–J4 `R² = 0.967–0.979`) | **0.619 A** vs. `3.872 A` (**6.3×**, J1–J4 `R² = 0.968–0.982`) |
+| **TCP (20 Hz Sync)** Twin vs. Real (planar / normal) | **0.0879 / 0.1224 mm** (Real vs. Target `0.1209 / 0.1275 mm`) | **0.0995 / 0.1471 mm** (Real vs. Target `0.1323 / 0.1799 mm`) |
+
+![Pattern 1 Real-Hardware Position / Velocity / Current Alignment](examples/pattern_1/real_alignment.png)
+
+- **Real-hardware Mecha drawing video (720p MP4, 9.2 MB):** [examples/pattern_1/real_demo_720p.mp4](examples/pattern_1/real_demo_720p.mp4)
+- **Alignment figures & lightweight pure measurement datasets (~220 KB each, zero simulated arrays):** [Pattern 1 plot](examples/pattern_1/real_alignment.png) · [Pattern 1 data](examples/pattern_1/real_measurement.npz) · [Pattern 2 plot](examples/pattern_2/real_alignment.png) · [Pattern 2 data](examples/pattern_2/real_measurement.npz) · [Full report](examples/README.md#实机落纸验证位置--速度--电流三通道高保真对齐)
 
 ---
 
@@ -133,7 +152,7 @@ All relative paths are also indexed in [产品索引.json](产品索引.json):
 | [knowledge/](knowledge/参数通用性与标定分级.md) | Model index (`models.json`), calibration tiers, diagnostic guide, and pending parameter list |
 | [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and CAD portal |
 | [communication/](communication/README.md) | `CANopen` / `EtherCAT` dictionaries, official EDS/ESI, fault codes, GCAN setup guide, and [AI control toolkit](communication/ai_control_toolkit/SKILL.md) |
-| [examples/](examples/README.md) | Six-axis Newton trajectory planning, optimization, and offline replay examples (`pattern_1`, `pattern_2`) |
+| [examples/](examples/README.md) | Six-axis Newton trajectory planning, optimization, offline replay, and real-hardware 3-channel validation (`pattern_1` + 720p video, `pattern_2`) |
 | [能力与待补项.md](能力与待补项.md) | Feature scope, model coverage, and pending items |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache License 2.0 and ZeroErr Control attribution notice |
 

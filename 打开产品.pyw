@@ -209,9 +209,10 @@ class Desktop:
         action = self.field(form, "运行方式", next(iter(tasks)), 1, choices=tuple(tasks))
         def folder():
             return ROOT / "examples" / patterns[pattern.get()]
-        ttk.Button(form, text="查看图案", command=lambda: os.startfile(folder() / "preview.png")).grid(row=1,column=2,padx=8)
+        ttk.Button(form, text="查看图案", command=lambda: os.startfile(folder() / "preview.png")).grid(row=1,column=2,padx=6)
+        ttk.Button(form, text="查看实机对齐", command=lambda: os.startfile(folder() / "real_alignment.png")).grid(row=1,column=3,padx=6)
         run = ttk.Button(form, text="运行整臂示例")
-        run.grid(row=1,column=3,padx=6)
+        run.grid(row=1,column=4,padx=6)
         ttk.Label(parent,text="两幅图案仅演示规划、优化和离线回放。量产模组的多轴 CSP 需按 CANopen 或 EtherCAT 重新设计通信。",wraplength=950).pack(anchor="w",pady=(6,0))
         status = tk.StringVar(value="选择图案后可离线运行完整六轴模型。")
         ttk.Label(parent,textvariable=status,wraplength=950).pack(anchor="w",pady=6)
