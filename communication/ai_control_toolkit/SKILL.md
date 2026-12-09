@@ -3,27 +3,29 @@ name: zeroerr-module-communication
 description: Discover and control ZeroErr joint modules through CANopen or EtherCAT on Windows and macOS. Use for connected-module identification, parameter access, motion, and data capture with this standard-protocol toolkit.
 ---
 
-# ZeroErr 模组标准协议通讯（CANopen / EtherCAT）
+# ZeroErr Module Standard-Protocol Communication (CANopen / EtherCAT)
 
-用户说接好线时，运行 `python -B scripts/zeroerr.py detect`。入口只读探测已连接有线网口及 CAN 适配器，CANopen 默认扫描 Node ID 1–64；按 `selected.command_prefix` 和 `next_command` 执行后续任务，复用已知地址。
+**English** | **[简体中文](SKILL_zh.md)**
 
-## 选择连接
+When the user indicates that wiring is connected, run `python -B scripts/zeroerr.py detect`. The entrypoint performs read-only probing across connected wired Ethernet interfaces and CAN adapters (CANopen scans Node IDs `1–64` by default). Follow `selected.command_prefix` and `next_command` for subsequent tasks and reuse the discovered address.
 
-- `ready`：唯一连接地址已确定，沿用返回地址执行任务，不重复扫描。
-- `select_device`：多个地址或多条线路有响应，请用户指定控制对象。CANopen 与 EtherCAT 不凭型号猜测为同一台设备。
-- `ethercat_setup_required`：按返回 `requirements` 配置环境。Windows 缺少 Npcap 时提供 https://npcap.com/#download，提示启用 WinPcap 兼容模式；安装由用户确认。macOS 使用 BPF 权限，不安装 Npcap。
-- `can_setup_required`：处理适配器驱动/依赖（Windows GCAN 适配器需按 [GCAN 安装指引](../vendor/README.md) 从官网下载对应位数 DLL）；SLCAN 串口候选由用户确认，不能把任意 USB 串口当作 CAN。
-- `no_device`：按本次接口错误、供电、布线、波特率排查。网口 Up 只表示链路连通，收到从站响应才确认 EtherCAT。
+## Connection Selection
 
-## 操作入口
+- `ready`: A unique connection address has been identified; reuse the returned address for the task without scanning again.
+- `select_device`: Multiple addresses or multiple links responded; ask the user which device to control. Never assume a CANopen node and an EtherCAT slave are the same physical device based on model name.
+- `ethercat_setup_required`: Configure the environment per the returned `requirements`. If Npcap is missing on Windows, provide https://npcap.com/#download and instruct enabling **WinPcap API-compatible Mode**; wait for user confirmation before installation. macOS uses BPF permissions and does not install Npcap.
+- `can_setup_required`: Resolve adapter drivers/dependencies (Windows GCAN adapters require downloading bitness-matched DLLs from GCAN per the [GCAN Setup Guide](../vendor/README.md)); SLCAN serial port candidates must be confirmed by the user—never treat an arbitrary USB serial port as a CAN adapter.
+- `no_device`: Troubleshoot based on the returned interface errors, power supply, wiring, and bitrate. An `Up` Ethernet link only indicates physical link status; EtherCAT is confirmed only when a slave responds.
 
-| 路由 | 能力与资料 |
+## Command Entrypoints
+
+| Route | Capabilities & References |
 |---|---|
-| `scripts/zeroerr.py canopen` | 共用量产 CANopen 字典（250 项）、官方 EDS V1.5、CiA402、SDO/PDO 采集；读 [README](README.md#canopen) 和 [通讯参考](canopen/references/communication.md) |
-| `scripts/zeroerr.py ethercat` | 官方 ESI V3.2.0、CoE、持续 PDO、运动与采集；读 [EtherCAT 说明](ethercat/README.md) |
+| `scripts/zeroerr.py canopen` | Shared production CANopen dictionary (250 items), official EDS V1.5, CiA402, SDO/PDO capture; see [README](README.md#canopen) and [Communication Reference](canopen/references/communication.md) |
+| `scripts/zeroerr.py ethercat` | Official ESI V3.2.0, CoE, continuous PDO, motion & capture; see [EtherCAT Guide](ethercat/README.md) |
 
-一个适配器/网口只由一个接收者占用；发现阶段串行运行协议探测，运行时使用选定路由，不在控制过程中自动切协议。已有 EtherCAT 服务复用它，不重复连接。
+Each adapter or network interface must be owned by a single receiver. Probing runs protocols serially during discovery; during operation, use the selected route and never switch protocols automatically mid-control. Reuse an existing EtherCAT service if one is already running instead of reconnecting.
 
-两种协议的对象字典、控制入口和采集参数各自独立。任务转换时依据对应字典及官方手册；采集结束动作按用户意图和各入口说明显式处理。CANopen 的 `--after stop|preserve` 必填。
+The two protocols maintain independent object dictionaries, control entrypoints, and capture parameters. Consult the respective dictionary and official manual when translating tasks. Handle post-capture motion explicitly according to user intent and each route's flags; `--after stop|preserve` is required for CANopen.
 
-运行环境、接线与示例见 [README.md](README.md)。源码与资料范围见 [SOURCES.md](SOURCES.md)。保存参数须显式执行；故障复位走 CiA402 bit7，不调用固件 Reset。
+See [README.md](README.md) for runtime environment, wiring, and examples, and [SOURCES.md](SOURCES.md) for code and reference scope. Parameter saves must be invoked explicitly; fault resets use CiA402 bit 7 and never invoke a firmware Reset.

@@ -1,22 +1,24 @@
-# 图案一 · 机甲
+# Pattern 1 · Mecha
 
-23 笔覆盖约 137.9 × 145.0 mm，图案段用时 29.985 s。尖角和窄间隙对平面跟踪敏感，长弧与频繁换向便于检查法向波动。R8 笔座的 TCP 距 J6 法兰 43.5 mm，落笔目标在标定平面外法向 −1.0 mm。
+**English** | **[简体中文](README_zh.md)**
 
-![目标与数字孪生预测](preview.png)
+23 strokes spanning approximately `137.9 × 145.0 mm`, total path duration `29.985 s`. Sharp corners and narrow gaps stress planar tracking accuracy, while long arcs and frequent reversals expose normal-axis dynamic compliance. Uses the `R8` compliant pen holder (`43.5 mm` from J6 flange to uncompressed tip) at a target depth of `-1.0 mm` along the outward canvas normal.
 
-从 [三维目标](target.npz) 的时间、笔尖坐标、笔轴和笔号开始规划，按每轴 800 Hz 得到 23,989 组同步位置指令。可用[发布指令](command.npz)回放轨迹。本例仅演示规划、优化和离线回放。量产模组上机时，需按所选 CANopen 或 EtherCAT 重新设计[多轴 CSP 通信](../../communication/README.md#量产模组的多轴-csp)。全程逐拍仿真的落笔平面 RMS 为 0.0397 mm，法向 RMS 为 0.0533 mm（800 Hz 组点评分 0.0400 / 0.0534 mm，六轴峰值需求最大为 J2 占 94.9%）。在根目录桌面选择这幅图案，点击“回放发布指令”或“从目标重新优化”。[操作与接入 Newton 的说明](../README.md)
+![Target vs. Digital Twin Prediction](preview.png)
 
-## 实机落纸三通道验证（2026-12-08）
+Planned from [target.npz](target.npz) (`tcp_m`, `axis`, `time_s`, `initial_q_rad`, `stroke_id`) at 800 Hz (`23,989` synchronous six-axis groups in [command.npz](command.npz)). This example demonstrates offline trajectory planning, optimization, and closed-loop replay; production hardware deployment should use synchronized `CANopen` or `EtherCAT` CSP cycles ([Multi-Axis CSP Guide](../../communication/README.md#multi-axis-csp-for-production-modules)). Tick-by-tick 20 kHz simulation ink RMS is `0.0397 mm` planar / `0.0533 mm` normal (`0.0400 / 0.0534 mm` at 800 Hz command groups; max peak torque utilization on J2 at `94.9%`). Run `python examples/run_examples.py` from the repository root ([Full Example Guide](../README.md)).
 
-直接使用本目录原版 [command.npz](command.npz) 在装有 R8 笔座与马克笔的六轴实机上完成落纸绘画：
-- **实机落纸画图 720p 视频**：[real_demo_720p.mp4](real_demo_720p.mp4)
-- **驱动器 62.5 Hz 同步采样与 20 Hz 六轴反馈原始数据**：[real_measurement.npz](real_measurement.npz)（纯实测，不含仿真数组）
+## On-Paper Real-Hardware 3-Channel Validation (2026-12-08)
 
-![图案一实机位置/速度/电流三通道对齐](real_alignment.png)
+Executed unmodified [command.npz](command.npz) on paper on the physical six-axis arm with the `R8` pen holder and marker:
+- **720p Real-Hardware Drawing Video:** [real_demo_720p.mp4](real_demo_720p.mp4)
+- **Raw 62.5 Hz Drive Telemetry & 20 Hz Sync Feedback:** [real_measurement.npz](real_measurement.npz) (pure real measurements, zero simulated arrays)
 
-| 通道（6 轴精确同拍 / 落笔段） | 本产品纯物理数字孪生 | 理想刚体动力学基线 | 精度优势 |
+![Pattern 1 Real-Hardware Position / Velocity / Current Alignment](real_alignment.png)
+
+| Channel (6-Axis Exact-Tick / Ink Segment) | Pure-Mechanistic Digital Twin | Ideal Rigid-Body Baseline | Advantage |
 |---|---:|---:|---:|
-| **位置对齐 RMS** | **7.60 cnt**（`0.0052°`） | `38.39 cnt` | **5.0×**（J1～J4 跟踪误差 `R² = 0.946～0.968`） |
-| **速度对齐 RMS** | **0.191 °/s** | `1.858 °/s` | **9.7×**（J1～J4 `R² = 0.99955～0.99993`，峰 `87.6 °/s`） |
-| **电流对齐 RMS** | **0.532 A** | `3.159 A` | **5.9×**（J1～J4 `R² = 0.967～0.979`，刚体 `R² = -0.07～0.16`，峰 `15.9 A`） |
-| **末端 TCP（20 Hz 同步，507 组）** | 孪生 vs 实机 **0.0879 / 0.1224 mm** | 刚体指令 vs 实机 `0.4907 / 0.4351 mm` | 实机 vs 目标 **0.1209 / 0.1275 mm**（平面 / 法向） |
+| **Position RMS** | **7.60 cnt** (`0.0052°`) | `38.39 cnt` | **5.0×** (J1–J4 tracking-error `R² = 0.946–0.968`) |
+| **Velocity RMS** | **0.191 °/s** | `1.858 °/s` | **9.7×** (J1–J4 `R² = 0.99955–0.99993`, peak `87.6 °/s`) |
+| **Current RMS** | **0.532 A** | `3.159 A` | **5.9×** (J1–J4 `R² = 0.967–0.979`, rigid `-0.07–0.16`, peak `15.9 A`) |
+| **TCP (20 Hz Sync, 507 ink groups)** | Twin vs. Real **0.0879 / 0.1224 mm** | Rigid cmd vs. Real `0.4907 / 0.4351 mm` | Real vs. Target **0.1209 / 0.1275 mm** (planar / normal) |

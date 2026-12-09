@@ -1,5 +1,7 @@
 # 仿真结构与 Newton 接入说明
 
+**[English](MODEL_ARCHITECTURE.md)** | **简体中文**
+
 ## 单个关节
 
 本产品对所有 44 个模组型号与整臂装配采用同一套纯物理机理闭环仿真结构，不同型号与装机个体仅通过参数集区分；未标定或未启用的扩展项在参数集中显式置零或禁用（`"harmonic_mechanics": {"enable": false}`）。
@@ -16,7 +18,7 @@
    - **零静态偏置 Port-Hamiltonian 内部动态柔度**（`compliance_modes`）：由等效惯容 `inertance_kg_m2`、阻尼 `damping_Nm_s_per_rad` 与刚度 `stiffness_Nm_per_rad` 组成无源二阶支路，在稳态零频不引入静态误差，精确描述急停换向及中频振动传递；
    - **输入端 + 输出端双端谐波润滑脂流变与唯一受载齿面摩擦**：高速输入端（波发生器轴承与内壁，作用于 $\omega_m$：`input_grease_thixotropic_Nm`、`input_grease_knee_rad_s`、`input_viscous_scale`）与低速输出端（交叉滚子轴承与刚柔轮啮合腔，作用于 $\omega_l$：`output_grease_thixotropic_Nm`、`output_grease_knee_rad_s`、`output_viscous_Nms_per_rad`）分别建模；受载损耗统一收敛至无源四象限齿面啮合摩擦 `mesh_quadrant_loss`（满足 `mu_sym >= |mu_quad| >= 0`），不设独立标量效率参数。支持单机独立的单参数温度流变修正候选 `thermal_compensation_candidate`（默认关闭）。
 
-同一型号在整机上的个体差异由 [装机参数](../assembly/installed_axes.json) 绑定，同时用于单关节窗口与六轴整臂回放。其中哪些参数可跨同型号个体大致通用、哪些受随机装配相位或预紧公差影响必须单台空载/带载标定，以及刚性四层分化特性，详见 [参数通用性与标定分级指南](../knowledge/参数通用性与标定分级.md) 及 `installed_axes.json` 顶层 `parameter_generality` 字段。
+同一型号在整机上的个体差异由 [装机参数](../assembly/installed_axes.json) 绑定，同时用于单关节工作台（[joint_workbench.pyw](../joint_workbench.pyw)）与六轴整臂回放。其中哪些参数可跨同型号个体大致通用、哪些受随机装配相位或预紧公差影响必须单台空载/带载标定，以及刚性四层分化特性，详见 [参数通用性与标定分级指南](../knowledge/PARAMETER_CALIBRATION_TIERS_zh.md) 及 `installed_axes.json` 顶层 `parameter_generality` 字段。
 
 ## 六轴装配
 
@@ -27,7 +29,7 @@
 
 ### 换成自己的机械臂或重新标定
 
-先确定每根轴的拓扑顺序、外壳归属、正方向和编码器零位，录入质量、质心、惯量张量与工具 TCP，再按相同 JSON 结构填写或导入各轴参数（`assembly/installed_axes.json`）。当前产品包暂不包含参数辨识工具；参数通用性与获取标定/更多型号参数协助方式见 [参数通用性与标定分级指南](../knowledge/参数通用性与标定分级.md)。
+先确定每根轴的拓扑顺序、外壳归属、正方向和编码器零位，录入质量、质心、惯量张量与工具 TCP，再按相同 JSON 结构填写或导入各轴参数（`assembly/installed_axes.json`）。当前产品包暂不包含参数辨识工具；参数通用性与获取标定/更多型号参数协助方式见 [参数通用性与标定分级指南](../knowledge/PARAMETER_CALIBRATION_TIERS_zh.md)。
 
 ## 如何读输出
 
@@ -41,4 +43,4 @@
 | `current_demand_peak_A`、`torque_demand_peak_Nm` | 电流限幅前需求绝对峰值（A），及其按装机有效转矩常数、运动学速比换算的输出侧等效驱动转矩（N·m） |
 | `current_clipped_ticks`、`voltage_clipped_ticks` | 每轴指令段内发生电流或电压饱和的伺服拍数 |
 
-末端预测采用受力变形后的连杆、法兰和未压缩笔尖位置。动力学内核调用 Newton 1.7.0 的关节树和逆动力学内核。两幅完整实例见[规划与优化](../examples/README.md)。
+末端预测采用受力变形后的连杆、法兰和未压缩笔尖位置。动力学内核调用 Newton 1.7.0 的关节树和逆动力学内核。两幅完整实例见[规划与优化](../examples/README_zh.md)。

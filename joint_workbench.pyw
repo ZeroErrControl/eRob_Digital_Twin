@@ -1,4 +1,4 @@
-"""Engineering Workbench GUI for the eRob Single-Joint Module Digital Twin (Product Package).
+"""Engineering Workbench GUI for the eRob Single-Joint Module Digital Twin.
 
 Purpose:
 - Serve the production eRob Digital Twin package under the fixed pure-mechanistic 20 kHz / 40 kHz
@@ -8,12 +8,12 @@ Purpose:
   * Select any runnable catalog model or calibrated installed unit (J1..J6) and import/export JSON parameter sets;
   * Configure target commands (Step, S-curve go-return, Sine, 5-level Staircase, Chirp, Piecewise) and external load/inertia;
   * Tune servo motion-control parameters (PID gains, velocity feedforward, feedback/output filters, current/voltage limits);
-  * Edit mechanistic parameter sets grouped with generality/calibration badges (`通用` / `空载标定` / `带载标定`);
-  * Pin a baseline run (`锁为对比基线`) for instant A/B waveform overlay and KPI delta comparison across 4 diagnostic views.
+  * Edit mechanistic parameter sets grouped with generality/calibration badges;
+  * Pin a baseline run for instant A/B waveform overlay and KPI delta comparison across 4 diagnostic views;
+  * Switch live UI & plot language between Chinese (default), English, and Japanese via the top-bar `Language` button.
 
 Run:
-- Standalone from product package: `python 单关节工作台.pyw`
-- Embedded inside `打开产品.pyw` Tab 1 (`ModuleTwinWorkbench(parent_frame, host_window=root)`).
+- Standalone from repository root: `python joint_workbench.pyw`
 """
 from __future__ import annotations
 
@@ -68,6 +68,15 @@ from parameters import (
     make_parameters,
 )
 from parameters.installed import apply_board_filters, board_controller
+from engine.workbench_i18n import (
+    FONT_PREFERENCES,
+    LANGUAGES,
+    MODE_IDS,
+    TIER_IDS,
+    VIEW_IDS,
+    WAVE_IDS,
+    tr,
+)
 
 
 def _worker_python_executable() -> str:
@@ -256,34 +265,11 @@ C_MOD_BG = "#fef3c7"
 C_RED = "#dc2626"
 
 TIER_STYLE = {
-    "通用": ("#e0f2fe", "#0369a1"),
-    "空载标定": ("#dcfce7", "#15803d"),
-    "带载标定": ("#ffedd5", "#c2410c"),
-    "候选": ("#f3e8ff", "#7e22ce"),
+    "common": ("#e0f2fe", "#0369a1"),
+    "noload": ("#dcfce7", "#15803d"),
+    "loaded": ("#ffedd5", "#c2410c"),
+    "candidate": ("#f3e8ff", "#7e22ce"),
 }
-
-# Strictly production control modes ONLY (Position, Velocity, Current)
-CONTROL_MODES = {
-    "1 · 位置模式 (Position · rad)": 1,
-    "2 · 速度模式 (Velocity · rad/s)": 2,
-    "3 · 电流模式 (Current · A)": 3,
-}
-
-WAVEFORM_KINDS = (
-    "阶跃响应 (Step)",
-    "S曲线平滑往返 (S-Curve)",
-    "正弦跟踪 (Sine)",
-    "五级双向阶梯 (Staircase)",
-    "线性扫频 (Chirp)",
-    "自定义折线 (Piecewise)",
-)
-
-VIEW_MODES = (
-    "1 · 标准四通道响应总览",
-    "2 · 传动弹性与滞回相图",
-    "3 · 伺服三环与电压饱和诊断",
-    "4 · 自由四通道示波器",
-)
 
 CAPTURE_SET = (
     "theta_ref", "omega_ref_l", "omega_ref_m", "iq_ref",
@@ -394,10 +380,10 @@ def generate_target_waveform(
     amp = float(params.get("amp", 0.1))
     offset = float(params.get("offset", 0.0))
 
-    if kind.startswith("阶跃"):
+    if kind in ("step",) or kind.startswith("阶跃"):
         t_step = float(params.get("t_step", 0.05))
         ref = np.where(t >= t_step, offset + amp, offset)
-    elif kind.startswith("S曲线"):
+    elif kind in ("scurve",) or kind.startswith("S曲线"):
         t_ramp = max(0.01, float(params.get("t_ramp", 0.12)))
         t_hold = max(0.0, float(params.get("t_hold", 0.16)))
         t1 = 0.04
@@ -409,11 +395,11 @@ def generate_target_waveform(
         prof = np.where(t < t3, up, dn)
         prof = np.where(t >= t4, 0.0, prof)
         ref = offset + amp * prof
-    elif kind.startswith("正弦"):
+    elif kind in ("sine",) or kind.startswith("正弦"):
         freq = max(0.05, float(params.get("freq_hz", 2.0)))
         fade = _smoothstep5(t / min(0.08, 0.25 * dur))
         ref = offset + amp * fade * np.sin(2.0 * math.pi * freq * t)
-    elif kind.startswith("五级"):
+    elif kind in ("staircase",) or kind.startswith("五级"):
         levels = [0.15, 0.35, 0.60, 0.85, 1.00]
         bidir = bool(params.get("bidirectional", True))
         seg_t = dur / len(levels)
@@ -434,7 +420,7 @@ def generate_target_waveform(
                 p_s = _smoothstep5((t - t0) / r) * _smoothstep5((t1 - t) / r)
                 m_s = (t >= t0) & (t <= t1)
                 ref[m_s] = offset + amp * lv * p_s[m_s]
-    elif kind.startswith("线性扫频"):
+    elif kind in ("chirp",) or kind.startswith("线性扫频"):
         f0 = max(0.1, float(params.get("f0_hz", 0.5)))
         f1 = max(f0 + 0.1, float(params.get("f1_hz", 25.0)))
         k_rate = (f1 - f0) / dur
@@ -478,28 +464,34 @@ def compute_engineering_kpis(
         err_rms_main = float(np.sqrt(np.mean(err ** 2))) * 1e3
         err_pk_main = float(np.max(np.abs(err))) * 1e3
         err_rms_cnt = float(np.sqrt(np.mean(err ** 2))) * COUNT_PER_RAD
-        sub_err = f"{err_rms_cnt:.1f} cnt · {err_rms_main * RAD_TO_ARCSEC * 1e-3:.1f}\""
+        sub_err_kind = "pos"
+        sub_err_val = err_rms_cnt
+        sub_err_aux = err_rms_main * RAD_TO_ARCSEC * 1e-3
     elif ctrl_mode == 2:
         actual = dbg["omega_l"]
         err = actual - ref
         unit_main = "rad/s"
         err_rms_main = float(np.sqrt(np.mean(err ** 2)))
         err_pk_main = float(np.max(np.abs(err)))
-        sub_err = f"峰值速度 {float(np.max(np.abs(actual))):.3f} rad/s"
+        sub_err_kind = "vel"
+        sub_err_val = float(np.max(np.abs(actual)))
+        sub_err_aux = 0.0
     else:
         actual = dbg["iq"]
         err = actual - ref
         unit_main = "A"
         err_rms_main = float(np.sqrt(np.mean(err ** 2)))
         err_pk_main = float(np.max(np.abs(err)))
-        sub_err = f"反馈 RMS {float(np.sqrt(np.mean(dbg['iq_meas'] ** 2))):.3f} A"
+        sub_err_kind = "cur"
+        sub_err_val = float(np.sqrt(np.mean(dbg["iq_meas"] ** 2)))
+        sub_err_aux = 0.0
 
     rise_ms = None
     overshoot_pct = None
     settle_ms = None
     tail_pp = float(np.ptp(actual[int(0.85 * len(t)) :]))
 
-    if wave_kind.startswith("阶跃"):
+    if wave_kind in ("step",) or wave_kind.startswith("阶跃"):
         t_step = float(wave_params.get("t_step", 0.05))
         y0 = float(ref[0])
         step_amp = float(ref[-1] - y0)
@@ -561,7 +553,9 @@ def compute_engineering_kpis(
         unit_main=unit_main,
         err_rms_main=err_rms_main,
         err_pk_main=err_pk_main,
-        sub_err=sub_err,
+        sub_err_kind=sub_err_kind,
+        sub_err_val=sub_err_val,
+        sub_err_aux=sub_err_aux,
         rise_ms=rise_ms,
         overshoot_pct=overshoot_pct,
         settle_ms=settle_ms,
@@ -591,11 +585,17 @@ def compute_engineering_kpis(
 class ModuleTwinWorkbench:
     """Clean, high-efficiency engineering GUI for the single-joint eRob Module Digital Twin."""
 
-    def __init__(self, parent: tk.Misc, *, host_window: tk.Tk | None = None, auto_run: bool = True) -> None:
+    def __init__(self, parent: tk.Misc, *, host_window: tk.Tk | None = None, auto_run: bool = True, lang: str = "zh") -> None:
         self.parent = parent
+        self.lang: str = lang if lang in ("zh", "en", "ja") else "zh"
+        self.lang_var = tk.StringVar(value=self.lang)
+        self._i18n_text: list[tuple[Any, str]] = []
+        self._last_jm_info: tuple[float, int] | None = None
+        self._last_pid_si: tuple[float, float, float] | None = None
+
         if isinstance(parent, tk.Tk):
             self.win = parent
-            self.win.title("eRob 关节模组数字孪生工程台 · 位置 / 速度 / 电流三模式闭环")
+            self.win.title(self._t("win_title"))
             self.win.geometry("1460x900")
             self.win.minsize(1200, 740)
             self.win.configure(bg=C_BG)
@@ -616,21 +616,26 @@ class ModuleTwinWorkbench:
             except Exception:
                 self.installed_doc = {}
 
-        self.presets: dict[str, tuple[str, dict[str, Any] | None]] = {}
+        # Structured presets: list of (preset_id, kind, model_id, display_or_axis, inst_joint)
+        self._preset_entries: list[tuple[str, str, str, str, dict[str, Any] | None]] = []
         for mid in self.runnable_models:
             disp = load_parameter_set(mid).display_name
-            self.presets[f"标准型号 · {mid} ({disp})"] = (mid, None)
+            self._preset_entries.append((f"catalog:{mid}", "catalog", mid, disp, None))
         for ax_name, j_cfg in self.installed_doc.get("joints", {}).items():
             mid = j_cfg.get("model_id", "")
             if mid in self.runnable_models:
-                self.presets[f"实机标定轴 · {ax_name} ({mid})"] = (mid, copy.deepcopy(j_cfg))
+                self._preset_entries.append((f"axis:{ax_name}", "axis", mid, ax_name, copy.deepcopy(j_cfg)))
 
-        default_preset = next(
-            (k for k in self.presets if "J1 " in k or "J1" in k),
-            next(iter(self.presets)),
+        self._preset_by_label: dict[str, tuple[str, str, dict[str, Any] | None]] = {}
+        self._selected_preset_id: str = next(
+            (pid for pid, kind, _m, label, _j in self._preset_entries if kind == "axis" and "J1" in label),
+            self._preset_entries[0][0],
         )
+        self._selected_mode_id: int = 1
+        self._selected_wave_id: str = "step"
+        self._selected_view_id: str = "overview"
 
-        self.current_model_id: str = self.presets[default_preset][0]
+        self.current_model_id: str = next(m for pid, _k, m, _d, _j in self._preset_entries if pid == self._selected_preset_id)
         self.base_joint_overlay: dict[str, Any] = {}
         self.board_servo_regs: dict[str, Any] | None = None
         self.param_vars: dict[str, tk.StringVar] = {}
@@ -661,7 +666,7 @@ class ModuleTwinWorkbench:
         _wref = weakref.ref(self._sim_worker)
         atexit.register(lambda r=_wref: (w := r()) and w.close())
 
-        self._build_top_bar(default_preset)
+        self._build_top_bar()
         self._build_main_panes()
         self._build_status_bar()
 
@@ -670,6 +675,99 @@ class ModuleTwinWorkbench:
         self._sim_worker.prestart()
         if auto_run:
             self.win.after(40, self.run_simulation)
+
+    def _t(self, key: str, **kwargs: Any) -> str:
+        return tr(self.lang, key, **kwargs)
+
+    def _reg(self, widget: Any, key: str) -> Any:
+        self._i18n_text.append((widget, key))
+        return widget
+
+    def _preset_label_for(self, pid: str) -> str:
+        for entry_id, kind, mid, disp_or_ax, _j in self._preset_entries:
+            if entry_id == pid:
+                if kind == "catalog":
+                    return self._t("preset_catalog", mid=mid, disp=disp_or_ax)
+                return self._t("preset_axis", axis=disp_or_ax, mid=mid)
+        return pid
+
+    def _rebuild_preset_choices(self) -> tuple[str, ...]:
+        self._preset_by_label.clear()
+        labels: list[str] = []
+        for pid, kind, mid, disp_or_ax, inst_j in self._preset_entries:
+            lbl = self._t("preset_catalog", mid=mid, disp=disp_or_ax) if kind == "catalog" else self._t("preset_axis", axis=disp_or_ax, mid=mid)
+            self._preset_by_label[lbl] = (pid, mid, inst_j)
+            labels.append(lbl)
+        return tuple(labels)
+
+    def set_language(self, lang: str) -> None:
+        if lang not in ("zh", "en", "ja"):
+            return
+        self.lang = lang
+        self.lang_var.set(lang)
+        matplotlib.rcParams["font.sans-serif"] = list(FONT_PREFERENCES[lang])
+
+        if isinstance(self.parent, tk.Tk):
+            self.win.title(self._t("win_title"))
+
+        for widget, key in self._i18n_text:
+            try:
+                widget.configure(text=self._t(key))
+            except Exception:
+                pass
+
+        # Refresh notebook tabs
+        self.nb.tab(0, text=self._t("tab_cmd"))
+        self.nb.tab(1, text=self._t("tab_srv"))
+        self.nb.tab(2, text=self._t("tab_mech"))
+
+        # Refresh dropdown values while keeping logical selections
+        preset_labels = self._rebuild_preset_choices()
+        self.preset_cb.configure(values=preset_labels)
+        self.preset_var.set(self._preset_label_for(self._selected_preset_id))
+
+        mode_labels = tuple(self._t(f"mode_{m}") for m in MODE_IDS)
+        self.ctrl_mode_cb.configure(values=mode_labels)
+        self.ctrl_mode_var.set(self._t(f"mode_{self._selected_mode_id}"))
+
+        wave_labels = tuple(self._t(f"wave_{w}") for w in WAVE_IDS)
+        self.wave_kind_cb.configure(values=wave_labels)
+        self.wave_kind_var.set(self._t(f"wave_{self._selected_wave_id}"))
+
+        view_labels = tuple(self._t(f"view_{v}") for v in VIEW_IDS)
+        self.view_cb.configure(values=view_labels)
+        self.view_var.set(self._t(f"view_{self._selected_view_id}"))
+
+        # Refresh dynamic fields & banners
+        self._refresh_command_unit_hints()
+        self._rebuild_wave_param_fields()
+        if self._last_jm_info is not None:
+            jm_ref, ratio = self._last_jm_info
+            self.inertia_hint_var.set(self._t("hint_inertia", jm_ref=jm_ref, ratio=ratio))
+        else:
+            self.inertia_hint_var.set(self._t("hint_inertia_init"))
+        if self._last_pid_si is not None:
+            kp_t, kp_w, kp_i = self._last_pid_si
+            self.pid_si_hint_var.set(self._t("hint_pid_si", kp_t=kp_t, kp_w=kp_w, kp_i=kp_i))
+        self._update_live_stiffness_banner()
+
+        # Refresh KPI default titles & dynamic values
+        for i in range(8):
+            self.kpi_cards[i][0].set(self._t(f"kpi_{i}"))
+        if self.current_run is not None:
+            self._update_kpis()
+            k = self.current_run["kpis"]
+            self.status_var.set(
+                self._t("status_done", preset=self._preset_label_for(self._selected_preset_id), n=k["n_samples"], ms=k["wall_ms"])
+            )
+        else:
+            self.status_var.set(self._t("status_ready"))
+        if self._cursor_outside:
+            self.cursor_var.set(self._t("cursor_idle"))
+
+        # Force Matplotlib redraw with updated fonts and translated titles/labels
+        self._plot_schema_key = None
+        self._redraw_plots()
 
     def close(self) -> None:
         if self._resize_after_id is not None:
@@ -706,39 +804,63 @@ class ModuleTwinWorkbench:
         style.configure("Section.TLabelframe", background=C_CARD, foreground=C_TEXT, borderwidth=1, relief="solid")
         style.configure("Section.TLabelframe.Label", background=C_CARD, foreground=C_PRIMARY, font=(UI_FONT, 9, "bold"))
 
-    def _build_top_bar(self, default_preset: str) -> None:
-        bar = tk.Frame(self.container, bg=C_CARD, highlightbackground=C_BORDER, highlightthickness=1, padx=12, pady=8)
+    def _build_top_bar(self) -> None:
+        bar = tk.Frame(self.container, bg=C_CARD, highlightbackground=C_BORDER, highlightthickness=1, padx=10, pady=8)
         bar.pack(fill="x", side="top")
 
-        tk.Label(bar, text="预设型号 / 标定轴：", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 9, "bold")).pack(side="left")
-        self.preset_var = tk.StringVar(value=default_preset)
-        cb = ttk.Combobox(bar, textvariable=self.preset_var, values=tuple(self.presets), state="readonly", width=34)
-        cb.pack(side="left", padx=(4, 12))
-        cb.bind("<<ComboboxSelected>>", lambda _e: self._load_selected_preset(run_after=True))
+        self._reg(tk.Label(bar, text=self._t("lbl_preset"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 9, "bold")), "lbl_preset").pack(side="left")
+        preset_labels = self._rebuild_preset_choices()
+        self.preset_var = tk.StringVar(value=self._preset_label_for(self._selected_preset_id))
+        self.preset_cb = ttk.Combobox(bar, textvariable=self.preset_var, values=preset_labels, state="readonly", width=31)
+        self.preset_cb.pack(side="left", padx=(4, 10))
+        self.preset_cb.bind("<<ComboboxSelected>>", lambda _e: self._load_selected_preset(run_after=True))
 
-        self.btn_run = ttk.Button(bar, text="▶ 运行仿真 (F5)", style="Primary.TButton", command=self.run_simulation)
-        self.btn_run.pack(side="left", padx=(0, 8))
+        self.btn_run = self._reg(ttk.Button(bar, text=self._t("btn_run"), style="Primary.TButton", command=self.run_simulation), "btn_run")
+        self.btn_run.pack(side="left", padx=(0, 6))
 
-        ttk.Button(bar, text="📌 锁为对比基线", style="Tool.TButton", command=self.pin_baseline).pack(side="left", padx=3)
-        ttk.Button(bar, text="✕ 清除基线", style="Tool.TButton", command=self.clear_baseline).pack(side="left", padx=3)
+        self._reg(ttk.Button(bar, text=self._t("btn_pin"), style="Tool.TButton", command=self.pin_baseline), "btn_pin").pack(side="left", padx=2)
+        self._reg(ttk.Button(bar, text=self._t("btn_clear_base"), style="Tool.TButton", command=self.clear_baseline), "btn_clear_base").pack(side="left", padx=2)
 
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=2)
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6, pady=2)
 
-        ttk.Button(bar, text="↺ 恢复初值", style="Tool.TButton", command=self.reset_to_preset).pack(side="left", padx=3)
-        ttk.Button(bar, text="📂 导入参数JSON", style="Tool.TButton", command=self.import_json).pack(side="left", padx=3)
-        ttk.Button(bar, text="💾 导出参数JSON", style="Tool.TButton", command=self.export_json).pack(side="left", padx=3)
+        self._reg(ttk.Button(bar, text=self._t("btn_reset"), style="Tool.TButton", command=self.reset_to_preset), "btn_reset").pack(side="left", padx=2)
+        self._reg(ttk.Button(bar, text=self._t("btn_import"), style="Tool.TButton", command=self.import_json), "btn_import").pack(side="left", padx=2)
+        self._reg(ttk.Button(bar, text=self._t("btn_export"), style="Tool.TButton", command=self.export_json), "btn_export").pack(side="left", padx=2)
+
+        # Prominent trilingual Language switcher button (ZH / EN / JA, default ZH)
+        self.lang_menu = tk.Menu(bar, tearoff=0)
+        for code, disp_name in LANGUAGES:
+            self.lang_menu.add_radiobutton(
+                label=disp_name,
+                variable=self.lang_var,
+                value=code,
+                command=lambda c=code: self.set_language(c),
+            )
+        self.btn_lang = ttk.Button(
+            bar,
+            text=self._t("btn_lang"),
+            style="Tool.TButton",
+            command=self._show_language_menu,
+        )
+        self.btn_lang.pack(side="right", padx=(8, 0))
 
         self.pos_unit_var = tk.StringVar(value="rad")
-        unit_cb = ttk.Combobox(bar, textvariable=self.pos_unit_var, values=("rad", "deg"), state="readonly", width=6)
+        unit_cb = ttk.Combobox(bar, textvariable=self.pos_unit_var, values=("rad", "deg"), state="readonly", width=5)
         unit_cb.pack(side="right", padx=(4, 0))
         unit_cb.bind("<<ComboboxSelected>>", lambda _e: self._redraw_plots())
-        tk.Label(bar, text="角度显示：", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(side="right")
+        self._reg(tk.Label(bar, text=self._t("lbl_angle_unit"), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)), "lbl_angle_unit").pack(side="right")
 
-        self.view_var = tk.StringVar(value=VIEW_MODES[0])
-        view_cb = ttk.Combobox(bar, textvariable=self.view_var, values=VIEW_MODES, state="readonly", width=25)
-        view_cb.pack(side="right", padx=(4, 12))
-        view_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_view_mode_changed())
-        tk.Label(bar, text="图表视图：", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 9, "bold")).pack(side="right")
+        view_labels = tuple(self._t(f"view_{v}") for v in VIEW_IDS)
+        self.view_var = tk.StringVar(value=view_labels[0])
+        self.view_cb = ttk.Combobox(bar, textvariable=self.view_var, values=view_labels, state="readonly", width=23)
+        self.view_cb.pack(side="right", padx=(4, 10))
+        self.view_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_view_mode_changed())
+        self._reg(tk.Label(bar, text=self._t("lbl_view"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 9, "bold")), "lbl_view").pack(side="right")
+
+    def _show_language_menu(self) -> None:
+        x = self.btn_lang.winfo_rootx()
+        y = self.btn_lang.winfo_rooty() + self.btn_lang.winfo_height()
+        self.lang_menu.tk_popup(x, y)
 
     def _build_main_panes(self) -> None:
         paned = ttk.PanedWindow(self.container, orient="horizontal")
@@ -755,9 +877,9 @@ class ModuleTwinWorkbench:
         tab_cmd = tk.Frame(self.nb, bg=C_CARD, padx=10, pady=8)
         tab_srv = tk.Frame(self.nb, bg=C_CARD, padx=10, pady=8)
         tab_mech = tk.Frame(self.nb, bg=C_CARD, padx=6, pady=6)
-        self.nb.add(tab_cmd, text=" 1. 目标指令与负载 ")
-        self.nb.add(tab_srv, text=" 2. 伺服运动控制 ")
-        self.nb.add(tab_mech, text=" 3. 机理参数集 ")
+        self.nb.add(tab_cmd, text=self._t("tab_cmd"))
+        self.nb.add(tab_srv, text=self._t("tab_srv"))
+        self.nb.add(tab_mech, text=self._t("tab_mech"))
 
         self._build_command_tab(tab_cmd)
         self._build_servo_tab(tab_srv)
@@ -767,8 +889,8 @@ class ModuleTwinWorkbench:
     def _build_status_bar(self) -> None:
         sbar = tk.Frame(self.container, bg="#e2e8f0", padx=12, pady=4)
         sbar.pack(fill="x", side="bottom")
-        self.status_var = tk.StringVar(value="就绪 · 量产三模式（位置 / 速度 / 电流）纯物理机理 20 kHz 伺服 / 40 kHz 传动闭环")
-        self.cursor_var = tk.StringVar(value="游标: --")
+        self.status_var = tk.StringVar(value=self._t("status_ready"))
+        self.cursor_var = tk.StringVar(value=self._t("cursor_idle"))
         tk.Label(sbar, textvariable=self.status_var, bg="#e2e8f0", fg=C_TEXT, font=(UI_FONT, 8)).pack(side="left")
         tk.Label(sbar, textvariable=self.cursor_var, bg="#e2e8f0", fg=C_MUTED, font=(MONO_FONT, 8)).pack(side="right")
 
@@ -776,23 +898,25 @@ class ModuleTwinWorkbench:
     # Tab 1: Target Command & Operating Load (Position / Velocity / Current)
     # ------------------------------------------------------------------
     def _build_command_tab(self, parent: tk.Frame) -> None:
-        sec_mode = ttk.LabelFrame(parent, text="控制模式与目标指令（量产位置 / 速度 / 电流三模式）", style="Section.TLabelframe", padding=8)
+        sec_mode = self._reg(ttk.LabelFrame(parent, text=self._t("sec_mode"), style="Section.TLabelframe", padding=8), "sec_mode")
         sec_mode.pack(fill="x", pady=(0, 8))
         sec_mode.columnconfigure(1, weight=1)
 
-        tk.Label(sec_mode, text="控制模式", bg=C_CARD, fg=C_TEXT).grid(row=0, column=0, sticky="w", pady=3)
-        self.ctrl_mode_var = tk.StringVar(value=next(iter(CONTROL_MODES)))
-        cb_m = ttk.Combobox(sec_mode, textvariable=self.ctrl_mode_var, values=tuple(CONTROL_MODES), state="readonly")
-        cb_m.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=3)
-        cb_m.bind("<<ComboboxSelected>>", lambda _e: self._refresh_command_unit_hints())
+        self._reg(tk.Label(sec_mode, text=self._t("lbl_ctrl_mode"), bg=C_CARD, fg=C_TEXT), "lbl_ctrl_mode").grid(row=0, column=0, sticky="w", pady=3)
+        mode_labels = tuple(self._t(f"mode_{m}") for m in MODE_IDS)
+        self.ctrl_mode_var = tk.StringVar(value=mode_labels[0])
+        self.ctrl_mode_cb = ttk.Combobox(sec_mode, textvariable=self.ctrl_mode_var, values=mode_labels, state="readonly")
+        self.ctrl_mode_cb.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=3)
+        self.ctrl_mode_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_ctrl_mode_selected())
 
-        tk.Label(sec_mode, text="指令波形", bg=C_CARD, fg=C_TEXT).grid(row=1, column=0, sticky="w", pady=3)
-        self.wave_kind_var = tk.StringVar(value=WAVEFORM_KINDS[0])
-        cb_w = ttk.Combobox(sec_mode, textvariable=self.wave_kind_var, values=WAVEFORM_KINDS, state="readonly")
-        cb_w.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=3)
-        cb_w.bind("<<ComboboxSelected>>", lambda _e: self._rebuild_wave_param_fields())
+        self._reg(tk.Label(sec_mode, text=self._t("lbl_wave_kind"), bg=C_CARD, fg=C_TEXT), "lbl_wave_kind").grid(row=1, column=0, sticky="w", pady=3)
+        wave_labels = tuple(self._t(f"wave_{w}") for w in WAVE_IDS)
+        self.wave_kind_var = tk.StringVar(value=wave_labels[0])
+        self.wave_kind_cb = ttk.Combobox(sec_mode, textvariable=self.wave_kind_var, values=wave_labels, state="readonly")
+        self.wave_kind_cb.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=3)
+        self.wave_kind_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_wave_kind_selected())
 
-        self.cmd_unit_hint = tk.StringVar(value="当前目标单位：输出轴位置 rad（例：0.10 rad ≈ 5.73° ≈ 8,344 count）")
+        self.cmd_unit_hint = tk.StringVar(value=self._t("hint_mode_1"))
         tk.Label(sec_mode, textvariable=self.cmd_unit_hint, bg=C_CARD, fg=C_PRIMARY, font=(UI_FONT, 8)).grid(
             row=2, column=0, columnspan=2, sticky="w", pady=(2, 4)
         )
@@ -816,16 +940,16 @@ class ModuleTwinWorkbench:
 
         q_frame = tk.Frame(sec_mode, bg=C_CARD)
         q_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        tk.Label(q_frame, text="典型工况：", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8)).pack(side="left")
-        for lbl, fn in (
-            ("小阶跃测PID", self._preset_small_step),
-            ("正反S往返看换向", self._preset_scurve_reversal),
-            ("五级阶梯看流变", self._preset_staircase),
-            ("1~25Hz扫频看谐振", self._preset_chirp),
+        self._reg(tk.Label(q_frame, text=self._t("lbl_quick"), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8)), "lbl_quick").pack(side="left")
+        for lbl_k, fn in (
+            ("quick_step", self._preset_small_step),
+            ("quick_scurve", self._preset_scurve_reversal),
+            ("quick_stair", self._preset_staircase),
+            ("quick_chirp", self._preset_chirp),
         ):
-            ttk.Button(q_frame, text=lbl, style="Tool.TButton", command=fn).pack(side="left", padx=2)
+            self._reg(ttk.Button(q_frame, text=self._t(lbl_k), style="Tool.TButton", command=fn), lbl_k).pack(side="left", padx=2)
 
-        sec_load = ttk.LabelFrame(parent, text="外部负载与运行工况（Operating Condition）", style="Section.TLabelframe", padding=8)
+        sec_load = self._reg(ttk.LabelFrame(parent, text=self._t("sec_load"), style="Section.TLabelframe", padding=8), "sec_load")
         sec_load.pack(fill="x", pady=(0, 8))
         sec_load.columnconfigure(1, weight=1)
 
@@ -840,80 +964,91 @@ class ModuleTwinWorkbench:
             "el_damp": tk.StringVar(value="0.0"),
         }
         load_rows = (
-            ("恒定外载阻力矩 τ_ext (N·m)", "tau_ext_nm"),
-            ("重力摆幅力矩 τ_grav·sin(θ) (N·m)", "gravity_nm"),
-            ("附加刚性负载惯量 J_add (kg·m²)", "add_inertia"),
-            ("初始输出轴角度 θ_l0 (deg)", "init_deg"),
-            ("模组运行温度 PwrTemp (°C)", "temp_c"),
+            ("ld_tau_ext", "tau_ext_nm"),
+            ("ld_gravity", "gravity_nm"),
+            ("ld_add_inertia", "add_inertia"),
+            ("ld_init_deg", "init_deg"),
+            ("ld_temp_c", "temp_c"),
         )
-        for r_i, (lbl, k) in enumerate(load_rows):
-            tk.Label(sec_load, text=lbl, bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=3)
+        for r_i, (lbl_k, k) in enumerate(load_rows):
+            self._reg(tk.Label(sec_load, text=self._t(lbl_k), bg=C_CARD, fg=C_TEXT), lbl_k).grid(row=r_i, column=0, sticky="w", pady=3)
             ent = tk.Entry(sec_load, textvariable=self.load_vars[k], font=(MONO_FONT, 9), relief="solid", bd=1, width=14)
             ent.grid(row=r_i, column=1, sticky="e", pady=3)
             ent.bind("<Return>", lambda _e: self.run_simulation())
 
-        self.inertia_hint_var = tk.StringVar(value="转子折算惯量 Jm·Nkin²: -- kg·m²")
+        self.inertia_hint_var = tk.StringVar(value=self._t("hint_inertia_init"))
         tk.Label(sec_load, textvariable=self.inertia_hint_var, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8)).grid(
             row=len(load_rows), column=0, columnspan=2, sticky="w", pady=(4, 0)
         )
 
-        sec_el = ttk.LabelFrame(parent, text="可选弹性连接外载（J_fix = 0 时不启用）", style="Section.TLabelframe", padding=8)
+        sec_el = self._reg(ttk.LabelFrame(parent, text=self._t("sec_elastic"), style="Section.TLabelframe", padding=8), "sec_elastic")
         sec_el.pack(fill="x")
         sec_el.columnconfigure(1, weight=1)
-        for r_i, (lbl, k) in enumerate((
-            ("弹性连接负载惯量 J_fix (kg·m²)", "el_inertia"),
-            ("弹性连接刚度 K_fix (N·m/rad)", "el_stiff"),
-            ("弹性连接阻尼 C_fix (N·m·s/rad)", "el_damp"),
+        for r_i, (lbl_k, k) in enumerate((
+            ("ld_el_inertia", "el_inertia"),
+            ("ld_el_stiff", "el_stiff"),
+            ("ld_el_damp", "el_damp"),
         )):
-            tk.Label(sec_el, text=lbl, bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=2)
+            self._reg(tk.Label(sec_el, text=self._t(lbl_k), bg=C_CARD, fg=C_TEXT), lbl_k).grid(row=r_i, column=0, sticky="w", pady=2)
             ent = tk.Entry(sec_el, textvariable=self.load_vars[k], font=(MONO_FONT, 9), relief="solid", bd=1, width=14)
             ent.grid(row=r_i, column=1, sticky="e", pady=2)
             ent.bind("<Return>", lambda _e: self.run_simulation())
+
+    def _on_ctrl_mode_selected(self) -> None:
+        idx = self.ctrl_mode_cb.current()
+        if 0 <= idx < len(MODE_IDS):
+            self._selected_mode_id = MODE_IDS[idx]
+        self._refresh_command_unit_hints()
+
+    def _on_wave_kind_selected(self) -> None:
+        idx = self.wave_kind_cb.current()
+        if 0 <= idx < len(WAVE_IDS):
+            self._selected_wave_id = WAVE_IDS[idx]
+        self._rebuild_wave_param_fields()
 
     def _rebuild_wave_param_fields(self) -> None:
         for w in self.wave_fields_frame.winfo_children():
             w.destroy()
         self.wave_fields_frame.columnconfigure(1, weight=1)
-        kind = self.wave_kind_var.get()
+        kind = self._selected_wave_id
 
-        fields: list[tuple[str, str]] = [("仿真总时长 T (s)", "duration_s")]
-        if kind.startswith("阶跃"):
-            fields += [("目标阶跃幅值", "amp"), ("起始偏置", "offset"), ("阶跃触发时刻 t_step (s)", "t_step")]
-        elif kind.startswith("S曲线"):
-            fields += [("往返行程幅值", "amp"), ("起始偏置", "offset"), ("加减速时间 t_ramp (s)", "t_ramp"), ("峰值保持时间 t_hold (s)", "t_hold")]
-        elif kind.startswith("正弦"):
-            fields += [("正弦幅值", "amp"), ("频率 f (Hz)", "freq_hz"), ("均值偏置", "offset")]
-        elif kind.startswith("五级"):
-            fields += [("最高档幅值", "amp"), ("均值偏置", "offset")]
-        elif kind.startswith("线性扫频"):
-            fields += [("扫频幅值", "amp"), ("起始频率 f0 (Hz)", "f0_hz"), ("终止频率 f1 (Hz)", "f1_hz")]
+        fields: list[tuple[str, str]] = [("wf_duration", "duration_s")]
+        if kind == "step":
+            fields += [("wf_step_amp", "amp"), ("wf_offset", "offset"), ("wf_t_step", "t_step")]
+        elif kind == "scurve":
+            fields += [("wf_scurve_amp", "amp"), ("wf_offset", "offset"), ("wf_t_ramp", "t_ramp"), ("wf_t_hold", "t_hold")]
+        elif kind == "sine":
+            fields += [("wf_sine_amp", "amp"), ("wf_freq_hz", "freq_hz"), ("wf_mean_offset", "offset")]
+        elif kind == "staircase":
+            fields += [("wf_stair_amp", "amp"), ("wf_mean_offset", "offset")]
+        elif kind == "chirp":
+            fields += [("wf_chirp_amp", "amp"), ("wf_f0_hz", "f0_hz"), ("wf_f1_hz", "f1_hz")]
         else:
-            fields += [("折线节点 (t:val, ...)", "piecewise")]
+            fields += [("wf_piecewise", "piecewise")]
 
-        for r_i, (lbl, key) in enumerate(fields):
-            tk.Label(self.wave_fields_frame, text=lbl, bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=2)
+        for r_i, (lbl_k, key) in enumerate(fields):
+            tk.Label(self.wave_fields_frame, text=self._t(lbl_k), bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=2)
             w_width = 24 if key == "piecewise" else 14
             ent = tk.Entry(self.wave_fields_frame, textvariable=self.wave_vars[key], font=(MONO_FONT, 9), relief="solid", bd=1, width=w_width)
             ent.grid(row=r_i, column=1, sticky="e", pady=2)
             ent.bind("<Return>", lambda _e: self.run_simulation())
 
-        if kind.startswith("五级"):
+        if kind == "staircase":
             ttk.Checkbutton(
-                self.wave_fields_frame, text="每档执行正反双向对称往返", variable=self.wave_vars["bidirectional"]
+                self.wave_fields_frame, text=self._t("wf_stair_bidir"), variable=self.wave_vars["bidirectional"]
             ).grid(row=len(fields), column=0, columnspan=2, sticky="w", pady=2)
 
     def _refresh_command_unit_hints(self) -> None:
-        m = CONTROL_MODES[self.ctrl_mode_var.get()]
-        hints = {
-            1: "当前目标单位：输出轴位置 rad（例：0.10 rad ≈ 5.73° ≈ 8,344 count）",
-            2: "当前目标单位：输出轴角速度 rad/s（例：1.0 rad/s ≈ 9.55 rpm）",
-            3: "当前目标单位：电机 q 轴电流 (A)",
-        }
-        self.cmd_unit_hint.set(hints[m])
+        self.cmd_unit_hint.set(self._t(f"hint_mode_{self._selected_mode_id}"))
+
+    def _set_mode_and_wave(self, mode_id: int, wave_id: str) -> None:
+        self._selected_mode_id = mode_id
+        self._selected_wave_id = wave_id
+        self.ctrl_mode_var.set(self._t(f"mode_{mode_id}"))
+        self.wave_kind_var.set(self._t(f"wave_{wave_id}"))
 
     def _preset_small_step(self) -> None:
-        self.ctrl_mode_var.set(next(iter(CONTROL_MODES)))
-        self.wave_kind_var.set(WAVEFORM_KINDS[0])
+        self._set_mode_and_wave(1, "step")
         self.wave_vars["duration_s"].set("0.40")
         self.wave_vars["amp"].set("0.05")
         self.wave_vars["offset"].set("0.00")
@@ -923,8 +1058,7 @@ class ModuleTwinWorkbench:
         self.run_simulation()
 
     def _preset_scurve_reversal(self) -> None:
-        self.ctrl_mode_var.set(next(iter(CONTROL_MODES)))
-        self.wave_kind_var.set(WAVEFORM_KINDS[1])
+        self._set_mode_and_wave(1, "scurve")
         self.wave_vars["duration_s"].set("0.80")
         self.wave_vars["amp"].set("0.15")
         self.wave_vars["offset"].set("0.00")
@@ -935,8 +1069,7 @@ class ModuleTwinWorkbench:
         self.run_simulation()
 
     def _preset_staircase(self) -> None:
-        self.ctrl_mode_var.set(next(iter(CONTROL_MODES)))
-        self.wave_kind_var.set(WAVEFORM_KINDS[3])
+        self._set_mode_and_wave(1, "staircase")
         self.wave_vars["duration_s"].set("3.00")
         self.wave_vars["amp"].set("0.18")
         self.wave_vars["bidirectional"].set(True)
@@ -945,8 +1078,7 @@ class ModuleTwinWorkbench:
         self.run_simulation()
 
     def _preset_chirp(self) -> None:
-        self.ctrl_mode_var.set(next(iter(CONTROL_MODES)))
-        self.wave_kind_var.set(WAVEFORM_KINDS[4])
+        self._set_mode_and_wave(1, "chirp")
         self.wave_vars["duration_s"].set("1.60")
         self.wave_vars["amp"].set("0.03")
         self.wave_vars["f0_hz"].set("1.0")
@@ -959,7 +1091,7 @@ class ModuleTwinWorkbench:
     # Tab 2: Servo Motion Control Parameters
     # ------------------------------------------------------------------
     def _build_servo_tab(self, parent: tk.Frame) -> None:
-        sec_pid = ttk.LabelFrame(parent, text="三环 PID 控制器增益（上位机/寄存器原生单位）", style="Section.TLabelframe", padding=8)
+        sec_pid = self._reg(ttk.LabelFrame(parent, text=self._t("sec_pid"), style="Section.TLabelframe", padding=8), "sec_pid")
         sec_pid.pack(fill="x", pady=(0, 8))
         sec_pid.columnconfigure(1, weight=1)
 
@@ -980,14 +1112,14 @@ class ModuleTwinWorkbench:
         }
 
         pid_rows = (
-            ("位置环比例 PosGain (Kp_pos)", "position_kp"),
-            ("速度环比例 VelGain (Kp_vel)", "velocity_kp"),
-            ("速度环积分 VelKi (Ki_vel)", "velocity_ki"),
-            ("电流环比例 CurrGain (Kp_cur)", "current_kp"),
-            ("电流环积分 CurrKi (Ki_cur)", "current_ki"),
+            ("srv_pos_kp", "position_kp"),
+            ("srv_vel_kp", "velocity_kp"),
+            ("srv_vel_ki", "velocity_ki"),
+            ("srv_cur_kp", "current_kp"),
+            ("srv_cur_ki", "current_ki"),
         )
-        for r_i, (lbl, k) in enumerate(pid_rows):
-            tk.Label(sec_pid, text=lbl, bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=3)
+        for r_i, (lbl_k, k) in enumerate(pid_rows):
+            self._reg(tk.Label(sec_pid, text=self._t(lbl_k), bg=C_CARD, fg=C_TEXT), lbl_k).grid(row=r_i, column=0, sticky="w", pady=3)
             ent = tk.Entry(sec_pid, textvariable=self.servo_vars[k], font=(MONO_FONT, 9), relief="solid", bd=1, width=14)
             ent.grid(row=r_i, column=1, sticky="e", pady=3)
             ent.bind("<Return>", lambda _e: self.run_simulation())
@@ -997,28 +1129,31 @@ class ModuleTwinWorkbench:
             row=len(pid_rows), column=0, columnspan=2, sticky="w", pady=(4, 0)
         )
 
-        sec_flt = ttk.LabelFrame(parent, text="前馈、二阶低通滤波与电气限幅", style="Section.TLabelframe", padding=8)
+        sec_flt = self._reg(ttk.LabelFrame(parent, text=self._t("sec_flt"), style="Section.TLabelframe", padding=8), "sec_flt")
         sec_flt.pack(fill="x", pady=(0, 8))
         sec_flt.columnconfigure(1, weight=1)
 
-        self.chk_board_q16 = ttk.Checkbutton(
-            sec_flt,
-            text="使用装机实读板端 Q16 二阶滤波器（取消勾选则按下方频率参数重算）",
-            variable=self.servo_vars["use_board_q16"],
+        self.chk_board_q16 = self._reg(
+            ttk.Checkbutton(
+                sec_flt,
+                text=self._t("chk_board_q16"),
+                variable=self.servo_vars["use_board_q16"],
+            ),
+            "chk_board_q16",
         )
         self.chk_board_q16.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
 
         flt_rows = (
-            ("速度前馈比例 FF_pct (%)", "ff_pct"),
-            ("速度反馈低通截止频率 fc_fb (Hz)", "fc_fb"),
-            ("速度反馈低通阻尼比 ζ_fb (%)", "zeta_fb"),
-            ("速度PI输出低通频率 fc_out (Hz)", "fc_out"),
-            ("速度PI输出低通阻尼比 ζ_out (%)", "zeta_out"),
-            ("q 轴电流限幅 IqMax (A)", "iq_max"),
-            ("电压矢量限幅 uImax (V)", "u_imax"),
+            ("flt_ff_pct", "ff_pct"),
+            ("flt_fc_fb", "fc_fb"),
+            ("flt_zeta_fb", "zeta_fb"),
+            ("flt_fc_out", "fc_out"),
+            ("flt_zeta_out", "zeta_out"),
+            ("flt_iq_max", "iq_max"),
+            ("flt_u_imax", "u_imax"),
         )
-        for r_i, (lbl, k) in enumerate(flt_rows, start=1):
-            tk.Label(sec_flt, text=lbl, bg=C_CARD, fg=C_TEXT).grid(row=r_i, column=0, sticky="w", pady=2)
+        for r_i, (lbl_k, k) in enumerate(flt_rows, start=1):
+            self._reg(tk.Label(sec_flt, text=self._t(lbl_k), bg=C_CARD, fg=C_TEXT), lbl_k).grid(row=r_i, column=0, sticky="w", pady=2)
             ent = tk.Entry(sec_flt, textvariable=self.servo_vars[k], font=(MONO_FONT, 9), relief="solid", bd=1, width=14)
             ent.grid(row=r_i, column=1, sticky="e", pady=2)
             ent.bind("<Return>", lambda _e: self.run_simulation())
@@ -1029,14 +1164,17 @@ class ModuleTwinWorkbench:
     def _build_mechanistic_tab(self, parent: tk.Frame) -> None:
         fbar = tk.Frame(parent, bg=C_CARD, pady=4)
         fbar.pack(fill="x")
-        tk.Label(fbar, text="参数筛选：", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8, "bold")).pack(side="left")
-        self.tier_filter_var = tk.StringVar(value="全部")
-        for opt in ("全部", "通用", "空载标定", "带载标定", "候选"):
-            ttk.Radiobutton(
-                fbar, text=opt, value=opt, variable=self.tier_filter_var, command=self._apply_tier_filter
+        self._reg(tk.Label(fbar, text=self._t("lbl_tier_filter"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8, "bold")), "lbl_tier_filter").pack(side="left")
+        self.tier_filter_var = tk.StringVar(value="all")
+        for tid in TIER_IDS:
+            self._reg(
+                ttk.Radiobutton(
+                    fbar, text=self._t(f"tier_{tid}"), value=tid, variable=self.tier_filter_var, command=self._apply_tier_filter
+                ),
+                f"tier_{tid}",
             ).pack(side="left", padx=3)
 
-        self.stiffness_live_var = tk.StringVar(value="等效主刚度: -- kN·m/rad")
+        self.stiffness_live_var = tk.StringVar(value=self._t("hint_stiff_init"))
         tk.Label(
             parent, textvariable=self.stiffness_live_var, bg="#f8fafc", fg=C_PRIMARY,
             font=(MONO_FONT, 8, "bold"), anchor="w", padx=6, pady=3,
@@ -1072,68 +1210,68 @@ class ModuleTwinWorkbench:
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
 
         groups = [
-            ("A. 电磁转矩与转子惯量", [
-                ("current_to_torque_gain_scale", "有效转矩常数倍率 Kt_scale", "-", "通用"),
-                ("rotor_inertia_scale", "转子惯量倍率 Jm_scale", "-", "空载标定"),
+            ("grp_A", [
+                ("current_to_torque_gain_scale", "-", "common"),
+                ("rotor_inertia_scale", "-", "noload"),
             ]),
-            ("B. 双端摩擦与谐波脂流变（高速输入端 + 低速输出端）", [
-                ("friction_m_scale", "高速输入端库仑干摩擦倍率", "-", "空载标定"),
-                ("input_grease_thixotropic_Nm", "高速输入端油脂触变阻力", "N·m", "空载标定"),
-                ("input_grease_knee_rad_s", "高速输入端剪切稀化拐点", "rad/s", "通用"),
-                ("input_viscous_scale", "高速输入端基础油黏性倍率 Bm", "-", "通用"),
-                ("friction_l_scale", "低速输出端库仑干摩擦倍率", "-", "空载标定"),
-                ("output_grease_thixotropic_Nm", "低速输出端油脂触变阻力", "N·m", "空载标定"),
-                ("output_grease_knee_rad_s", "低速输出端剪切稀化拐点", "rad/s", "通用"),
-                ("output_viscous_Nms_per_rad", "低速输出端黏性阻尼 Bl", "N·m·s/rad", "空载标定"),
+            ("grp_B", [
+                ("friction_m_scale", "-", "noload"),
+                ("input_grease_thixotropic_Nm", "N·m", "noload"),
+                ("input_grease_knee_rad_s", "rad/s", "common"),
+                ("input_viscous_scale", "-", "common"),
+                ("friction_l_scale", "-", "noload"),
+                ("output_grease_thixotropic_Nm", "N·m", "noload"),
+                ("output_grease_knee_rad_s", "rad/s", "common"),
+                ("output_viscous_Nms_per_rad", "N·m·s/rad", "noload"),
             ]),
-            ("C. 波发生器 O2/O4 运动学传递误差（空载慢速可测）", [
-                ("rest_error_amp_urad", "O2 二倍频传递误差幅值", "μrad", "空载标定"),
-                ("rest_error_phase_rad", "O2 二倍频传递误差相位", "rad", "空载标定"),
-                ("rest_error_o4_sin_urad", "O4 四倍频正弦分量", "μrad", "空载标定"),
-                ("rest_error_o4_cos_urad", "O4 四倍频余弦分量", "μrad", "空载标定"),
+            ("grp_C", [
+                ("rest_error_amp_urad", "μrad", "noload"),
+                ("rest_error_phase_rad", "rad", "noload"),
+                ("rest_error_o4_sin_urad", "μrad", "noload"),
+                ("rest_error_o4_cos_urad", "μrad", "noload"),
             ]),
-            ("D. 分层传动扭转刚度与齿隙（主刚度通用 / 起始刚度带载特异）", [
-                ("k_pos_scale", "正向起始刚度倍率 k_pos", "-", "带载标定"),
-                ("k_neg_scale", "负向起始刚度倍率 k_neg", "-", "带载标定"),
-                ("k_high_pos_scale", "正向中高载主刚度倍率", "-", "通用"),
-                ("k_high_neg_scale", "负向中高载主刚度倍率", "-", "通用"),
-                ("h1_scale", "软啮合转折点倍率 h1", "-", "带载标定"),
-                ("backlash_arcsec", "输出端等效总齿隙", "arcsec", "空载标定"),
+            ("grp_D", [
+                ("k_pos_scale", "-", "loaded"),
+                ("k_neg_scale", "-", "loaded"),
+                ("k_high_pos_scale", "-", "common"),
+                ("k_high_neg_scale", "-", "common"),
+                ("h1_scale", "-", "loaded"),
+                ("backlash_arcsec", "arcsec", "noload"),
             ]),
-            ("E. 预滑移滞回、黏弹松弛与高频阻尼", [
-                ("hms_scale_ui", "多尺度 HMS 滞回整体倍率", "-", "带载标定"),
-                ("load_presliding_Nm", "输出端微幅预滑移容量", "N·m", "空载标定"),
-                ("relax_tau_ms", "主黏弹松弛时间常数 τ0", "ms", "通用"),
-                ("relax_k", "主黏弹松弛支路刚度 K0", "N·m/rad", "带载标定"),
-                ("mesh_damping_Nm_s_per_rad", "受载齿面啮合阻尼", "N·m·s/rad", "带载标定"),
-                ("bulk_damping_Nm_s_per_rad", "柔轮体黏性阻尼", "N·m·s/rad", "通用"),
-                ("stiffness_mod_depth", "啮合刚度二倍频调制深度", "-", "带载标定"),
-                ("stiffness_phase_rad", "啮合刚度调制相位", "rad", "带载标定"),
+            ("grp_E", [
+                ("hms_scale_ui", "-", "loaded"),
+                ("load_presliding_Nm", "N·m", "noload"),
+                ("relax_tau_ms", "ms", "common"),
+                ("relax_k", "N·m/rad", "loaded"),
+                ("mesh_damping_Nm_s_per_rad", "N·m·s/rad", "loaded"),
+                ("bulk_damping_Nm_s_per_rad", "N·m·s/rad", "common"),
+                ("stiffness_mod_depth", "-", "loaded"),
+                ("stiffness_phase_rad", "rad", "loaded"),
             ]),
-            ("F. 扩展谐波本构（唯一受载齿面摩擦 & 内部动态柔度）", [
-                ("hm_enable", "启用扩展本构 (1=开, 0=关)", "0/1", "带载标定"),
-                ("hm_mu_sym", "四象限对称啮合摩擦系数", "-", "通用"),
-                ("hm_mu_quad", "驱动/制动四象限非对称系数", "-", "带载标定"),
-                ("hm_preload_Nm", "齿面等效法向预紧力矩", "N·m", "通用"),
-                ("hm_cmp1_freq_hz", "内部动态柔度模态1频率", "Hz", "带载标定"),
-                ("hm_cmp1_k", "内部动态柔度模态1刚度", "N·m/rad", "带载标定"),
+            ("grp_F", [
+                ("hm_enable", "0/1", "loaded"),
+                ("hm_mu_sym", "-", "common"),
+                ("hm_mu_quad", "-", "loaded"),
+                ("hm_preload_Nm", "N·m", "common"),
+                ("hm_cmp1_freq_hz", "Hz", "loaded"),
+                ("hm_cmp1_k", "N·m/rad", "loaded"),
             ]),
-            ("G. 温度流变修正（候选 · 单机独立不强制同型号共用）", [
-                ("tc_enable", "启用温度修正候选 (1=开, 0=关)", "0/1", "候选"),
-                ("tc_t_ref_C", "单机标定参考温度 T_ref", "°C", "候选"),
-                ("tc_gamma_eta", "单机油脂黏温指数 γ_η", "K⁻¹", "候选"),
-                ("tc_alpha_kt", "永磁转矩温漂系数 α_Kt", "K⁻¹", "候选"),
+            ("grp_G", [
+                ("tc_enable", "0/1", "candidate"),
+                ("tc_t_ref_C", "°C", "candidate"),
+                ("tc_gamma_eta", "K⁻¹", "candidate"),
+                ("tc_alpha_kt", "K⁻¹", "candidate"),
             ]),
         ]
 
-        for g_title, items in groups:
-            lf = ttk.LabelFrame(self.mech_inner, text=g_title, style="Section.TLabelframe", padding=6)
+        for g_key, items in groups:
+            lf = self._reg(ttk.LabelFrame(self.mech_inner, text=self._t(g_key), style="Section.TLabelframe", padding=6), g_key)
             lf.pack(fill="x", padx=2, pady=(0, 6))
             lf.columnconfigure(1, weight=1)
-            for r_i, (key, label, unit, tier) in enumerate(items):
+            for r_i, (key, unit, tier) in enumerate(items):
                 bg_tag, fg_tag = TIER_STYLE[tier]
-                w_tier = tk.Label(lf, text=tier, bg=bg_tag, fg=fg_tag, font=(UI_FONT, 7, "bold"), width=7, padx=2)
-                w_lbl = tk.Label(lf, text=label, bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8), anchor="w")
+                w_tier = self._reg(tk.Label(lf, text=self._t(f"tier_{tier}"), bg=bg_tag, fg=fg_tag, font=(UI_FONT, 7, "bold"), width=9, padx=2), f"tier_{tier}")
+                w_lbl = self._reg(tk.Label(lf, text=self._t(f"p_{key}"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8), anchor="w"), f"p_{key}")
                 sv = tk.StringVar(value="0")
                 ent = tk.Entry(lf, textvariable=sv, font=(MONO_FONT, 9), width=10, relief="solid", bd=1, justify="right")
                 w_unit = tk.Label(lf, text=unit, bg=C_CARD, fg=C_MUTED, font=(MONO_FONT, 8), width=7, anchor="e")
@@ -1150,7 +1288,7 @@ class ModuleTwinWorkbench:
     def _apply_tier_filter(self) -> None:
         chosen = self.tier_filter_var.get()
         for tier, widgets in self.param_row_widgets:
-            show = chosen == "全部" or tier == chosen
+            show = chosen == "all" or tier == chosen
             for w in widgets:
                 if show:
                     w.grid()
@@ -1180,9 +1318,7 @@ class ModuleTwinWorkbench:
             k1n = s_k1n * kn * 1e-3
             k2p = s_k2p * kp * khp * 1e-3
             k2n = s_k2n * kn * khn * 1e-3
-            self.stiffness_live_var.set(
-                f"当前刚度: 起始 K1(+/-)={k1p:.1f}/{k1n:.1f} · 主刚度 K2(+/-)={k2p:.1f}/{k2n:.1f} kN·m/rad"
-            )
+            self.stiffness_live_var.set(self._t("hint_stiff", k1p=k1p, k1n=k1n, k2p=k2p, k2n=k2n))
         except Exception:
             pass
 
@@ -1193,21 +1329,11 @@ class ModuleTwinWorkbench:
         kpi_bar = tk.Frame(parent, bg=C_BG)
         kpi_bar.pack(fill="x", pady=(0, 6))
         self.kpi_cards: list[tuple[tk.StringVar, tk.StringVar, tk.StringVar, tk.Label]] = []
-        titles = (
-            "跟踪误差 RMS",
-            "最大跟踪误差 Peak",
-            "动态响应 (上升 / 超调)",
-            "调节时间 / 末段 P-P",
-            "q 轴电流 RMS / 峰值",
-            "传动扭矩峰值 / 扭转角",
-            "惯量比 & 饱和诊断",
-            "机电效率 η (电→机)",
-        )
-        for idx, title in enumerate(titles):
+        for idx in range(8):
             kpi_bar.columnconfigure(idx, weight=1)
             card = tk.Frame(kpi_bar, bg=C_CARD, highlightbackground=C_BORDER, highlightthickness=1, padx=8, pady=6)
             card.grid(row=0, column=idx, sticky="nsew", padx=(0 if idx == 0 else 4, 0))
-            t_var = tk.StringVar(value=title)
+            t_var = tk.StringVar(value=self._t(f"kpi_{idx}"))
             v_var = tk.StringVar(value="--")
             s_var = tk.StringVar(value="--")
             tk.Label(card, textvariable=t_var, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8)).pack(anchor="w")
@@ -1217,7 +1343,7 @@ class ModuleTwinWorkbench:
             self.kpi_cards.append((t_var, v_var, s_var, v_lbl))
 
         self.custom_bar = tk.Frame(parent, bg=C_CARD, highlightbackground=C_BORDER, highlightthickness=1, padx=8, pady=4)
-        tk.Label(self.custom_bar, text="自由示波通道：", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8, "bold")).pack(side="left")
+        self._reg(tk.Label(self.custom_bar, text=self._t("lbl_scope_ch"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 8, "bold")), "lbl_scope_ch").pack(side="left")
         all_dbg = list(self._all_dbg_fields)
         defaults_c4 = ("theta_l", "omega_l", "iq", "tau_tr_l")
         self.custom_ch_vars = []
@@ -1255,9 +1381,10 @@ class ModuleTwinWorkbench:
         self.toolbar.set_message = lambda _s: None  # Suppress duplicate toolbar reflow on mouse hover
         self.toolbar.update()
         self.toolbar.pack(side="left", padx=6)
-        ttk.Button(toolbar_frame, text="📷 导出当前曲线 PNG", style="Tool.TButton", command=self.export_figure_png).pack(
-            side="right", padx=8, pady=2
-        )
+        self._reg(
+            ttk.Button(toolbar_frame, text=self._t("btn_export_png"), style="Tool.TButton", command=self.export_figure_png),
+            "btn_export_png",
+        ).pack(side="right", padx=8, pady=2)
 
         tk_wid.pack(fill="both", expand=True)
         self.canvas.mpl_connect("motion_notify_event", self._on_mouse_move)
@@ -1267,7 +1394,10 @@ class ModuleTwinWorkbench:
         orig_resize(event)
 
     def _on_view_mode_changed(self) -> None:
-        if self.view_var.get().startswith("4"):
+        idx = self.view_cb.current()
+        if 0 <= idx < len(VIEW_IDS):
+            self._selected_view_id = VIEW_IDS[idx]
+        if self._selected_view_id == "scope":
             self.custom_bar.pack(fill="x", pady=(0, 6), before=self.canvas.get_tk_widget().master)
         else:
             self.custom_bar.pack_forget()
@@ -1280,17 +1410,18 @@ class ModuleTwinWorkbench:
                 return
             self._last_cursor_ts = now
             self._cursor_outside = False
-            self.cursor_var.set(f"游标: x = {event.xdata:.4f}   y = {event.ydata:.5g}")
+            self.cursor_var.set(self._t("cursor_xy", x=event.xdata, y=event.ydata))
         elif not self._cursor_outside:
             self._cursor_outside = True
-            self.cursor_var.set("游标: --")
+            self.cursor_var.set(self._t("cursor_idle"))
 
     # ------------------------------------------------------------------
     # Preset Loading, Parameter Packing & JSON Import/Export
     # ------------------------------------------------------------------
     def _load_selected_preset(self, *, run_after: bool = False) -> None:
         key = self.preset_var.get()
-        model_id, inst_joint = self.presets[key]
+        pid, model_id, inst_joint = self._preset_by_label[key]
+        self._selected_preset_id = pid
         self._populate_from_model_and_joint(model_id, inst_joint)
         if run_after:
             self.run_simulation()
@@ -1414,7 +1545,9 @@ class ModuleTwinWorkbench:
             self._loading_preset = False
 
         jm_ref = float(p_nom.phys.Jm) * float(overlay.get("rotor_inertia_scale", 1.0)) * (abs(float(p_nom.phys.Nkin)) ** 2)
-        self.inertia_hint_var.set(f"当前转子输出等效惯量 Jm·Nkin² = {jm_ref:.4f} kg·m²（速比 {int(abs(p_nom.phys.N))}）")
+        ratio = int(abs(p_nom.phys.N))
+        self._last_jm_info = (jm_ref, ratio)
+        self.inertia_hint_var.set(self._t("hint_inertia", jm_ref=jm_ref, ratio=ratio))
         self._update_live_stiffness_banner()
 
     def _collect_joint_overlay(self) -> dict[str, Any]:
@@ -1491,8 +1624,8 @@ class ModuleTwinWorkbench:
     def import_json(self) -> None:
         fp = filedialog.askopenfilename(
             parent=self.win,
-            title="选择单关节参数 JSON（或装机六轴 installed_axes.json）",
-            filetypes=[("JSON 参数文件", "*.json")],
+            title=self._t("dlg_import_title"),
+            filetypes=[(self._t("dlg_json_filter"), "*.json")],
         )
         if not fp:
             return
@@ -1503,20 +1636,20 @@ class ModuleTwinWorkbench:
                 doc = doc["joints"][first_ax]
             mid = str(doc.get("model_id", self.current_model_id))
             if mid not in self.runnable_models:
-                raise ValueError(f"型号 {mid!r} 缺少基础仿真参数，当前可运行型号: {self.runnable_models}")
+                raise ValueError(self._t("err_model_missing", mid=mid, avail=self.runnable_models))
             self._populate_from_model_and_joint(mid, doc)
-            self.status_var.set(f"已导入参数集：{Path(fp).name} ({mid})")
+            self.status_var.set(self._t("status_imported", name=Path(fp).name, mid=mid))
             self.run_simulation()
         except Exception as exc:
-            messagebox.showerror("导入失败", str(exc), parent=self.win)
+            messagebox.showerror(self._t("dlg_import_err"), str(exc), parent=self.win)
 
     def export_json(self) -> None:
         fp = filedialog.asksaveasfilename(
             parent=self.win,
-            title="保存当前单关节参数集 JSON",
+            title=self._t("dlg_export_title"),
             defaultextension=".json",
             initialfile=f"{self.current_model_id}_calibrated.json",
-            filetypes=[("JSON 参数文件", "*.json")],
+            filetypes=[(self._t("dlg_json_filter"), "*.json")],
         )
         if not fp:
             return
@@ -1530,21 +1663,21 @@ class ModuleTwinWorkbench:
                 "CurrKi": float(self.servo_vars["current_ki"].get()),
             }
             Path(fp).write_text(json.dumps(ov, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            self.status_var.set(f"参数集已保存至：{fp}")
+            self.status_var.set(self._t("status_exported", path=fp))
         except Exception as exc:
-            messagebox.showerror("导出失败", str(exc), parent=self.win)
+            messagebox.showerror(self._t("dlg_export_err"), str(exc), parent=self.win)
 
     def export_figure_png(self) -> None:
         fp = filedialog.asksaveasfilename(
             parent=self.win,
-            title="导出当前仿真响应图 PNG",
+            title=self._t("dlg_png_title"),
             defaultextension=".png",
             initialfile=f"{self.current_model_id}_response.png",
-            filetypes=[("PNG 图片", "*.png")],
+            filetypes=[(self._t("dlg_png_filter"), "*.png")],
         )
         if fp:
             self.fig.savefig(fp, dpi=180)
-            self.status_var.set(f"图表已导出：{fp}")
+            self.status_var.set(self._t("status_png_saved", path=fp))
 
     # ------------------------------------------------------------------
     # Baseline Pinning & Simulation Execution
@@ -1557,13 +1690,13 @@ class ModuleTwinWorkbench:
             "dbg": dict(self.current_run["dbg"]),
             "kpis": dict(self.current_run["kpis"]),
         }
-        self.status_var.set("已将当前仿真结果锁为灰色虚线对比基线；修改任意参数后再次运行即可对比前后变化。")
+        self.status_var.set(self._t("status_pinned"))
         self._update_kpis()
         self._redraw_plots()
 
     def clear_baseline(self) -> None:
         self.baseline_run = None
-        self.status_var.set("已清除对比基线。")
+        self.status_var.set(self._t("status_cleared"))
         self._update_kpis()
         self._redraw_plots()
 
@@ -1573,22 +1706,22 @@ class ModuleTwinWorkbench:
         try:
             job = self._prepare_simulation_job()
         except Exception as exc:
-            messagebox.showerror("输入参数错误", str(exc), parent=self.win)
+            messagebox.showerror(self._t("dlg_input_err"), str(exc), parent=self.win)
             return
 
         self._running = True
         self._run_t0 = time.perf_counter()
         self.btn_run.state(["disabled"])
         if not self._kernel_warm:
-            self.status_var.set(f"首次运行正在编译并缓存仿真内核 ({job['model_id']}，仅首次需要，界面可正常操作)…")
+            self.status_var.set(self._t("status_compiling", mid=job["model_id"]))
         else:
-            self.status_var.set(f"正在推进 20 kHz / 40 kHz 闭环仿真 ({job['model_id']}) …")
+            self.status_var.set(self._t("status_running", mid=job["model_id"]))
         threading.Thread(target=self._worker_exec, args=(job,), daemon=True).start()
         self.win.after(40, self._poll_worker)
 
     def _prepare_simulation_job(self) -> dict[str, Any]:
-        ctrl_mode = CONTROL_MODES[self.ctrl_mode_var.get()]
-        wave_kind = self.wave_kind_var.get()
+        ctrl_mode = self._selected_mode_id
+        wave_kind = self._selected_wave_id
         dur_s = float(self.wave_vars["duration_s"].get())
         w_params = {
             k: (v.get() if isinstance(v, (tk.BooleanVar, tk.StringVar)) else v)
@@ -1639,8 +1772,9 @@ class ModuleTwinWorkbench:
         )
         opti = _controller_vector_for_runtime(ctrl, p, ctrl_mode)
         si_vals = _controller_vector_for_runtime(ctrl, p, 1)
+        self._last_pid_si = (float(si_vals[4]), float(si_vals[2]), float(si_vals[0]))
         self.pid_si_hint_var.set(
-            f"折算物理增益: Kp_θ={si_vals[4]:.2f} 1/s · Kp_ω={si_vals[2]:.3f} A·s/rad · Kp_i={si_vals[0]:.3f} V/A"
+            self._t("hint_pid_si", kp_t=si_vals[4], kp_w=si_vals[2], kp_i=si_vals[0])
         )
 
         fs_hz = float(p.sim.Fs)
@@ -1727,17 +1861,15 @@ class ModuleTwinWorkbench:
             if not self._kernel_warm:
                 elapsed = time.perf_counter() - self._run_t0
                 if elapsed >= 0.4:
-                    self.status_var.set(
-                        f"首次运行正在编译并缓存仿真内核（已用 {elapsed:.1f} s，仅首次需要，界面可正常操作）…"
-                    )
+                    self.status_var.set(self._t("status_compiling_el", el=elapsed))
             self.win.after(40, self._poll_worker)
             return
 
         self._running = False
         self.btn_run.state(["!disabled"])
         if status == "err":
-            self.status_var.set("仿真出错")
-            messagebox.showerror("仿真内核异常", payload, parent=self.win)
+            self.status_var.set(self._t("status_err"))
+            messagebox.showerror(self._t("dlg_kernel_err"), payload, parent=self.win)
             return
 
         was_cold = not self._kernel_warm
@@ -1745,14 +1877,11 @@ class ModuleTwinWorkbench:
         self._update_dbg_field_choices(payload.get("dbg_fields"))
         self.current_run = payload
         k = payload["kpis"]
+        preset_lbl = self._preset_label_for(self._selected_preset_id)
         if was_cold and k["wall_ms"] > 2000.0:
-            self.status_var.set(
-                f"完成（内核已编译并缓存，后续求解 < 0.1 s）· {payload['preset_label']} · 20 kHz 共 {k['n_samples']:,} 拍 · 首次耗时 {k['wall_ms']/1000.0:.2f} s"
-            )
+            self.status_var.set(self._t("status_done_cold", preset=preset_lbl, n=k["n_samples"], sec=k["wall_ms"] / 1000.0))
         else:
-            self.status_var.set(
-                f"完成 · {payload['preset_label']} · 20 kHz 共 {k['n_samples']:,} 拍 · 求解耗时 {k['wall_ms']:.1f} ms"
-            )
+            self.status_var.set(self._t("status_done", preset=preset_lbl, n=k["n_samples"], ms=k["wall_ms"]))
         self._update_kpis()
         self._redraw_plots()
 
@@ -1763,7 +1892,7 @@ class ModuleTwinWorkbench:
         if not spec:
             return
         self._fetching_channels = True
-        self.status_var.set(f"正在后台读取示波通道 ({', '.join(channels)}) …")
+        self.status_var.set(self._t("status_fetching", chs=", ".join(channels)))
 
         def _fetch() -> None:
             try:
@@ -1782,7 +1911,7 @@ class ModuleTwinWorkbench:
                 if resp.get("ok"):
                     self._ch_fetch_q.put(("ok", (run_ref, resp.get("channels", {}))))
                 else:
-                    self._ch_fetch_q.put(("err", resp.get("error", "通道读取失败")))
+                    self._ch_fetch_q.put(("err", resp.get("error", "fetch_channels failed")))
             except Exception:
                 self._ch_fetch_q.put(("err", traceback.format_exc()))
 
@@ -1797,12 +1926,12 @@ class ModuleTwinWorkbench:
             return
         self._fetching_channels = False
         if status == "err":
-            self.status_var.set("示波通道读取失败")
+            self.status_var.set(self._t("status_fetch_fail"))
             return
         run_ref, ch_map = payload
         if self.current_run is run_ref and ch_map:
             run_ref["dbg"].update(ch_map)
-            self.status_var.set(f"已补充读取示波通道：{', '.join(ch_map.keys())}")
+            self.status_var.set(self._t("status_fetched", chs=", ".join(ch_map.keys())))
             self._redraw_plots()
 
     # ------------------------------------------------------------------
@@ -1823,47 +1952,54 @@ class ModuleTwinWorkbench:
         u = k["unit_main"]
 
         self.kpi_cards[0][1].set(f"{k['err_rms_main']:.3f} {u}{self._fmt_delta(k['err_rms_main'], 'err_rms_main', '+.3f')}")
-        self.kpi_cards[0][2].set(k["sub_err"])
+        sk = k["sub_err_kind"]
+        if sk == "pos":
+            sub0 = f"{k['sub_err_val']:.1f} cnt · {k['sub_err_aux']:.1f}\""
+        elif sk == "vel":
+            sub0 = self._t("kpi_sub_vel", v=k["sub_err_val"])
+        else:
+            sub0 = self._t("kpi_sub_cur", v=k["sub_err_val"])
+        self.kpi_cards[0][2].set(sub0)
 
         self.kpi_cards[1][1].set(f"{k['err_pk_main']:.3f} {u}{self._fmt_delta(k['err_pk_main'], 'err_pk_main', '+.3f')}")
-        self.kpi_cards[1][2].set("全时段最大绝对误差")
+        self.kpi_cards[1][2].set(self._t("kpi_sub_peak_err"))
 
         if k["rise_ms"] is not None or k["overshoot_pct"] is not None:
-            r_txt = f"{k['rise_ms']:.2f} ms" if k["rise_ms"] is not None else "未达90%"
+            r_txt = f"{k['rise_ms']:.2f} ms" if k["rise_ms"] is not None else self._t("kpi_not_90")
             ov_txt = f"{k['overshoot_pct']:.1f}%" if k["overshoot_pct"] is not None else "--"
-            self.kpi_cards[2][0].set("10%~90% 上升 / 超调")
+            self.kpi_cards[2][0].set(self._t("kpi_rise_title"))
             self.kpi_cards[2][1].set(f"{r_txt} / {ov_txt}")
-            self.kpi_cards[2][2].set("阶跃瞬态响应")
+            self.kpi_cards[2][2].set(self._t("kpi_rise_sub"))
 
-            st_txt = f"{k['settle_ms']:.2f} ms" if k["settle_ms"] is not None else "未收敛"
-            self.kpi_cards[3][0].set("±2% 调节时间")
+            st_txt = f"{k['settle_ms']:.2f} ms" if k["settle_ms"] is not None else self._t("kpi_not_settled")
+            self.kpi_cards[3][0].set(self._t("kpi_settle_title"))
             self.kpi_cards[3][1].set(st_txt)
-            self.kpi_cards[3][2].set(f"末段 P-P: {k['tail_pp']:.4g}")
+            self.kpi_cards[3][2].set(self._t("kpi_settle_sub", v=k["tail_pp"]))
         else:
-            self.kpi_cards[2][0].set("末段波动 P-P")
+            self.kpi_cards[2][0].set(self._t("kpi_tail_title"))
             self.kpi_cards[2][1].set(f"{k['tail_pp']:.4g}")
-            self.kpi_cards[2][2].set("末 15% 窗口峰峰值")
+            self.kpi_cards[2][2].set(self._t("kpi_tail_sub"))
 
-            self.kpi_cards[3][0].set("输出传动扭矩 RMS")
+            self.kpi_cards[3][0].set(self._t("kpi_tau_rms_title"))
             self.kpi_cards[3][1].set(f"{k['tau_rms']:.2f} N·m")
-            self.kpi_cards[3][2].set("连续运动有效负载")
+            self.kpi_cards[3][2].set(self._t("kpi_tau_rms_sub"))
 
         iq_pct = 100.0 * k["iq_pk"] / max(k["iq_max_lim"], 1e-6)
         self.kpi_cards[4][1].set(f"{k['iq_rms']:.3f} / {k['iq_pk']:.2f} A")
-        self.kpi_cards[4][2].set(f"占限流 {k['iq_max_lim']:g}A 的 {iq_pct:.1f}%")
+        self.kpi_cards[4][2].set(self._t("kpi_iq_sub", lim=k["iq_max_lim"], pct=iq_pct))
 
         self.kpi_cards[5][1].set(f"{k['tau_pk']:.2f} N·m")
-        self.kpi_cards[5][2].set(f"最大扭转 {k['twist_pk_mrad']:.3f} mrad ({k['twist_pk_arcsec']:.0f}\")")
+        self.kpi_cards[5][2].set(self._t("kpi_twist_sub", mrad=k["twist_pk_mrad"], arcsec=k["twist_pk_arcsec"]))
 
         sat_total = k["cur_clip_ticks"] + k["vsat_ticks"]
         if sat_total > 0:
-            self.kpi_cards[6][1].set(f"限幅 {sat_total} 拍!")
+            self.kpi_cards[6][1].set(self._t("kpi_sat_val", n=sat_total))
             self.kpi_cards[6][3].configure(fg=C_RED)
-            self.kpi_cards[6][2].set(f"流限 {k['cur_clip_ticks']} · 压限 {k['vsat_ticks']}")
+            self.kpi_cards[6][2].set(self._t("kpi_sat_sub", c=k["cur_clip_ticks"], v=k["vsat_ticks"]))
         else:
-            self.kpi_cards[6][1].set(f"惯量比 {k['inertia_ratio']:.2f}x")
+            self.kpi_cards[6][1].set(self._t("kpi_nosat_val", r=k["inertia_ratio"]))
             self.kpi_cards[6][3].configure(fg=C_GREEN)
-            self.kpi_cards[6][2].set("全程零电流/电压饱和")
+            self.kpi_cards[6][2].set(self._t("kpi_nosat_sub"))
 
         eta_v = k.get("eta_overall_pct")
         e_in = float(k.get("e_in_elec_j", 0.0))
@@ -1872,15 +2008,15 @@ class ModuleTwinWorkbench:
         if eta_v is None:
             self.kpi_cards[7][1].set("--")
             self.kpi_cards[7][3].configure(fg=C_MUTED)
-            self.kpi_cards[7][2].set("无电功率输入")
+            self.kpi_cards[7][2].set(self._t("kpi_eta_no_in"))
         elif e_out <= 1e-6:
             self.kpi_cards[7][1].set(f"0.0%{self._fmt_delta(0.0, 'eta_overall_pct', '+.1f')}")
             self.kpi_cards[7][3].configure(fg=C_MUTED)
-            self.kpi_cards[7][2].set(f"空载无对外功 · 耗电 {e_in:.2f} J")
+            self.kpi_cards[7][2].set(self._t("kpi_eta_noload", e_in=e_in))
         else:
             self.kpi_cards[7][1].set(f"{eta_v:.1f}%{self._fmt_delta(eta_v, 'eta_overall_pct', '+.1f')}")
             self.kpi_cards[7][3].configure(fg=C_PRIMARY)
-            self.kpi_cards[7][2].set(f"功 {e_out:.2f}/{e_in:.2f} J · 铜损 {e_cu:.2f} J")
+            self.kpi_cards[7][2].set(self._t("kpi_eta_sub", e_out=e_out, e_in=e_in, e_cu=e_cu))
 
     def _redraw_plots(self) -> None:
         if self.current_run is None:
@@ -1890,7 +2026,7 @@ class ModuleTwinWorkbench:
         t = cur["t"]
         dbg = cur["dbg"]
         mode = cur["ctrl_mode"]
-        vmode = self.view_var.get()
+        vmode = self._selected_view_id
 
         pos_scale = RAD_TO_DEG if self.pos_unit_var.get() == "deg" else 1.0
         pos_u = "deg" if self.pos_unit_var.get() == "deg" else "rad"
@@ -1901,37 +2037,37 @@ class ModuleTwinWorkbench:
 
         panels: list[dict[str, Any]] = []
 
-        if vmode.startswith("1"):
+        if vmode == "overview":
             if mode == 1:
                 y_cur = dbg["theta_l"] * pos_scale
                 r_cur = cur["ref"] * pos_scale
                 u_lbl = pos_u
-                title0 = f"输出轴位置跟踪 ({pos_u})"
+                title0 = self._t("plt_pos_title", u=pos_u)
                 err_cur = (dbg["theta_l"] - cur["ref"]) * 1e3
                 err_u = "mrad"
             elif mode == 2:
                 y_cur = dbg["omega_l"]
                 r_cur = cur["ref"]
                 u_lbl = "rad/s"
-                title0 = "输出轴角速度跟踪 (rad/s)"
+                title0 = self._t("plt_vel_title")
                 err_cur = y_cur - r_cur
                 err_u = "rad/s"
             else:
                 y_cur = dbg["iq"]
                 r_cur = cur["ref"]
                 u_lbl = "A"
-                title0 = "q 轴电流跟踪 (A)"
+                title0 = self._t("plt_cur_title")
                 err_cur = y_cur - r_cur
                 err_u = "A"
 
-            tr0 = [_env(t, r_cur, color="#0f172a", ls="--", lw=1.1, label="目标参考")]
+            tr0 = [_env(t, r_cur, color="#0f172a", ls="--", lw=1.1, label=self._t("plt_ref"))]
             if base is not None and base["ctrl_mode"] == mode:
                 yb = (
                     base["dbg"]["theta_l"] * pos_scale if mode == 1
                     else (base["dbg"]["omega_l"] if mode == 2 else base["dbg"]["iq"])
                 )
-                tr0.append(_env(base["t"], yb, color=C_BASE, ls="-.", lw=1.1, label="对比基线"))
-            tr0.append(_env(t, y_cur, color=C_PRIMARY, lw=1.5, label="当前响应"))
+                tr0.append(_env(base["t"], yb, color=C_BASE, ls="-.", lw=1.1, label=self._t("plt_base")))
+            tr0.append(_env(t, y_cur, color=C_PRIMARY, lw=1.5, label=self._t("plt_cur")))
             panels.append(dict(title=title0, xlabel="", ylabel=u_lbl, hlines=(), traces=tr0))
 
             tr1 = []
@@ -1941,80 +2077,80 @@ class ModuleTwinWorkbench:
                     if mode == 1
                     else (base["dbg"]["omega_l" if mode == 2 else "iq"] - base["ref"])
                 )
-                tr1.append(_env(base["t"], eb, color=C_BASE, ls="-.", lw=1.0, label="基线误差"))
-            tr1.append(_env(t, err_cur, color="#e11d48", lw=1.25, label="当前误差"))
-            panels.append(dict(title=f"实时跟踪误差 ({err_u})", xlabel="", ylabel=err_u, hlines=((0.0, "#94a3b8", 0.8, "-"),), traces=tr1))
+                tr1.append(_env(base["t"], eb, color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_base_err")))
+            tr1.append(_env(t, err_cur, color="#e11d48", lw=1.25, label=self._t("plt_cur_err")))
+            panels.append(dict(title=self._t("plt_err_title", u=err_u), xlabel="", ylabel=err_u, hlines=((0.0, "#94a3b8", 0.8, "-"),), traces=tr1))
 
             n_kin = float(cur.get("n_kin", 101.0))
-            tr2 = [_env(t, dbg["omega_m"] / max(abs(n_kin), 1.0), color="#64748b", lw=1.0, ls="--", label="电机折算速度 ω_m/Nkin")]
+            tr2 = [_env(t, dbg["omega_m"] / max(abs(n_kin), 1.0), color="#64748b", lw=1.0, ls="--", label=self._t("plt_wm"))]
             if base is not None:
-                tr2.append(_env(base["t"], base["dbg"]["omega_l"], color=C_BASE, ls="-.", lw=1.0, label="基线 ω_l"))
-            tr2.append(_env(t, dbg["omega_l"], color="#0f766e", lw=1.35, label="负载输出速度 ω_l"))
-            panels.append(dict(title="电机端折算速度 vs 负载轴速度 (rad/s)", xlabel="Time (s)", ylabel="rad/s", hlines=(), traces=tr2))
+                tr2.append(_env(base["t"], base["dbg"]["omega_l"], color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_base_wl")))
+            tr2.append(_env(t, dbg["omega_l"], color="#0f766e", lw=1.35, label=self._t("plt_wl")))
+            panels.append(dict(title=self._t("plt_speed_title"), xlabel=self._t("plt_time_x"), ylabel="rad/s", hlines=(), traces=tr2))
 
             tr3 = []
             if base is not None:
-                tr3.append(_env(base["t"], base["dbg"]["iq"], color=C_BASE, ls="-.", lw=1.0, label="基线 iq (A)"))
-            tr3.append(_env(t, dbg["iq"], color="#16a34a", lw=1.35, label="q 轴电流 iq (A)"))
-            tr3.append(_env(t, dbg["tau_tr_l"] * 0.1, color="#7c3aed", lw=1.1, alpha=0.85, label="传动扭矩 ×0.1 (N·m)"))
-            panels.append(dict(title="电机 q 轴电流 (A) 与 传动扭矩×0.1 (N·m)", xlabel="Time (s)", ylabel="A  /  0.1 N·m", hlines=(), traces=tr3))
+                tr3.append(_env(base["t"], base["dbg"]["iq"], color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_base_iq")))
+            tr3.append(_env(t, dbg["iq"], color="#16a34a", lw=1.35, label=self._t("plt_iq")))
+            tr3.append(_env(t, dbg["tau_tr_l"] * 0.1, color="#7c3aed", lw=1.1, alpha=0.85, label=self._t("plt_tau_01")))
+            panels.append(dict(title=self._t("plt_iq_tau_title"), xlabel=self._t("plt_time_x"), ylabel="A  /  0.1 N·m", hlines=(), traces=tr3))
 
-        elif vmode.startswith("2"):
+        elif vmode == "hysteresis":
             dh_arcsec = dbg["delta_h"] * RAD_TO_ARCSEC
             tau_tr = dbg["tau_tr_l"]
 
-            tr0 = [_env(t, dh_arcsec, color=C_PRIMARY, lw=1.3, label="当前扭转角 δ_h")]
+            tr0 = [_env(t, dh_arcsec, color=C_PRIMARY, lw=1.3, label=self._t("plt_dh_cur"))]
             if base is not None:
-                tr0.append(_env(base["t"], base["dbg"]["delta_h"] * RAD_TO_ARCSEC, color=C_BASE, ls="-.", lw=1.0, label="基线 δ_h"))
-            panels.append(dict(title="双编物理扭转变形 δ_h = θ_m/Nkin - θ_l (arcsec)", xlabel="", ylabel="arcsec", hlines=(), traces=tr0))
+                tr0.append(_env(base["t"], base["dbg"]["delta_h"] * RAD_TO_ARCSEC, color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_dh_base")))
+            panels.append(dict(title=self._t("plt_dh_title"), xlabel="", ylabel="arcsec", hlines=(), traces=tr0))
 
             tr1 = []
             if base is not None:
                 sb_p = max(1, len(base["t"]) // 2400)
-                tr1.append((base["dbg"]["delta_h"][::sb_p] * RAD_TO_ARCSEC, base["dbg"]["tau_tr_l"][::sb_p], dict(color=C_BASE, ls="-.", lw=1.0, label="基线滞回环")))
+                tr1.append((base["dbg"]["delta_h"][::sb_p] * RAD_TO_ARCSEC, base["dbg"]["tau_tr_l"][::sb_p], dict(color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_hys_base"))))
             sp_p = max(1, len(t) // 2400)
-            tr1.append((dh_arcsec[::sp_p], tau_tr[::sp_p], dict(color="#7c3aed", lw=1.25, label="当前扭矩-扭转滞回环")))
-            panels.append(dict(title="传动刚度与滞回相平面图 τ_tr vs δ_h", xlabel="扭转角 δ_h (arcsec)", ylabel="传递扭矩 τ_tr (N·m)", hlines=(), traces=tr1))
+            tr1.append((dh_arcsec[::sp_p], tau_tr[::sp_p], dict(color="#7c3aed", lw=1.25, label=self._t("plt_hys_cur"))))
+            panels.append(dict(title=self._t("plt_hys_title"), xlabel=self._t("plt_hys_x"), ylabel=self._t("plt_hys_y"), hlines=(), traces=tr1))
 
             tr2 = [
-                _env(t, dbg["tau_tb"], color="#0284c7", lw=1.25, label="主分段弹簧 τ_tb"),
-                _env(t, dbg["tau_th"], color="#ea580c", lw=1.25, label="HMS 预滑移滞回 τ_th"),
+                _env(t, dbg["tau_tb"], color="#0284c7", lw=1.25, label=self._t("plt_tau_tb")),
+                _env(t, dbg["tau_th"], color="#ea580c", lw=1.25, label=self._t("plt_tau_th")),
             ]
-            panels.append(dict(title="传动弹性主弹簧 vs HMS 滞回扭矩分解 (N·m)", xlabel="Time (s)", ylabel="N·m", hlines=(), traces=tr2))
+            panels.append(dict(title=self._t("plt_tb_th_title"), xlabel=self._t("plt_time_x"), ylabel="N·m", hlines=(), traces=tr2))
 
             tr3 = [
-                _env(t, dbg["tau_f_m"], color="#0f766e", lw=1.25, label="电机侧总摩擦/流变 τ_f_m (电机端 N·m)"),
-                _env(t, dbg["tau_f_l"], color="#b45309", lw=1.15, label="负载侧总摩擦 τ_f_l (输出端 N·m)"),
+                _env(t, dbg["tau_f_m"], color="#0f766e", lw=1.25, label=self._t("plt_tfm")),
+                _env(t, dbg["tau_f_l"], color="#b45309", lw=1.15, label=self._t("plt_tfl")),
             ]
-            panels.append(dict(title="电机侧与负载侧摩擦阻尼损耗分解 (N·m)", xlabel="Time (s)", ylabel="N·m", hlines=(), traces=tr3))
+            panels.append(dict(title=self._t("plt_fric_title"), xlabel=self._t("plt_time_x"), ylabel="N·m", hlines=(), traces=tr3))
 
-        elif vmode.startswith("3"):
+        elif vmode == "servo":
             panels.append(dict(
-                title="板端位置环误差 e_theta (count, 19-bit)", xlabel="", ylabel="count", hlines=(),
-                traces=[_env(t, dbg["e_theta"] * COUNT_PER_RAD, color="#e11d48", lw=1.25, label="位置环误差 e_theta (count)")],
+                title=self._t("plt_etheta_title"), xlabel="", ylabel="count", hlines=(),
+                traces=[_env(t, dbg["e_theta"] * COUNT_PER_RAD, color="#e11d48", lw=1.25, label=self._t("plt_etheta_lbl"))],
             ))
             panels.append(dict(
-                title="速度环给定 vs 滤波反馈 (电机侧 rad/s)", xlabel="", ylabel="rad/s", hlines=(),
+                title=self._t("plt_vloop_title"), xlabel="", ylabel="rad/s", hlines=(),
                 traces=[
-                    _env(t, dbg["omega_ref_m"], color="#0f172a", ls="--", lw=1.0, label="电机速度给定 ω_ref_m"),
-                    _env(t, dbg["omega_fb"], color=C_PRIMARY, lw=1.25, label="滤波后电机速度反馈 ω_fb"),
+                    _env(t, dbg["omega_ref_m"], color="#0f172a", ls="--", lw=1.0, label=self._t("plt_wref_m")),
+                    _env(t, dbg["omega_fb"], color=C_PRIMARY, lw=1.25, label=self._t("plt_wfb")),
                 ],
             ))
             panels.append(dict(
-                title="电流环限幅前需求 vs 实际采样电流 (A)", xlabel="Time (s)", ylabel="A", hlines=(),
+                title=self._t("plt_iloop_title"), xlabel=self._t("plt_time_x"), ylabel="A", hlines=(),
                 traces=[
-                    _env(t, dbg["iq_cmd_preSat"], color="#f59e0b", lw=1.15, ls="--", label="限幅前电流需求 iq_preSat"),
-                    _env(t, dbg["iq_meas"], color="#16a34a", lw=1.25, label="板端采样电流 iq_meas"),
+                    _env(t, dbg["iq_cmd_preSat"], color="#f59e0b", lw=1.15, ls="--", label=self._t("plt_ipre")),
+                    _env(t, dbg["iq_meas"], color="#16a34a", lw=1.25, label=self._t("plt_imeas")),
                 ],
             ))
             u_lim = cur["u_imax"]
             panels.append(dict(
-                title=f"q 轴电压与反电动势诊断 (限幅 ±{u_lim:g} V)", xlabel="Time (s)", ylabel="V",
+                title=self._t("plt_volt_title", lim=u_lim), xlabel=self._t("plt_time_x"), ylabel="V",
                 hlines=((u_lim, "#ef4444", 0.8, "--"), (-u_lim, "#ef4444", 0.8, "--")),
                 traces=[
-                    _env(t, dbg["v_q_unsat"], color="#94a3b8", lw=0.9, ls=":", label="未限幅电压 v_q_unsat"),
-                    _env(t, dbg["v_q_sat"], color="#2563eb", lw=1.25, label="实际输出电压 v_q_sat"),
-                    _env(t, dbg["v_bemf_true"], color="#dc2626", lw=1.1, label="反电动势 v_bemf"),
+                    _env(t, dbg["v_q_unsat"], color="#94a3b8", lw=0.9, ls=":", label=self._t("plt_vunsat")),
+                    _env(t, dbg["v_q_sat"], color="#2563eb", lw=1.25, label=self._t("plt_vsat")),
+                    _env(t, dbg["v_bemf_true"], color="#dc2626", lw=1.1, label=self._t("plt_vbemf")),
                 ],
             ))
 
@@ -2026,14 +2162,14 @@ class ModuleTwinWorkbench:
                 ch = sv.get()
                 tr_c = []
                 if base is not None and ch in base["dbg"]:
-                    tr_c.append(_env(base["t"], base["dbg"][ch], color=C_BASE, ls="-.", lw=1.0, label="基线"))
+                    tr_c.append(_env(base["t"], base["dbg"][ch], color=C_BASE, ls="-.", lw=1.0, label=self._t("plt_scope_base")))
                 if ch in dbg:
                     tr_c.append(_env(t, dbg[ch], color=C_PRIMARY, lw=1.35, label=ch))
                     title_c = f"CH{i+1} · {ch}"
                 else:
-                    tr_c.append((t[:2], np.zeros(2), dict(color=C_PRIMARY, lw=1.0, ls=":", label="加载中")))
-                    title_c = f"CH{i+1} · {ch} (加载中…)"
-                panels.append(dict(title=title_c, xlabel="Time (s)" if i >= 2 else "", ylabel="", hlines=(), traces=tr_c))
+                    tr_c.append((t[:2], np.zeros(2), dict(color=C_PRIMARY, lw=1.0, ls=":", label=self._t("plt_loading"))))
+                    title_c = self._t("plt_loading_title", i=i + 1, ch=ch)
+                panels.append(dict(title=title_c, xlabel=self._t("plt_time_x") if i >= 2 else "", ylabel="", hlines=(), traces=tr_c))
 
         schema_key = tuple(
             (p["title"], p["xlabel"], p["ylabel"], p["hlines"], tuple(tr[2]["label"] for tr in p["traces"]))

@@ -1,57 +1,59 @@
-# ZeroErr EtherCAT 通讯参考
+# ZeroErr EtherCAT Communication Reference
 
-## 常用对象
+**English** | **[简体中文](communication_zh.md)**
 
-| 对象 | 别名 | 含义、单位 |
+## Common Objects
+
+| Object | Alias | Meaning & Unit |
 |---|---|---|
-| 0x1008 | DeviceName | 设备名称 |
-| 0x1009 / 0x100A | HardwareVersion / SoftwareVersion | 硬件/软件版本字符串 |
-| 0x1018:1～4 | VendorId、ProductCode、SerialNumber 等 | 身份记录 |
-| 0x2422 | FirmwareVersion | 数值固件版本 |
-| 0x6040 / 0x6041 | Controlword / Statusword | CiA402 控制字/状态字 |
-| 0x603F | ErrorCode | 故障码，十六进制解释 |
-| 0x6060 / 0x6061 | OperationMode / ModeDisplay | 请求/反馈模式：1 PP、3 PV、4 PT、8 CSP、9 CSV、10 CST |
-| 0x6064 / 0x606C | Pos / SpdActual | 用户位置 count、速度 count/s |
-| 0x607A / 0x60FF | TargetPosition / Speed | 目标位置 count、速度 count/s |
-| 0x6081 / 0x6083 / 0x6084 | ProfileVelocity / Accel / Decel | 轮廓速度、加速度、减速度 |
-| 0x6071 | TargetTorque | 目标电流，占额定电流的千分比 |
-| 0x6077 / 0x6078 | TorqueActual / CurrentActual | 实际电流，占额定电流的千分比 |
-| 0x6075 | RatedCurrent | 额定电流 mA |
-| 0x6079 | VBus | 母线电压 mV |
-| 0x20A0 | AuxiliaryPosition | 辅助位置 count |
-| 0x2240 / 0x2241 | MotorEncPos / DualEncoderDifference | 电机编码器位置 / 双编码器差值 |
-| 0x1010:1 | StoreParameters | 写入 `0x65766173` 保存；状态 1 执行中、2 完成 |
+| `0x1008` | `DeviceName` | Device name |
+| `0x1009` / `0x100A` | `HardwareVersion` / `SoftwareVersion` | Hardware / software version strings |
+| `0x1018:1–4` | `VendorId`, `ProductCode`, `SerialNumber`, etc. | Identity record |
+| `0x2422` | `FirmwareVersion` | Numeric firmware version |
+| `0x6040` / `0x6041` | `Controlword` / `Statusword` | CiA402 Controlword / Statusword |
+| `0x603F` | `ErrorCode` | Drive fault code (interpreted in hex) |
+| `0x6060` / `0x6061` | `OperationMode` / `ModeDisplay` | Requested / actual mode: 1 PP, 3 PV, 4 PT, 8 CSP, 9 CSV, 10 CST |
+| `0x6064` / `0x606C` | `Pos` / `SpdActual` | User position (count), velocity (count/s) |
+| `0x607A` / `0x60FF` | `TargetPosition` / `Speed` | Target position (count), velocity (count/s) |
+| `0x6081` / `0x6083` / `0x6084` | `ProfileVelocity` / `Accel` / `Decel` | Profile velocity, acceleration, deceleration |
+| `0x6071` | `TargetTorque` | Target current, per-mille (‰) of rated current |
+| `0x6077` / `0x6078` | `TorqueActual` / `CurrentActual` | Actual current, per-mille (‰) of rated current |
+| `0x6075` | `RatedCurrent` | Rated current (mA) |
+| `0x6079` | `VBus` | DC bus voltage (mV) |
+| `0x20A0` | `AuxiliaryPosition` | Auxiliary position (count) |
+| `0x2240` / `0x2241` | `MotorEncPos` / `DualEncoderDifference` | Motor encoder position / dual-encoder difference |
+| `0x1010:1` | `StoreParameters` | Write `0x65766173` to save; status 1=in progress, 2=done |
 
-原始字典的读取类型由 ESI 提供；字符串按现场返回长度解码。CAN 私有通讯编号不能直接当作 EtherCAT CoE 索引。
+Read data types in the raw dictionary are provided by the ESI; strings are decoded using the actual returned length. Non-CoE CAN register IDs cannot be used directly as EtherCAT CoE indices.
 
-## 通讯经验
+## Communication Guidelines
 
-- 一个网口由一个持续服务负责 PDO 和 CoE；运动中通过该服务查参，保持周期报文。
-- Windows 默认采用 Free-run，配置 0x1C32:1 和 0x1C33:1 为 0。配置 PDO 后持续收发并请求 OP；OP 转换请求发一次，等待状态完成。DC 模式对主机周期精度有要求，Windows 调度抖动可能触发 0x001A 同步错误。
-- 模式切换顺序为目标归零、失能、选择模式、确认模式、CiA402 使能；模式切换完成后再下发非零目标。
-- 本驱动失能时，0x6041 先变化，内部抱闸和关电随后完成。切换模式时读取 0x60FE bit0 的抱闸输出状态，并完成驱动所需的 300 ms 关电间隔后重新使能；0x4602 是释放抱闸命令，不是实际抱闸状态。
-- PP 使用绝对位置命令，bit4 上升沿触发。`--relative` 在主机侧把当前位置与位移相加，再下发绝对位置。
-- `fault-reset` 使用 0x6040 bit7。0x730F / 十进制 29455 表示负载编码器多圈电池低电量；若复位后重现，应处理电池与编码器报警，不能当成停机残留码。
-- 采集和实时显示完成后保持运动。实际驱动故障或连续 PDO 通讯失败时，服务撤销运动输出并返回故障。
-- 主机 CSV 按实际接收时间记录；高频谐波分析需要先确认采样率、时间抖动和观测通道是否满足测量要求。
+- One continuous service owns PDO and CoE traffic on a given network interface; query parameters through that service during motion so cyclic frames continue uninterrupted.
+- Windows defaults to Free-run mode by configuring `0x1C32:1` and `0x1C33:1` to `0`. After PDO configuration, exchange cyclic frames continuously and request `OP`; send the `OP` state request once and wait for transition completion. DC mode requires tight host cycle determinism; Windows scheduler jitter can trigger `0x001A` synchronization errors.
+- Mode-switching sequence: zero target → disable → select mode → confirm mode → CiA402 enable; send nonzero targets only after mode switching completes.
+- When disabling this drive, `0x6041` updates first, followed by internal brake engagement and power-stage shutoff. During mode transitions, monitor `0x60FE` bit 0 for actual brake output state and wait for the drive's required 300 ms shutoff interval before re-enabling; `0x4602` is the brake-release command, not actual brake status.
+- PP mode uses absolute position commands triggered by a rising edge on bit 4. `--relative` adds the displacement to the current measured position on the host before sending the absolute target.
+- `fault-reset` uses `0x6040` bit 7. `0x730F` (decimal `29455`) indicates low load-encoder multi-turn backup battery voltage; if it reappears after reset, resolve the battery and encoder alarm rather than treating it as a stale shutdown code.
+- Capture and live monitor keep motion running after finishing. If an actual drive fault or consecutive PDO communication failures occur, the service revokes motion output and reports the fault.
+- Host CSV logs actual reception timestamps; before running high-frequency harmonic analysis, verify that sampling rate, timing jitter, and observed channels meet measurement requirements.
 
-## 官方资料
+## Official References
 
-- **CANopen / EtherCAT 通讯手册 v1.10**：请前往 [ZeroErr 资料下载页](https://www.zeroerr.cn/download/eRob.html) 或 [官网直链](https://www.zeroerr.cn/d/file/download/eRob%20CANopen%20and%20EtherCAT%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8Cv1.10.pdf) 获取 PDF。
-- **机器人关节模组用户手册**：逐页检索文本见 [manual_pages.json](../../../../knowledge/manual_pages.json)，完整最新版 PDF 请前往 [ZeroErr 资料下载页](https://www.zeroerr.cn/download/eRob.html) 获取。
-- **EtherCAT 设备描述文件（ESI）**：本包唯一共用 XML 位于 [ZeroErr Driver_V3.2.0.xml](<../../../reference/ZeroErr Driver_V3.2.0.xml>)，整理后的 CoE 字典位于 [ethercat.json](../../../reference/ethercat.json)；原始压缩包可在 [ZeroErr 官网](https://www.zeroerr.cn/download/eRob.html) 下载。
-- [ZeroErr 资料下载页](https://www.zeroerr.cn/download/eRob.html)：查找当前官网提供的手册和设备描述文件。
-- [PySOEM 文档](https://pysoem.readthedocs.io/en/stable/)。
-- [Npcap 下载与许可](https://npcap.com/)。
+- **CANopen / EtherCAT Communication Manual v1.10**: Download the PDF from the [ZeroErr Official Download Page](https://www.zeroerr.cn/download/eRob.html) or the [direct website link](https://www.zeroerr.cn/d/file/download/eRob%20CANopen%20and%20EtherCAT%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8Cv1.10.pdf).
+- **Robotic Joint Module User Manual**: Page-by-page searchable text is in [manual_pages.json](../../../../knowledge/manual_pages.json); download the latest complete PDF from the [ZeroErr Official Download Page](https://www.zeroerr.cn/download/eRob.html).
+- **EtherCAT Slave Information (ESI)**: The sole shared XML in this repository is [ZeroErr Driver_V3.2.0.xml](<../../../reference/ZeroErr Driver_V3.2.0.xml>), and the normalized CoE dictionary is [ethercat.json](../../../reference/ethercat.json); the original archive can be downloaded from the [ZeroErr Website](https://www.zeroerr.cn/download/eRob.html).
+- [ZeroErr Official Download Page](https://www.zeroerr.cn/download/eRob.html): Check for the latest official manuals and device description files.
+- [PySOEM Documentation](https://pysoem.readthedocs.io/en/stable/).
+- [Npcap Download & License](https://npcap.com/).
 
-## Agent 按需查阅详细资料
+## On-Demand Detailed References for Agents
 
-已有命令直接调用。遇到本包未覆盖的通讯错误，或任务需要新的工况、采集通道时，Agent 优先查随包的 [报错字典](../../../reference/faults.json)、[官方 ESI](<../../../reference/ZeroErr Driver_V3.2.0.xml>) 与 [逐页用户手册文本](../../../../knowledge/manual_pages.json)。需要完整 PDF 手册或新版资料时，打开 ZeroErr 资料下载页，从“通讯手册”栏目下载 **eRob CANopen and EtherCAT 用户手册**及 **EtherCAT设备描述文件**。
+Call existing commands directly. When encountering communication errors not covered by this toolkit, or when a task requires new workloads or capture channels, consult the bundled [Fault Dictionary](../../../reference/faults.json), [Official ESI](<../../../reference/ZeroErr Driver_V3.2.0.xml>), and [Page-by-Page User Manual Text](../../../../knowledge/manual_pages.json) first. If the full PDF manual or newer official files are needed, open the ZeroErr Download Page and download **eRob CANopen and EtherCAT User Manual** and the **EtherCAT ESI** under the Communication Manuals section.
 
-| 当前需求 | 查阅内容与处理路径 |
+| Current Need | Where to Look & Action Path |
 |---|---|
-| 通讯失败、无法进入 OP、PDO 中断 | 用本次返回的从站状态、AL 状态码、WKC 和异常文本定位；在通讯手册中检索 EtherCAT 状态机、同步、PDO、SDO 及对应错误码。PySOEM 接口与异常含义查其官方文档。 |
-| 驱动故障或无法使能 | 按 0x603F 错误码查通讯手册的报错原因与处理方法，结合 0x6041 状态字、0x6040 控制字判断动作。驱动错误码与 EtherCAT AL 状态码分别解释。 |
-| 自行设计运动与采集 | 查所用 PP/PV/PT 或同步模式的目标量、单位、控制字时序；查目标通道的索引、子索引、类型、位长、PDO 映射属性及周期要求。搜索关键词：SDO、PDO、0x1C12、0x1C13、RxPDO、TxPDO、对象字典。 |
+| Communication failure, unable to enter `OP`, PDO drop | Diagnose using the returned slave state, AL Status Code, WKC, and exception message; search the communication manual for EtherCAT state machine, synchronization, PDO, SDO, and the corresponding error code. Check PySOEM documentation for API and exception semantics. |
+| Drive fault or unable to enable | Look up the `0x603F` error code in the communication manual for causes and remedies, alongside `0x6041` Statusword and `0x6040` Controlword. Interpret drive error codes separately from EtherCAT AL Status Codes. |
+| Designing custom motion & capture | Check target quantities, units, and Controlword sequences for PP/PV/PT or synchronous modes; verify index, subindex, type, bit length, PDO-mappable attribute, and cycle requirements for desired channels. Search keywords: `SDO`, `PDO`, `0x1C12`, `0x1C13`, `RxPDO`, `TxPDO`, object dictionary. |
 
-工况用已支持的运动和采集命令组合执行。需要扩展固定 PDO 通道时，依据手册与 ESI 在现有持续通讯服务内修改映射、编解码及 CSV 字段，沿用同一个主站；完成实际采集后再报告该通道已可用。下载链接变化时，从官网资料页按上述资料名称查找。
+Compose workloads from the supported motion and capture commands. When extending fixed PDO channels, update mapping, encoding/decoding, and CSV columns within the existing continuous communication service according to the manual and ESI while reusing the same master; report the new channel as ready only after verifying a real capture. If direct download URLs change, locate the documents by title on the official download page.

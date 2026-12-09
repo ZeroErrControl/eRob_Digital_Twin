@@ -1,0 +1,59 @@
+# Missing Model Parameters for Position, Velocity, and Current Modes
+
+**English** | **[简体中文](MODEL_PARAMETER_GAPS_zh.md)**
+
+Among the 44 actuator model profiles, 6 models — `eRob110-120 V4`, `eRob110-120 V6`, `eRob70-100 V4`, `eRob80-100 V6`, `eRob90-100 V6`, and `eRob142-120` — can run full closed-loop position, velocity, and current modes. The missing parameters in the remaining 38 profiles are summarized below; per-model fields are listed in the [Model Index](models.json).
+
+| Model Group | Profile Count | Independent Missing Parameters in Enabled Equations |
+|---|---:|---|
+| 38 profiles listed below | 38 | 18 per profile |
+
+## What Is Missing in Each of the 38 Profiles
+
+All three control modes advance motor angle, load angle, and q-axis current. Even under direct current command, the motor still rotates, its angular velocity induces back-EMF, and the load side responds dynamically. All parameters below participate in all three modes. Field names carry the `parameters.` prefix.
+
+| Missing Group & Count | Exact Field Names | Units | Role in Equations |
+|---|---|---|---|
+| Inductance, 1 | `phys.L` | `H` | Together with resistance, governs how fast q-axis current changes under applied effective voltage |
+| Motor-side viscous damping, 1 | `phys.Bm` | `N·m·s/rad` | Multiplied by motor angular velocity to produce motor-side resistive torque |
+| Piecewise torsional stiffness, 6 | `trans.spring.k1_positive`, `k2_positive`, `k3_positive`, `k1_negative`, `k2_negative`, `k3_negative` (all under `trans.spring`) | `N·m/rad` | Slopes of the three segments for positive and negative torsional deflection, mapping deflection to transmitted torque |
+| Piecewise breakpoints, 4 | `trans.spring.h1_positive`, `h2_positive`, `h1_negative`, `h2_negative` (same parent) | `rad` | Two breakpoints each for positive and negative directions, expressed as positive magnitudes of output-equivalent deflection angle |
+| Motor-side friction, 3 | `fric.m.Tc`, `fric.m.Ts`, `fric.m.low_speed_boost` | `N·m`, motor side | Coulomb friction, Stribeck main low-speed amplitude, and additional low-speed friction boost |
+| Load-side friction, 3 | `fric.l.Tc`, `fric.l.Ts`, `fric.l.low_speed_boost` | `N·m`, load side | Corresponding three friction amplitudes on the load side, evaluated using load-shaft angular velocity |
+
+The 38 profiles covered are listed below. Numbers in parentheses indicate nominal reduction ratios; entries without a version suffix follow the original model designation.
+
+| Series | Specific Configurations Missing 18 Parameters |
+|---|---|
+| `eRob70` | No suffix (50, 80); V5 (50, 80, 100) |
+| `eRob70F` | No suffix (50, 80, 100); V4 (50, 80, 100) |
+| `eRob80` | No suffix (50, 80, 100); V6 (50, 80, 120) |
+| `eRob80F` | 100 |
+| `eRob90` | No suffix (50, 80, 100); V6 (50, 80, 120) |
+| `eRob110` | No suffix (50, 80, 100); V6 (50, 80, 100, 160) |
+| `eRob142` | 50, 80, 100 |
+| `eRob170` | 50, 80, 100, 120 |
+
+Certain identified models impose constraints such as `Ts = 1.2 × Tc` or fix motor-side additional low-speed friction to zero; these are model-specific identification constraints. The 38 pending profiles do not enforce the same constraints, so all three friction entries are retained separately. `null` values inside disabled branches (such as HMS or 16th-order load disturbance) are excluded from the count above.
+
+## Full Loaded-Calibration Parameters for eRob90-100 V6, eRob110-120 V6, and eRob142-120
+
+- **`eRob90-100 V6`** (`v15`): nominal ratio `100` (kinematic reduction ratio `101`), `R = 0.28 Ω`, closed-loop equivalent inductance `L = 0.3585 mH`; upgraded to full loaded pure-physics calibration (enabling dual-side rheological friction, O2/O4 geometric meshing completion, and `harmonic_mechanics` viscoelastic relaxation / internal dynamic compliance / four-quadrant meshing loss).
+- **`eRob110-120 V6`** (`v16`): nominal ratio `120`, `R = 0.128 Ω`, `L = 0.1633 mH`; upgraded to full loaded pure-physics calibration (including dual-encoder `FILT5` filtering, current-sampling error compensation, and the complete `harmonic_mechanics` branch).
+- **`eRob142-120`** (`v13`, newly added): nominal ratio `120`, `R = 0.059 Ω`, `L = 0.2167 mH`, `Kt = 0.22 N·m/A`; full loaded pure-physics calibration completed, now supporting full closed-loop dynamic simulation in position, velocity, and current modes.
+
+## How the Five Compatibility Fields Are Derived
+
+This batch of profiles uses spring type `asym_pwl3`. The physical equations evaluate the positive and negative three-segment stiffnesses and four directional breakpoints directly. When loading a model, compatibility fields `h1` and `h2` are computed as the arithmetic mean of the corresponding positive/negative breakpoints; `k1` is the arithmetic mean of the first-segment stiffnesses on both sides; `k0` is the arithmetic mean of the third-segment stiffnesses on both sides; and `h0 = h2`. The loader generates these compatibility fields from the directional branch values.
+
+For `eRob80-100 V6`, all ten directional branch values are populated, yielding `k1 = 15399.7152`, `k0 = 20109.4200 N·m/rad`, `h1 = 0.001129092`, and `h2 = h0 = 0.001774999 rad`. Because the second- and third-segment stiffnesses are equal on each side for this model, the location of the second breakpoint does not affect its static torque curve.
+
+## Inductance and Complete Parameter Status of eRob80-100 V6
+
+The `eRob80-100 V6` current loop uses `R = 0.83 Ω` and integrator clamp `uImax = 23.28 V`. Its closed-loop equivalent inductance `L = 1.00416 mH` (`0.00100416 H`) and compatibility stiffness fields have been populated, enabling full closed-loop dynamic simulation across position, velocity, and current modes.
+
+## Default States of Optional Branches
+
+Across the 44 model profiles, the incremental series flexspline branch (`order2_flex_series`) is currently enabled in 3 profiles (`eRob110-120 V4`, `eRob110-120 V6`, `eRob70-100 V4`) and disabled in the remaining 41; the second-order meshing geometry/energy branch (`order2_mesh_energy`) and `harmonic_mechanics` branch are currently enabled in 5 loaded-calibrated models (`eRob110-120 V4`, `eRob110-120 V6`, `eRob70-100 V4`, `eRob90-100 V6`, `eRob142-120`) and disabled in the remaining 39. HMS and base torsional stiffness are configured via `trans.hms` and `trans.spring`, respectively.
+
+See [Model Registry](../parameters/registry.py), [3-Segment Spring & Current Equations](../engine/runtime/two_inertia.py), [Friction Equations](../engine/runtime/friction.py), and [Coaxial Mechanics Conditions](../engine/runtime/coaxial.py).

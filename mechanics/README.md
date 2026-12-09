@@ -1,23 +1,25 @@
-# 模组实体、坐标和安装
+# Module Geometry, Coordinate Frames, and Mounting
 
-[结构目录](catalog.json)按制造商的结构系列和版本索引。型号中由 `XX` 占位的选项共用 STEP、尺寸和惯量矩阵。需要三维模型时，打开[按型号从官网下载](三维模型官网下载.html)，选择对应图号。
+**English** | **[简体中文](README_zh.md)**
 
-| 目录字段 | 读法 |
+The [Structural Catalog](catalog.json) is indexed by the manufacturer's structural series and hardware revision. Variants where `XX` serves as a placeholder share the same STEP geometry, dimensions, and inertia matrix. To obtain 3D CAD models, open [Download Official 3D CAD by Model](cad_downloads.html) and select the corresponding drawing number.
+
+| Catalog Field | Interpretation |
 |---|---|
-| `geometry` | 18 个结构型号的厂商图号及官网下载地址。 |
-| `step_measurements` | 按原厂图号索引的 24 份模组 STEP 各自的闭合实体数、实体体积之和（mm³）及外形尺寸（mm）。体积按原厂 STEP 的实体计，用于解释 CAD 表示范围。内部省略的部件、实体互相重叠和占据空间的包络要分别处理。 |
-| `body_properties` | 18 个结构型号各有带刹车和无刹车的质量、重心和完整惯量矩阵，共 36 组。质量单位 kg，重心单位 m，惯量单位 kg·m²。 |
+| `geometry` | Manufacturer drawing numbers and official download URLs for 18 structural models. |
+| `step_measurements` | Number of closed solids, total solid volume (`mm³`), and bounding box dimensions (`mm`) for each of 24 official module STEP files indexed by factory drawing number. Volumes are computed from the solid bodies in the official STEP files to document CAD representation scope; omitted internal parts, overlapping solids, and occupied spatial envelopes must be handled separately. |
+| `body_properties` | Mass, center of mass, and full inertia matrix for 18 structural models both with and without brake (36 entries total). Units: mass in `kg`, CoM in `m`, inertia in `kg·m²`. |
 
-### T 型模组并入连杆
+### Incorporating T-Series Modules into Robot Links
 
-质量表以输出法兰端面中心为原点；T 型的 X 轴沿输出轴，Y 轴沿安装底座方向。先按实际安装确定方向，再组合质量特性。令 `r` 为法兰原点到重心的向量，先把 `I_flange` 移到重心，得到 `I_com = I_flange − m[(r·r)E − r rᵀ]`；将它按安装旋转 `R I_com Rᵀ` 转到连杆系，再移到所需参考点。Newton 的转子自由度与连杆刚体质量各自计入一次。
+The mass table takes the center of the output flange end face as its origin; for T-series actuators, the X-axis lies along the output axis and the Y-axis points toward the mounting base. First determine orientation according to actual mounting, then combine mass properties. Let `r` be the vector from the flange origin to the center of mass: shift `I_flange` to the CoM via `I_com = I_flange − m[(r·r)E − r rᵀ]`, rotate it into the link frame via `R I_com Rᵀ`, and then translate to the desired reference point. In Newton, the rotor DOF and link rigid-body mass are each counted once.
 
-示例机械臂的 J1～J3 装带刹车 110T V4，单台 4.49 kg；J4～J6 装带刹车 70T V4，单台 1.24 kg。法兰弯矩转角刚度分别采用 180,000 和 86,000 N·m/rad，作用方向垂直于关节轴。绕输出轴的传动扭转刚度由对应型号与装机参数确定。
+In the example six-axis arm, J1–J3 mount braked `110T V4` units (`4.49 kg` each), and J4–J6 mount braked `70T V4` units (`1.24 kg` each). Output flange bending/tilting stiffnesses are `180,000` and `86,000 N·m/rad`, respectively, acting perpendicular to each joint axis. Torsional stiffness about the output axis is defined by the corresponding model and installed-axis parameters.
 
-### 原厂与装配文件
+### Factory & Assembly Files
 
-- [质量、重心及完整惯量矩阵原表](docs/官网全型号质量统计.xlsx) · [70F V4 质量与惯量表](docs/70FV4质量相关数据.xlsx)
-- [110T V4 安装图](docs/eRob110T_V4_drawing.pdf)与[70T V4 安装图](docs/eRob70T_V4_drawing.pdf)，用于查孔位、定位面和装配尺寸
-- [T V4 各减速比的规格与负载限值](TV4_specification.json)
-- [六轴机械臂总装三维模型（官网下载 ZIP）](https://www.zeroerr.cn/d/file/arms/cn/20260522/5KG%E6%9C%BA%E6%A2%B0%E8%87%82%E5%9B%BE%E7%BA%B8%E6%A8%A1%E5%9E%8B.zip)和[总装图](docs/eRobot_5_assembly.pdf)
-- 示例使用自制 R8 笔座。笔尖伸出笔座 20.5 mm，法兰至笔尖 TCP 为 43.5 mm。工具的仿真参数见[六轴装配](../assembly/robot.json)。
+- [Official Mass, CoM & Full Inertia Matrix Catalog](docs/official_mass_inertia_catalog.xlsx) · [eRob70F V4 Mass & Inertia Table](docs/eRob70F_V4_mass_data.xlsx)
+- [110T V4 Mounting Drawing](docs/eRob110T_V4_drawing.pdf) and [70T V4 Mounting Drawing](docs/eRob70T_V4_drawing.pdf) for bolt patterns, locating surfaces, and mounting dimensions
+- [T V4 Reduction-Ratio Specifications & Load Limits](TV4_specification.json)
+- [Six-Axis Arm Full Assembly 3D Model (Official ZIP Download)](https://www.zeroerr.cn/d/file/arms/cn/20260522/5KG%E6%9C%BA%E6%A2%B0%E8%87%82%E5%9B%BE%E7%BA%B8%E6%A8%A1%E5%9E%8B.zip) and [General Assembly Drawing](docs/eRobot_5_assembly.pdf)
+- The example uses a custom R8 pen holder. The pen tip protrudes `20.5 mm` beyond the holder, giving a flange-to-pen-tip TCP distance of `43.5 mm`. Tool simulation parameters are defined in the [Six-Axis Assembly](../assembly/robot.json).

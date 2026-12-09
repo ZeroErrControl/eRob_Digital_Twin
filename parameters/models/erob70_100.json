@@ -322,7 +322,7 @@
         ]
       ],
       "frame": "output_flange_X_shaft_Y_base_Z_right_handed",
-      "source": "mechanics/docs/官网全型号质量统计.xlsx"
+      "source": "mechanics/docs/official_mass_inertia_catalog.xlsx"
     },
     "harmonic_mechanics": {
       "enable": true,

@@ -13,7 +13,7 @@ Boundary & Protocol:
 - Exits cleanly on EOF or "shutdown", preventing orphan background processes.
 
 Run:
-- Spawned automatically by `单关节工作台.pyw` / `module_gui.py`:
+- Spawned automatically by `joint_workbench.pyw` / `module_gui.py`:
   `python -u _gui_worker.py --root <pkg_root> --runtime-pkg engine.runtime`
 """
 from __future__ import annotations

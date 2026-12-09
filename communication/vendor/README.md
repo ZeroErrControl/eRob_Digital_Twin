@@ -1,29 +1,31 @@
-# GCAN Windows USB-CAN 运行库安装指引
+# GCAN Windows USB-CAN Runtime Setup Guide
 
-本公开仓库不包含第三方厂商闭源二进制文件（`ECanVci64.dll`、`CHUSBDLL64.dll`、`ECanVci.dll`、`CHUSBDLL.dll`）。
+**English** | **[简体中文](README_zh.md)**
 
-仅当您在 **Windows** 下使用 **广成科技（GCAN）USB-CAN 适配器**通过 **CANopen** 连接实体模组时，才需要单独安装 GCAN 驱动与 SDK 运行库。以下场景**无需**安装 GCAN 运行库：
+This public repository does not include third-party closed-source vendor binaries (`ECanVci64.dll`, `CHUSBDLL64.dll`, `ECanVci.dll`, `CHUSBDLL.dll`).
 
-- 离线数字孪生单关节仿真与六轴 Newton 整臂示例
-- EtherCAT 通信（Windows 使用 Npcap，macOS 使用系统 BPF）
-- 使用 `slcan`、`gs_usb` 或其他 `python-can` 兼容适配器的 CANopen 通信
+You only need to install the GCAN driver and SDK runtime libraries separately if you are connecting to a physical module via **CANopen** using a **GCAN (广成科技) USB-CAN adapter** on **Windows**. The following workflows do **not** require GCAN runtime libraries:
 
-## 获取与放置步骤
+- Offline single-joint digital twin simulation and six-axis Newton arm examples
+- EtherCAT communication (Windows uses Npcap; macOS uses native system BPF)
+- CANopen communication using `slcan`, `gs_usb`, or other `python-can`-compatible adapters
 
-1. 前往广成科技官网下载与您适配器对应的官方 USB-CAN 驱动及 ECanVCI SDK DLL：
-   - 官方 DLL 下载页：https://www.gcan.com.cn/3d05/222b/fb1d/f582/3816
-2. 先安装 GCAN USB-CAN 的 Windows 设备驱动，确认设备管理器中适配器识别正常。
-3. 按当前使用的 Python 位数，将成对的两个 DLL 放入对应目录（必须与 Python 位数一致）：
-   - **64 位 Python（推荐）**：将 `ECanVci64.dll` 与 `CHUSBDLL64.dll` 放入：
+## Download & Placement Steps
+
+1. Download the official USB-CAN driver and ECanVCI SDK DLLs for your adapter from GCAN's website:
+   - Official DLL download page: https://www.gcan.com.cn/3d05/222b/fb1d/f582/3816
+2. Install the GCAN USB-CAN Windows device driver first and confirm the adapter is recognized normally in Device Manager.
+3. Place the matching pair of DLLs into the directory matching your Python architecture (must match Python bitness):
+   - **64-bit Python (recommended)**: Place `ECanVci64.dll` and `CHUSBDLL64.dll` in:
      ```text
      communication/vendor/windows/x64/
      ```
-   - **32 位 Python**：将 `ECanVci.dll` 与 `CHUSBDLL.dll` 放入：
+   - **32-bit Python**: Place `ECanVci.dll` and `CHUSBDLL.dll` in:
      ```text
      communication/vendor/windows/x86/
      ```
-4. 或不复制到本目录，直接将环境变量 `ZEROERR_ECAN_DLL` 指向已下载的 `ECanVci64.dll`（或 `ECanVci.dll`）完整路径（其同目录需包含配套的 `CHUSBDLL64.dll` / `CHUSBDLL.dll`），也可将所在目录加入系统 `PATH`。
+4. Alternatively, without copying into this directory, set the `ZEROERR_ECAN_DLL` environment variable to the full path of your downloaded `ECanVci64.dll` (or `ECanVci.dll`)—the same directory must contain the companion `CHUSBDLL64.dll` / `CHUSBDLL.dll`—or add that directory to the system `PATH`.
 
-## 版权与许可说明
+## Copyright & License Notice
 
-GCAN 驱动与 ECanVCI SDK 运行库归广成科技（GCAN）所有，请遵守其官方下载页与软件许可条款，本公开仓库不对其进行再分发。
+The GCAN driver and ECanVCI SDK runtime libraries are owned by GCAN (广成科技). Follow the terms on GCAN's official download page and software license; this public repository does not redistribute them.

@@ -1,5 +1,7 @@
 # 参数通用性与标定分级指南
 
+**[English](PARAMETER_CALIBRATION_TIERS.md)** | **简体中文**
+
 所有 44 个型号与六轴装配共用同一套纯物理机理闭环仿真结构，不同型号、不同减速比与不同装机个体仅通过参数集区分（型号基础库位于 [parameters/models/](../parameters/models)，装机参数示例位于 [assembly/installed_axes.json](../assembly/installed_axes.json)，机器可读分级表位于 [parameter_classification.json](parameter_classification.json)）。
 
 在实际工程应用中，**并非所有参数都需要逐台重新标定，也并非所有参数都能直接跨台通用**。根据多台同型号模组（`eRob110T-120` 与 `eRob70T-100`）的装机实测统计，全部参数按**同型号通用性**与**标定条件**分为以下四级：
@@ -18,7 +20,7 @@
 | `phys.Vdc`、`phys.R`、`phys.L`、`pole_pairs` | 母线电压（V）、相电阻（Ω）、等效电感（H）、极对数 | 型号参数库直接给定 |
 | `enc`、`encoder_filter` | 双端编码器位数（17 / 19 bit）、iC-MU 滤波档位与磁周期数 | 型号规格与硬件配置直读 |
 | `csp_servo` / `controller` | 位置、速度、电流环增益，速度前馈及二阶滤波器 Q16 系数 | 从驱动器寄存器直接读回 |
-| `structural`、质量与法兰倾覆刚度 | 整模组质量质心惯量、法兰倾覆刚度（110T V4 为 `180 kN·m/rad`，70T V4 为 `86 kN·m/rad`）、连杆截面刚度 | 由 [mechanics/](../mechanics/README.md) 与 CAD 净体积确定 |
+| `structural`、质量与法兰倾覆刚度 | 整模组质量质心惯量、法兰倾覆刚度（110T V4 为 `180 kN·m/rad`，70T V4 为 `86 kN·m/rad`）、连杆截面刚度 | 由 [mechanics/](../mechanics/README_zh.md) 与 CAD 净体积确定 |
 
 ---
 

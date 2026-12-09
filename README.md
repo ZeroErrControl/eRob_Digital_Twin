@@ -4,7 +4,7 @@
 
 Physics-based closed-loop digital twin, model parameter library, six-axis Newton trajectory examples, and standard-protocol (`CANopen` / `EtherCAT`) communication toolkit for **ZeroErr (零差云控)** `eRob` rotary actuators.
 
-> **Note:** The desktop GUI (`打开产品.pyw`, `单关节工作台.pyw`) and detailed engineering sub-documents are currently written in Chinese. Python API usage, CLI commands, model coverage, verified six-axis metrics, and the Isaac Sim guide below are provided in English.
+> **Documentation & UI Language:** English is the primary documentation language across the repository, with full Chinese companion documents (`*_zh.md`) provided alongside every guide. The single-joint desktop workbench (`joint_workbench.pyw`) supports live **Chinese / English / Japanese** switching via its top-bar `Language` button (defaulting to Chinese).
 
 All single-joint models and six-axis arm examples share one unified physics architecture: **20 kHz servo current loop + 40 kHz coupled flexible mechanics / 34-DOF Newton spatial dynamics**, modeling wave-generator O2/O4 kinematics, unilateral backlash contact, multi-branch HMS pre-sliding hysteresis, generalized Maxwell viscoelastic relaxation, internal dynamic compliance, dual-side shear-thinning grease rheology, and four-quadrant load-dependent meshing loss. The solver supports production **position (`1`), velocity (`2`), and current (`3`)** closed-loop control modes and computes interval-integrated **electromechanical efficiency** automatically.
 
@@ -16,7 +16,7 @@ All single-joint models and six-axis arm examples share one unified physics arch
 - `eRob110-120 V6` (`erob110_120_v6`, updated loaded calibration `v16`)
 - `eRob142-120` (`erob142_120`, newly calibrated loaded model `v13`)
 
-The remaining 38 parameter files each list 18 pending physical parameters (see [knowledge/型号参数缺项.md](knowledge/型号参数缺项.md) and [能力与待补项.md](能力与待补项.md)) and will be populated incrementally as calibration progresses.
+The remaining 38 parameter files each list 18 pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
 
 > Looking to assemble and test **eRob110I V6** in your own **NVIDIA Isaac Sim** robot scene? See the dedicated guide: **[Using eRob110I V6 in Isaac Sim](Isaac-Sim-110.md)** · **[Public SimReady OpenUSD Assets on Hugging Face (1.0.2)](https://huggingface.co/datasets/zeroerr/simready-erob)**
 
@@ -36,7 +36,7 @@ Both published six-axis drawing trajectories ([pattern_1/command.npz](examples/p
 ![Pattern 1 Real-Hardware Position / Velocity / Current Alignment](examples/pattern_1/real_alignment.png)
 
 - **Real-hardware Mecha drawing video (720p MP4, 9.2 MB):** [examples/pattern_1/real_demo_720p.mp4](examples/pattern_1/real_demo_720p.mp4)
-- **Alignment figures & lightweight pure measurement datasets (~220 KB each, zero simulated arrays):** [Pattern 1 plot](examples/pattern_1/real_alignment.png) · [Pattern 1 data](examples/pattern_1/real_measurement.npz) · [Pattern 2 plot](examples/pattern_2/real_alignment.png) · [Pattern 2 data](examples/pattern_2/real_measurement.npz) · [Full report](examples/README.md#实机落纸验证位置--速度--电流三通道高保真对齐)
+- **Alignment figures & lightweight pure measurement datasets (~220 KB each, zero simulated arrays):** [Pattern 1 plot](examples/pattern_1/real_alignment.png) · [Pattern 1 data](examples/pattern_1/real_measurement.npz) · [Pattern 2 plot](examples/pattern_2/real_alignment.png) · [Pattern 2 data](examples/pattern_2/real_measurement.npz) · [Full report](examples/README.md#real-hardware-validation-position--velocity--current-alignment)
 
 ---
 
@@ -51,17 +51,15 @@ Both published six-axis drawing trajectories ([pattern_1/command.npz](examples/p
 python -m pip install -r requirements.txt
 ```
 
-### 2. Launch the Desktop Workbench (Windows)
+### 2. Launch the Single-Joint Workbench GUI
 
-- **Full desktop app** (single-joint simulation, live hardware monitor, product docs & six-axis Newton examples):
-  ```bash
-  python 打开产品.pyw
-  ```
-- **Standalone single-joint tuning workbench**:
-  ```bash
-  python 单关节工作台.pyw
-  ```
-  > Tip: The GUI loads the six-axis example axis `J1 (erob110_120)` (V4) by default. To test or demonstrate `eRob110-120 V6`, select `标准型号 · erob110_120_v6` from the preset dropdown. On first run, Numba compiles and caches kernels locally under `.cache/`.
+```bash
+python joint_workbench.pyw
+```
+
+Interactive single-joint closed-loop workbench supporting preset models (`eRob70`–`eRob142`) and calibrated six-axis units (`J1–J6`), 6 standard excitation waveforms, servo PID & filter tuning, tiered physical parameter editing, A/B baseline waveform overlay, 8 engineering KPIs (including electromechanical efficiency `η`), parameter JSON import/export, and live **Chinese / English / Japanese** switching via the top-bar **`Language`** button (defaults to Chinese).
+
+> Tip: The GUI loads the six-axis example axis `J1 (erob110_120)` (V4) by default. To test `eRob110-120 V6` or `eRob142-120`, choose them from the preset dropdown. On first run, Numba compiles and caches kernels locally under `.cache/`.
 
 ### 3. Local Offline Python API
 
@@ -138,22 +136,21 @@ While this repository focuses on **offline closed-loop response curves, efficien
 
 ## Repository Structure
 
-All relative paths are also indexed in [产品索引.json](产品索引.json):
+All relative paths are also indexed in [product_index.json](product_index.json):
 
 | Path | Description |
 |---|---|
 | [README.md](README.md) · [README_zh.md](README_zh.md) | English and Chinese repository guides |
+| [CAPABILITIES.md](CAPABILITIES.md) · [CAPABILITIES_zh.md](CAPABILITIES_zh.md) | Feature scope, model coverage, and pending items |
 | [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | English and Chinese guides for assembling and rotating `eRob110I V6` in NVIDIA Isaac Sim |
-| [打开产品.pyw](打开产品.pyw) | Full Windows desktop interface (single-joint twin, hardware status, docs & six-axis examples) |
-| [单关节工作台.pyw](单关节工作台.pyw) | Standalone single-joint closed-loop tuning workbench |
-| [engine/](engine/模型说明.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
-| [parameters/](parameters/models) | 44 actuator model parameter files and installed-axis mapping layer |
+| [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI (ZH / EN / JA `Language` switch) |
+| [engine/](engine/MODEL_ARCHITECTURE.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
+| [parameters/](parameters/models) | 44 actuator model parameter files (6 calibrated & runnable, 38 pending) and installed-axis mapping layer |
 | [assembly/](assembly/robot.json) | Six-axis example arm definition (`robot.json`), calibrated axis parameters (`installed_axes.json`), and encoder mapping |
-| [knowledge/](knowledge/参数通用性与标定分级.md) | Model index (`models.json`), calibration tiers, diagnostic guide, and pending parameter list |
-| [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and CAD portal |
+| [knowledge/](knowledge/PARAMETER_CALIBRATION_TIERS.md) | Model index (`models.json`), calibration tiers, usage/diagnostics guide, and pending parameter list |
+| [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and [CAD portal](mechanics/cad_downloads.html) |
 | [communication/](communication/README.md) | `CANopen` / `EtherCAT` dictionaries, official EDS/ESI, fault codes, GCAN setup guide, and [AI control toolkit](communication/ai_control_toolkit/SKILL.md) |
 | [examples/](examples/README.md) | Six-axis Newton trajectory planning, optimization, offline replay, and real-hardware 3-channel validation (`pattern_1` + 720p video, `pattern_2`) |
-| [能力与待补项.md](能力与待补项.md) | Feature scope, model coverage, and pending items |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache License 2.0 and ZeroErr Control attribution notice |
 
 ---
@@ -161,7 +158,7 @@ All relative paths are also indexed in [产品索引.json](产品索引.json):
 ## Scope & Modeling Notes
 
 - **Efficiency definition:** `SimulationResult.efficiency` integrates three-phase dq-equivalent electrical input power and net mechanical output power (after internal actuator friction) over the simulation interval. It accounts for winding copper loss and mechanical transmission damping/friction losses, and does not model motor iron loss or inverter switching loss.
-- **Parameter identification:** Identification scripts are not bundled in this release. See [knowledge/参数通用性与标定分级.md](knowledge/参数通用性与标定分级.md) for parameter generality tiers, or contact ZeroErr support for additional model calibrations.
+- **Parameter identification:** Identification scripts are not bundled in this release. See [knowledge/PARAMETER_CALIBRATION_TIERS.md](knowledge/PARAMETER_CALIBRATION_TIERS.md) for parameter generality tiers, or contact ZeroErr support for additional model calibrations.
 - **Multi-axis hardware CSP:** The six-axis examples demonstrate offline planning and closed-loop simulation; production multi-axis hardware deployment should implement synchronized `CANopen` or `EtherCAT` CSP cycles on the host master (see [communication/README.md](communication/README.md)).
 
 ---

@@ -1,70 +1,80 @@
-# Newton 应用示例 · 六轴 TCP 轨迹规划与优化
+# Six-Axis Newton Application Examples: TCP Trajectory Planning & Optimization
 
-**适用范围**　以下两例仅演示目标、规划、优化和仿真回放。示例的 800 Hz 表示仿真中六轴每 1.25 ms 同时采用一组目标。量产模组上机需按所选 CANopen 或 EtherCAT 重新设计周期发送与目标同步生效逻辑，详见[量产模组的多轴 CSP](../communication/README.md#量产模组的多轴-csp)。
+**English** | **[简体中文](README_zh.md)**
 
-| 输入图案 | 笔数 | 图案段时长 | 800 Hz 六轴指令组 | 目标、指令与实机验证 |
+**Scope:** The two examples below demonstrate task specification, inverse kinematics, closed-loop optimization, and offline replay. The 800 Hz rate indicates that all six joints simultaneously adopt a new target group every 1.25 ms in simulation. Production hardware deployment requires implementing synchronized cyclic target dispatch over `CANopen` or `EtherCAT`; see [Multi-Axis CSP for Production Modules](../communication/README.md#multi-axis-csp-for-production-modules).
+
+| Pattern | Strokes | Path Duration | 800 Hz Command Groups | Targets, Commands & Real-Hardware Validation |
 |---|---:|---:|---:|---|
-| 图案一 · 机甲 | 23 | 29.985 s | 23,989 | [目标图](pattern_1/target.svg) · [目标与孪生预测](pattern_1/preview.png) · [最终指令](pattern_1/command.npz) · [实机三通道对齐](pattern_1/real_alignment.png) · [实机视频](pattern_1/real_demo_720p.mp4) · [实测数据](pattern_1/real_measurement.npz) |
-| 图案二 · 神奈川冲浪里，连续白描版 | 35 | 28.000 s | 22,401 | [目标图](pattern_2/target.svg) · [目标与孪生预测](pattern_2/preview.png) · [最终指令](pattern_2/command.npz) · [实机三通道对齐](pattern_2/real_alignment.png) · [实测数据](pattern_2/real_measurement.npz) |
+| Pattern 1 · Mecha | 23 | 29.985 s | 23,989 | [Target SVG](pattern_1/target.svg) · [Target vs. Twin](pattern_1/preview.png) · [Command](pattern_1/command.npz) · [Real 3-Ch Alignment](pattern_1/real_alignment.png) · [Real 720p Video](pattern_1/real_demo_720p.mp4) · [Real Data](pattern_1/real_measurement.npz) |
+| Pattern 2 · Great Wave (continuous line art) | 35 | 28.000 s | 22,401 | [Target SVG](pattern_2/target.svg) · [Target vs. Twin](pattern_2/preview.png) · [Command](pattern_2/command.npz) · [Real 3-Ch Alignment](pattern_2/real_alignment.png) · [Real Data](pattern_2/real_measurement.npz) |
 
-两组指令均对应 R8 笔座，法兰至未受压笔尖 43.5 mm。目标笔深沿纸面外法向为 −1.0 mm。图案段自预备位出发，包含每笔之间的转移，结束时返回预备位。表中的时长是首末指令的生效时差。外部接近与返回另计。
+Both command packets are planned for the `R8` compliant pen holder (`43.5 mm` from J6 flange to uncompressed pen tip), with a target pen depth of `-1.0 mm` along the outward canvas normal. Each segment starts and ends at a raised staging pose, including inter-stroke transitions. Durations represent the active interval between the first and last command groups; external approach/retract paths are separate.
 
-## 运行
+## Running the Examples
 
-安装产品根目录列出的依赖，打开根目录的 **打开产品.pyw**，选中六轴示例、图案和操作，点击“运行整臂示例”。每个图案的 `output/prediction.png` 并排显示目标与本轮预测的图形，`output/prediction.npz` 保存同一时刻的目标和预测笔尖位置。首次运行含编译预热。
+Install dependencies from the repository root (`requirements.txt`), then run:
 
-可编辑的 Python 示例是 [run_examples.py](run_examples.py)，在产品根目录运行 `python examples/run_examples.py`。源码开头的 `PATTERNS` 选择图案，`OPERATION` 可设为 `"replay"` 或 `"optimize"`，`DURATION_S` 指定新的完成时间，`OPTIMIZATION_TRIALS` 指定完整孪生回放的候选次数。沿用默认时长时保留发布图案的段内速度分配。指定新时长时，程序根据各关节的速度、加速度需求重新分配整段时间。新指令按逐轴扭矩校核结果写入 `output/candidate.npz` 或 `output/candidate_over_limit.npz`。每份候选同时包含限幅前需求、逐轴允许值、通过标志和精度；最近一次重新规划的输出文件名见 `prediction.npz` 的 `candidate_file`。实机部署还需完成对应装配的板端跟踪、碰撞和起止姿态检查。
+```bash
+python examples/run_examples.py
+```
 
-## 从目标到指令
+Edit the configuration block at the top of [run_examples.py](run_examples.py) to customize runs:
+- `PATTERNS`: select `("pattern_1", "pattern_2")` or a single pattern;
+- `OPERATION`: `"replay"` (verify published `command.npz`) or `"optimize"` (re-plan from `target.npz`);
+- `DURATION_S`: `None` retains the published time law, or set a custom total duration (seconds) to automatically redistribute time according to joint velocity and acceleration demand;
+- `OPTIMIZATION_TRIALS`: number of full closed-loop optimization candidates.
 
-1. **描述任务。** 每个 `target.npz` 保存排好笔顺和时序的空间点 `tcp_m`（基座坐标，m）、向笔尖的单位向量 `axis`、时间 `time_s`、起始六轴角度 `initial_q_rad` 和笔号 `stroke_id`。笔号从 0 开始，−1 表示离纸。纸面坐标矩阵 `frame` 的三列分别是 U、V、外法向。图案一已修顺轮廓接点，图案二采用 35 笔的连续版。SVG 供阅读，运行输入是三维笔尖目标。
-2. **规划速度与姿态。** 已发布的时间分配在换向、曲率大以及关节速度或力矩需求较高的区段留出时间。改时长时程序先对路径做 IK，按每处的关节速度占比和加速度占比平方根分配较多或较少时间，归一化到目标时长，再在 800 Hz 时刻采样。时长压缩后的动力学可行性由闭环回放另行评价。解析 IK 按起始构型连续求解笔尖位置和笔轴方向，J6 保持起始自转角。模型几何来自产品的 `assembly/robot.json`。装机映射把角度换为六个本地整数计数。
-3. **把六个关节接入 Newton。** `engine.arm.replay(counts_local)` 接收每 1.25 ms 一组六轴目标。每轴控制器按其对应的型号参数、个体配置及驱动滤波处理指令。机械模型把电机转子、关节输出、法兰倾覆和两段梁的弯扭自由度放到同一个空间动力学系统里。Newton 提供耦合惯量、重力及速度项；关节电磁力矩、剪切稀化流变摩擦、多支路 HMS 滞回、广义 Maxwell 松弛、内部动态柔度、四象限齿面啮合损耗及波发生器 O2/O4 几何补全共同推进系统。伺服为 20 kHz，机械更新为 40 kHz，最终输出 `predicted_xyz`（与 `xyz` 等价）直接来自统一闭环与柔性正运动学。
-4. **修正可执行指令。** 示例从当前目标重新做 IK，用另一幅随包图案的关节速度及其变化估计运动所需的前馈量。随后计算同一时刻的目标笔尖减去预测笔尖的三维误差，平滑后用同一 IK 分支把修正换成关节计数。首尾保持预备位。每个候选都重新运行完整闭环。上一轮超出启停扭矩或出现饱和时，在电流较大的短区间平滑指令。先看笔轴夹角和驱动约束，再按落笔段的平面、法向 RMS 和峰值选优。迭代中按最多 8 个伺服拍的间隔更新 Newton 空间动力学项，位置环、电流环和机械子步均保持原频率。最后每个伺服拍都更新空间动力学项，在这次精确回放上评定扭矩和精度。
-5. **读取结果。** `command.npz` 中 `counts_local` 是本地位置计数，`auxpos_targets` 是装机坐标下的六轴 AuxPos 绝对计数；`sequence_relative` 为相对序号，`apply_tick` 为相对首组的 20 kHz 伺服拍数。Newton 回放从第 0 组开始，每隔 25 个仿真伺服拍让六轴同时使用下一组位置目标，对应 800 Hz。
+Each run saves `output/prediction.png` (side-by-side target vs. twin TCP path) and `output/prediction.npz` (time-aligned target and predicted TCP coordinates). Re-planned commands are saved to `output/candidate.npz` (if all six axes pass start/stop torque limits) or `output/candidate_over_limit.npz` (with pre-limit peak demand, allowable torque limits, pass flag, and accuracy metrics). First-time execution includes Numba/Warp kernel compilation warm-up. Production hardware deployment also requires assembly-specific board tracking, collision, and boundary-pose checks.
 
-## 结果怎样读
+## Pipeline: From Target to Executable Command
 
-发布指令还用到了按姿态变化的频率响应。使用机甲轨迹时，分别微扰 J1～J5，估计关节指令变化会让笔尖和电流改变多少。浪花轨迹按相近姿态取这组响应作为起点。再据此反求位置修正，在电流或速度接近上限的局部重新分配时间、减小修正，最后用完整模型逐拍回放。并排图及下列发布指标来自该流程。随附的 `optimize` 操作用几何逆解、运动前馈与闭环残差演示从同一目标重新生成候选指令的过程。
+1. **Task specification (`target.npz`).** Stores ordered spatial TCP points `tcp_m` (base frame, m), unit pen-axis vector `axis` pointing toward the tip, timestamps `time_s`, starting joint angles `initial_q_rad`, and `stroke_id` (`>= 0` on paper, `-1` pen lifted). The three columns of `frame` are canvas U, V, and outward normal. SVG files are for visual preview; the solver consumes the 3D `target.npz`.
+2. **Velocity & pose planning.** Published timing allocates extra time at sharp corners, high curvature, and high joint velocity/torque segments. When changing duration, analytic IK (`examples/arm_analytic_ik.py`) solves the 5-DOF pen tip position and pen axis while keeping J6 roll constant, redistributes time using velocity and $\sqrt{\text{acceleration}}$ demand ratios, and resamples at 800 Hz. Arm geometry comes from `assembly/robot.json`; `assembly/controller_mapping.json` maps joint angles to local integer counts.
+3. **Coupling six joints into Newton (`engine.arm.replay`).** Accepts 800 Hz synchronous six-axis count groups (`1.25 ms` per group). Each axis runs its model parameters, unit calibration (`assembly/installed_axes.json`), and board filters. The 34-DOF spatial mechanical model couples motor rotors, joint outputs, flange tilt compliances, and two CAD-section flexible beams inside Newton, driven by electromagnetic torque, dual-side shear-thinning grease rheology, multi-branch HMS hysteresis, generalized Maxwell relaxation, internal dynamic compliance, four-quadrant meshing loss, and O2/O4 wave-generator kinematics (20 kHz servo / 40 kHz mechanics). `predicted_xyz` (identical to `xyz`) comes directly from the unified closed loop and flexible FK.
+4. **Closed-loop command refinement.** `optimize` initializes with analytic IK plus cross-pattern motion feedforward, iteratively applies smoothed lead-compensated TCP residuals back through IK, smooths localized high-current windows when torque or saturation limits are approached, ranks candidates by pen-axis angle, torque/saturation feasibility, and ink RMS/peak error (using adaptive stride 8 during iteration and exact stride 1 for final scoring).
+5. **Command packet fields (`command.npz`).** `counts_local` holds module-local integer targets, `auxpos_targets` holds installed absolute encoder counts, `sequence_relative` is the relative group index, and `apply_tick` is the 20 kHz servo tick offset (`25 * group`).
 
-统计同一时刻预测的笔尖和理想目标的差，平面 RMS 是 U、V 二维误差模的均方根，法向 RMS 是垂直纸面的误差均方根。只有落笔段进入统计。
+## Reading Simulation Results
 
-| 发布指令的预测结果 | 评分采样率 | 平面 RMS | 法向 RMS | 平面峰值 | 最大额外下压 | 最大额外上抬 |
+The published commands additionally leveraged pose-dependent frequency-response perturbations (J1–J5) to invert dynamic tracking lag while reshaping high-current segments. Ink-only TCP accuracy (U/V planar norm RMS and normal RMS against `target.npz`):
+
+| Published Command Prediction | Scoring Rate | Planar RMS | Normal RMS | Planar Peak | Max Extra Down | Max Extra Lift |
 |---|---:|---:|---:|---:|---:|---:|
-| 机甲 | 20 kHz | 0.0397 mm | 0.0533 mm | 0.2127 mm | 0.3546 mm | 0.5012 mm |
-| 神奈川冲浪里 | 20 kHz | 0.0553 mm | 0.1047 mm | 0.2555 mm | 0.6446 mm | 0.8904 mm |
+| Mecha (`pattern_1`) | 20 kHz | 0.0397 mm | 0.0533 mm | 0.2127 mm | 0.3546 mm | 0.5012 mm |
+| Great Wave (`pattern_2`) | 20 kHz | 0.0553 mm | 0.1047 mm | 0.2555 mm | 0.6446 mm | 0.8904 mm |
 
-上表来自各自发布指令的逐拍仿真。示例程序按每个 CSP 指令组采一个点，以 800 Hz 评分，两组的发布回放参考值分别是平面 / 法向 **0.0400 / 0.0534 mm**、**0.0556 / 0.1047 mm**。图中预测线是 TCP 投影，纸面墨迹还受到笔头压缩及接触力影响。
+At the 800 Hz CSP group scoring rate used by `run_examples.py`, reference values are **0.0400 / 0.0534 mm** (Pattern 1) and **0.0556 / 0.1047 mm** (Pattern 2).
 
-下表是包内引擎对两条发布指令重新回放得到的限幅前峰值需求，单位 N·m。每轴取电流限幅前的目标电流绝对峰值乘以有效转矩常数及减速比。校核覆盖落笔和转移全过程。
+Pre-limit peak torque demand across the entire path (ink + lift transitions, N·m):
 
 | | J1 | J2 | J3 | J4 | J5 | J6 |
 |---|---:|---:|---:|---:|---:|---:|
-| 模组启停允许值 | 217.0 | 217.0 | 217.0 | 36.0 | 36.0 | 36.0 |
-| 机甲，需求 | 196.4 | 206.0 | 204.2 | 32.8 | 24.4 | 3.0 |
-| 神奈川冲浪里，需求 | 196.3 | 210.7 | 211.4 | 32.8 | 32.0 | 2.7 |
+| Module Start/Stop Allowable Torque | 217.0 | 217.0 | 217.0 | 36.0 | 36.0 | 36.0 |
+| Mecha (`pattern_1`) Demand | 196.4 | 206.0 | 204.2 | 32.8 | 24.4 | 3.0 |
+| Great Wave (`pattern_2`) Demand | 196.3 | 210.7 | 211.4 | 32.8 | 32.0 | 2.7 |
 
-两幅发布指令六个轴分别通过启停扭矩校核。图案一最接近上限的是 J2（94.9%），图案二是 J3（97.4%），两次回放的电流及电压饱和拍数均为零。
+All six axes pass start/stop allowable torque checks on both patterns (max utilization: Pattern 1 J2 at 94.9%, Pattern 2 J3 at 97.4%, zero current/voltage saturation ticks).
 
-## 实机落纸验证：位置 / 速度 / 电流三通道高保真对齐
+## Real-Hardware Validation: Position / Velocity / Current Alignment
 
-两幅图案的原版发布指令（`pattern_1/command.npz`、`pattern_2/command.npz`）已于 2026-12-08 在装配 R8 笔座与马克笔的六轴实机上完成全段落纸绘画实测（零故障，全过程一次完成）。将本产品 20 kHz / 40 kHz 纯物理数字孪生预测结果，与相同指令下**传统理想刚体动力学**（忽略转子惯量、谐波柔顺/滞回、润滑脂非线性摩擦与伺服动态延迟）一并对照实机驱动器精确同拍数据：
+Both unmodified published command packets (`pattern_1/command.npz` and `pattern_2/command.npz`) were executed on paper on the physical six-axis arm equipped with the `R8` pen holder and marker (2026-12-08, zero faults, single pass each). Below is the exact-tick 6-axis comparison of our 20 kHz / 40 kHz pure-mechanistic digital twin versus **ideal rigid-body inverse dynamics** (which ignores rotor inertia, harmonic compliance/hysteresis, nonlinear grease friction, and servo loop lag) against real drive feedback:
 
-| 指标（6 轴综合 / 落笔段） | 图案一 · 机甲（29.985 s） | 图案二 · 神奈川冲浪里（28.000 s） |
+| 6-Axis Exact-Tick Metric (Ink / Full Path) | Pattern 1 · Mecha (29.985 s) | Pattern 2 · Great Wave (28.000 s) |
 |---|---:|---:|
-| **位置对齐 RMS**（vs 理想刚体零跟踪误差） | **7.60 cnt**（`0.0052°`） vs `38.39 cnt`（**5.0×**） | **9.66 cnt**（`0.0066°`） vs `44.94 cnt`（**4.7×**） |
-| J1～J4 位置跟踪误差波形 `R²` | **0.946 ～ 0.968** | **0.935 ～ 0.966** |
-| **速度对齐 RMS**（vs 理想指令微分速度） | **0.191 °/s** vs `1.858 °/s`（**9.7×**） | **0.204 °/s** vs `2.610 °/s`（**12.8×**） |
-| J1～J4 速度波形 `R²`（实测峰值速度） | **0.99955 ～ 0.99993**（峰 `87.6 °/s`） | **0.99938 ～ 0.99993**（峰 `101.6 °/s`） |
-| **电流对齐 RMS**（vs 理想刚体动力学电流） | **0.532 A** vs `3.159 A`（**5.9×**） | **0.619 A** vs `3.872 A`（**6.3×**） |
-| J1～J4 电流波形 `R²`（理想刚体 `R²` / 峰值） | **0.967 ～ 0.979**（刚体 `-0.07～0.16` / 峰 `15.9 A`） | **0.968 ～ 0.982**（刚体 `-0.04～0.12` / 峰 `17.4 A`） |
-| **末端 TCP（20 Hz 同步）** 孪生 vs 实机（平面 / 法向） | **0.0879 / 0.1224 mm**（507 组） | **0.0995 / 0.1471 mm**（465 组） |
-| **末端 TCP（20 Hz 同步）** 实机 vs 目标（平面 / 法向） | **0.1209 / 0.1275 mm** | **0.1323 / 0.1799 mm** |
+| **Position RMS** (vs. ideal rigid zero-lag) | **7.60 cnt** (`0.0052°`) vs. `38.39 cnt` (**5.0×**) | **9.66 cnt** (`0.0066°`) vs. `44.94 cnt` (**4.7×**) |
+| J1–J4 tracking-error waveform `R²` | **0.946 – 0.968** | **0.935 – 0.966** |
+| **Velocity RMS** (vs. ideal command derivative) | **0.191 °/s** vs. `1.858 °/s` (**9.7×**) | **0.204 °/s** vs. `2.610 °/s` (**12.8×**) |
+| J1–J4 velocity waveform `R²` (peak real speed) | **0.99955 – 0.99993** (peak `87.6 °/s`) | **0.99938 – 0.99993** (peak `101.6 °/s`) |
+| **Current RMS** (vs. ideal rigid-body dynamics) | **0.532 A** vs. `3.159 A` (**5.9×**) | **0.619 A** vs. `3.872 A` (**6.3×**) |
+| J1–J4 current waveform `R²` (rigid `R²` / peak) | **0.967 – 0.979** (rigid `-0.07–0.16` / peak `15.9 A`) | **0.968 – 0.982** (rigid `-0.04–0.12` / peak `17.4 A`) |
+| **TCP (20 Hz Sync)** Twin vs. Real (planar / normal) | **0.0879 / 0.1224 mm** (507 groups) | **0.0995 / 0.1471 mm** (465 groups) |
+| **TCP (20 Hz Sync)** Real vs. Target (planar / normal) | **0.1209 / 0.1275 mm** | **0.1323 / 0.1799 mm** |
 
-- **实机演示与对照图**：[图案一实机落纸 720p 视频](pattern_1/real_demo_720p.mp4) · [图案一实机三通道对齐图](pattern_1/real_alignment.png) · [图案二实机三通道对齐图](pattern_2/real_alignment.png)（也可在根目录 `打开产品.pyw` 的“产品资料与整臂示例”页点击“查看实机对齐”打开）。
-- **随包轻量实测数据**（~220 KB/幅）：[pattern_1/real_measurement.npz](pattern_1/real_measurement.npz) · [pattern_2/real_measurement.npz](pattern_2/real_measurement.npz)，仅含纯实机测量数组（不含任何仿真数据），坐标与正方向已统一到与 `command.npz` / `engine.arm.replay(counts_local)` 一致的本地关节坐标系（`524288 cnt/rev`）：
-  - `J{1..6}_time_s`：各轴相对 `command.npz` 首组的精确硬件采样时刻（s）；
-  - `J{1..6}_load_local_cnt`、`J{1..6}_ref_local_cnt`：负载侧编码器实测位置与位置指令（cnt）；
-  - `J{1..6}_vel_local_rad_s`：驱动器滤波后负载折算角速度反馈（rad/s）；
-  - `J{1..6}_current_local_A`：驱动器 q 轴实测电流（A）；
-  - `sync_20hz_time_s`、`sync_20hz_load_local_cnt`：20 Hz 六轴严格同拍负载位置反馈（无轴间插值，用于零插值误差末端 TCP 核验）。
+- **Visual evidence:** [Pattern 1 720p Real-Hardware Video](pattern_1/real_demo_720p.mp4) · [Pattern 1 3-Channel Alignment Plot](pattern_1/real_alignment.png) · [Pattern 2 3-Channel Alignment Plot](pattern_2/real_alignment.png).
+- **Lightweight pure measurement datasets (~220 KB each):** [pattern_1/real_measurement.npz](pattern_1/real_measurement.npz) · [pattern_2/real_measurement.npz](pattern_2/real_measurement.npz) contain exclusively real measured signals (zero simulated arrays), unified into the same module-local frame and sign convention as `command.npz` / `engine.arm.replay(counts_local)` (`524288 cnt/rev`):
+  - `J{1..6}_time_s`: exact hardware sample timestamps relative to `command.npz` group 0 (s);
+  - `J{1..6}_load_local_cnt`, `J{1..6}_ref_local_cnt`: measured load encoder position and drive position reference (cnt);
+  - `J{1..6}_vel_local_rad_s`: drive filtered load-equivalent angular velocity feedback (rad/s);
+  - `J{1..6}_current_local_A`: measured motor q-axis current (A);
+  - `sync_20hz_time_s`, `sync_20hz_load_local_cnt`: strictly synchronous 20 Hz six-axis load encoder feedback (zero inter-axis interpolation for TCP verification).

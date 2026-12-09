@@ -1,27 +1,35 @@
 {
-  "product": "eRob 关节模组数字孪生",
+  "product": "ZeroErr eRob Digital Twin",
   "release_date": "2026-12-08",
+  "release_revision": 26,
   "paths_relative_to": "product_root",
-  "desktop": "打开产品.pyw",
-  "module_workbench": "单关节工作台.pyw",
+  "joint_workbench": "joint_workbench.pyw",
   "usage": "README.md",
-  "coverage": "能力与待补项.md",
+  "usage_zh": "README_zh.md",
+  "capabilities": "CAPABILITIES.md",
+  "capabilities_zh": "CAPABILITIES_zh.md",
+  "isaac_sim_guide": "Isaac-Sim-110.md",
+  "isaac_sim_guide_zh": "Isaac-Sim-110_zh.md",
   "models": "knowledge/models.json",
-  "parameter_generality_guide": "knowledge/参数通用性与标定分级.md",
+  "parameter_generality_guide": "knowledge/PARAMETER_CALIBRATION_TIERS.md",
+  "parameter_generality_guide_zh": "knowledge/PARAMETER_CALIBRATION_TIERS_zh.md",
   "parameter_classification": "knowledge/parameter_classification.json",
   "installed_parameters": "assembly/installed_axes.json",
   "mechanical_catalog": "mechanics/catalog.json",
   "manual_pages": "knowledge/manual_pages.json",
-  "diagnostic_guide": "knowledge/使用与诊断.md",
+  "diagnostic_guide": "knowledge/USAGE_AND_DIAGNOSTICS.md",
+  "diagnostic_guide_zh": "knowledge/USAGE_AND_DIAGNOSTICS_zh.md",
   "measurement_channels": "knowledge/signals.json",
   "communication": {
     "guide": "communication/README.md",
+    "guide_zh": "communication/README_zh.md",
     "canopen": "communication/reference/canopen.json",
     "canopen_eds": "communication/reference/ZeroErr Driver_V1.5.eds",
     "ethercat": "communication/reference/ethercat.json",
     "ethercat_esi": "communication/reference/ZeroErr Driver_V3.2.0.xml",
     "faults": "communication/reference/faults.json",
     "gcan_driver_guide": "communication/vendor/README.md",
+    "gcan_driver_guide_zh": "communication/vendor/README_zh.md",
     "official_manuals_url": "https://www.zeroerr.cn/download/eRob.html",
     "firmware_baseline": "X5072917X",
     "ai_control_toolkit": "communication/ai_control_toolkit",
@@ -29,30 +37,37 @@
     "ai_cli": "communication/ai_control_toolkit/scripts/zeroerr.py"
   },
   "newton_assembly": "assembly/robot.json",
-  "newton_integration": "engine/模型说明.md",
+  "newton_integration": "engine/MODEL_ARCHITECTURE.md",
+  "newton_integration_zh": "engine/MODEL_ARCHITECTURE_zh.md",
   "example_workflow": "examples/README.md",
+  "example_workflow_zh": "examples/README_zh.md",
   "examples": [
     {
-      "name": "图案一 · 机甲",
+      "name": "Pattern 1 · Mecha",
       "directory": "examples/pattern_1",
       "real_alignment": "examples/pattern_1/real_alignment.png",
       "real_measurement": "examples/pattern_1/real_measurement.npz",
       "real_demo_video": "examples/pattern_1/real_demo_720p.mp4"
     },
     {
-      "name": "图案二 · 神奈川冲浪里连续白描",
+      "name": "Pattern 2 · Great Wave",
       "directory": "examples/pattern_2",
       "real_alignment": "examples/pattern_2/real_alignment.png",
       "real_measurement": "examples/pattern_2/real_measurement.npz"
     }
   ],
-  "model_parameter_gaps": "knowledge/型号参数缺项.md",
-  "mechanical_variants": "mechanics/三维模型官网下载.html",
-  "release_revision": 25,
+  "model_parameter_gaps": "knowledge/MODEL_PARAMETER_GAPS.md",
+  "model_parameter_gaps_zh": "knowledge/MODEL_PARAMETER_GAPS_zh.md",
+  "mechanical_variants": "mechanics/cad_downloads.html",
   "control_modes": [
-    "位置",
-    "速度",
-    "电流"
+    "position",
+    "velocity",
+    "current"
+  ],
+  "gui_languages": [
+    "zh",
+    "en",
+    "ja"
   ],
   "efficiency_module": "engine/runtime/efficiency.py"
 }

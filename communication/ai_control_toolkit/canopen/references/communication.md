@@ -1,52 +1,54 @@
-# CANopen 通讯参考
+# CANopen Communication Reference
 
-## 常用公开对象
+**English** | **[简体中文](communication_zh.md)**
 
-| 对象 | 别名 | 单位／用途 |
+## Common Public Objects
+
+| Object | Alias | Unit / Purpose |
 |---|---|---|
-| 0x1018:1 / :2 / :3 | VendorId / ProductCode / RevisionNumber | 设备身份 |
-| 0x6040 / 0x6041 | Controlword / Statusword | CiA402 控制字与状态字 |
-| 0x603F | ErrorCode | 驱动故障码 |
-| 0x6060 / 0x6061 | OperationMode / ModeDisplay | PP=1，PV=3，PT=4 |
-| 0x6064 / 0x606C | Pos / SpdActual | 用户位置 count、速度 count/s |
-| 0x607A / 0x60FF | TargetPosition / Speed | 目标位置、目标速度 |
-| 0x6081 / 0x6083 / 0x6084 | ProfileVelocity / Accel / Decel | count/s、count/s²、count/s² |
-| 0x6071 / 0x6077 / 0x6078 | TargetTorque / TorqueActual / CurrentActual | 额定电流千分比 |
-| 0x6075 | RatedCurrent | 额定电流 mA |
-| 0x6079 | VBus | 母线电压 mV |
-| 0x2240 / 0x2241 | MotorEncPos / DualEncoderDifference | 电机编码器位置／双编码器差值 |
-| 0x1010:1 | StoreParameters | 写入 ASCII save；手册定义状态 1=执行中，2=完成 |
+| `0x1018:1` / `:2` / `:3` | `VendorId` / `ProductCode` / `RevisionNumber` | Device identity |
+| `0x6040` / `0x6041` | `Controlword` / `Statusword` | CiA402 Controlword and Statusword |
+| `0x603F` | `ErrorCode` | Drive fault code |
+| `0x6060` / `0x6061` | `OperationMode` / `ModeDisplay` | PP=1, PV=3, PT=4 |
+| `0x6064` / `0x606C` | `Pos` / `SpdActual` | User position (count), velocity (count/s) |
+| `0x607A` / `0x60FF` | `TargetPosition` / `Speed` | Target position, target velocity |
+| `0x6081` / `0x6083` / `0x6084` | `ProfileVelocity` / `Accel` / `Decel` | count/s, count/s², count/s² |
+| `0x6071` / `0x6077` / `0x6078` | `TargetTorque` / `TorqueActual` / `CurrentActual` | Per-mille (‰) of rated current |
+| `0x6075` | `RatedCurrent` | Rated current (mA) |
+| `0x6079` | `VBus` | DC bus voltage (mV) |
+| `0x2240` / `0x2241` | `MotorEncPos` / `DualEncoderDifference` | Motor encoder position / dual-encoder difference |
+| `0x1010:1` | `StoreParameters` | Write ASCII `save`; manual defines status 1=in progress, 2=done |
 
-EDS 中没有 0x1008/0x1009/0x100A 和 0x1018:4，不将 EtherCAT 字符串身份对象直接套用到 CANopen。对象字典与桌面端共用量产固件 `X5072917X` 正式表 [canopen.json](../../../reference/canopen.json)（共 250 项：原厂 EDS V1.5 的 222 项 + 量产固件新增的 `0x2F00`～`0x2F02` CAN 离线诊断/恢复配置与 `0x6007` 通信中断反应共 28 项），可通过 `dictionary` 命令或直接查阅该文件获取。
+The EDS does not define `0x1008`/`0x1009`/`0x100A` or `0x1018:4`—do not apply EtherCAT string identity objects directly to CANopen. The object dictionary shares the official production firmware `X5072917X` table [canopen.json](../../../reference/canopen.json) with `communication/device.py` (250 entries total: 222 from official EDS V1.5 + 28 added in production firmware covering `0x2F00`–`0x2F02` CAN offline diagnostics/recovery configuration and `0x6007` communication-interrupt reaction), accessible via the `dictionary` command or directly in that file.
 
-## 收发与运动
+## Messaging & Motion
 
-- 标准 11 位 CAN 帧；SDO 请求 0x600+Node ID，响应 0x580+Node ID；索引、子索引、数据按 CANopen 格式编码。
-- 设备发现读取 0x1018:1；不发送 NMT Reset。每次事务只使用指定 Node ID。
-- CiA402 失能后设置模式与零目标，再按 0x0006、0x0007、0x000F 使能；等待状态字完成。使能/失能间隔大于 300 ms，新使能后至少 500 ms 再发运动目标，依据通讯手册第 41–42 页。
-- PP 使用 bit4 上升沿，检查 bit12 确认；相对运动由当前用户位置加位移构造绝对目标。PV/PT 使用驱动内置轮廓，不需 Python 生成毫秒级位置轨迹。
-- `stop` 设置控制字 bit8（Halt），按驱动轮廓减速，再读取 SpdActual 与 Pos 确认停止。返回 `halt_sent`、`stopped`、确认耗时与最终状态；Halt 写入成功与停止确认分别报告。默认确认窗口 5 秒、速度绝对值 ≤10 count/s、连续 0.2 秒位置范围 ≤2 count。`disable` 撤销使能；`fault-reset` 使用 bit7，错误持续时读取 0x603F 并查官方手册。
+- Standard 11-bit CAN frames; SDO request `0x600 + Node ID`, response `0x580 + Node ID`; index, subindex, and payload follow CANopen encoding.
+- Device discovery reads `0x1018:1` and never sends NMT Reset. Each transaction addresses only the specified Node ID.
+- In CiA402, set the operation mode and zero target while disabled, then enable sequentially via `0x0006`, `0x0007`, `0x000F`, waiting for Statusword confirmation at each step. Keep an interval > 300 ms between enable/disable transitions and wait at least 500 ms after a fresh enable before issuing motion targets, per pages 41–42 of the communication manual.
+- PP uses a rising edge on bit 4 and checks bit 12 for acknowledgment; relative motion constructs an absolute target by adding the displacement to the current user position. PV/PT use the drive's internal profile generator without requiring Python to stream millisecond position trajectories.
+- `stop` sets Controlword bit 8 (Halt) to decelerate along the drive profile, then reads `SpdActual` and `Pos` to confirm standstill. Returns `halt_sent`, `stopped`, confirmation duration, and final state; Halt write success and standstill confirmation are reported separately. Default confirmation window: 5 s, `|velocity| <= 10 count/s`, and position span `<= 2 count` over 0.2 continuous seconds. `disable` withdraws enable; `fault-reset` toggles bit 7—if an error persists, read `0x603F` and consult the official manual.
 
-## 采集
+## Capture
 
-4 个 TxPDO 分别由 0x1800–0x1803 和 0x1A00–0x1A03 配置，每帧 64 bit。`pdo-config` 在失能、NMT Pre-operational 下按要求映射字段，设置异步事件周期，再转 Operational；只改 RAM，不自动保存。
+Four TxPDOs are configured via `0x1800`–`0x1803` and `0x1A00`–`0x1A03`, 64 bits per frame. `pdo-config` maps requested fields while disabled in NMT Pre-operational, configures the asynchronous event period, and then switches to Operational; changes apply to RAM only and are not saved automatically.
 
-传输类型 255 的发送可能由数据变化触发，Event Timer 单独设置不能限制最高发送频率。周期 P ms 同时写入子索引 5（Event Timer）=P、子索引 3（Inhibit Time）=10P，后者单位为 100 μs；默认 P=10。运动采集保持 Pre-operational 完成映射读取、元数据读取和订阅后，再进入 Operational 并启动运动。
+Transmission type `255` can also trigger on data change, so setting Event Timer alone does not cap the maximum transmit rate. For period `P` ms, write both subindex 5 (Event Timer) = `P` and subindex 3 (Inhibit Time) = `10 * P` (in units of 100 μs); default `P = 10`. Motion capture stays in Pre-operational while reading mappings, reading metadata, and subscribing, then transitions to Operational and starts motion.
 
-PDO 的映射条目必须按显式槽位写入：停用 PDO、映射数置 0、写入条目、写回数量、启用 PDO。公开 EDS 将映射定义为 ARRAY；数量为 0 时不能用动态数组长度去枚举待写条目。
+PDO mapping entries must be written by explicit slot: disable PDO, set mapped count to `0`, write each entry, write back the count, and re-enable PDO. The public EDS defines mapping objects as `ARRAY`; when count is `0`, do not rely on dynamic array length to enumerate slots to write.
 
-`capture --method pdo` 读取现有映射并订阅接收，不重配正在运行的节点。不同 PDO 按各自接收时刻记录；主机收到同一帧不等于所有物理量具有相同内部采样延迟。GCAN 时间戳使用主机接收时刻；SDO 逐对象记录读取耗时，无法保证高频多通道同步。
+`capture --method pdo` reads existing mappings and subscribes to incoming frames without reconfiguring a running node. Each PDO is timestamped at host reception; arriving in the same host frame does not imply identical internal sampling delay across physical quantities. GCAN timestamps use host reception time; SDO records per-object read latency and cannot guarantee high-rate multi-channel synchronization.
 
-## 采集结果与错误上下文
+## Capture Output & Error Context
 
-逐字段 CSV 保留对象原值、时间和读取耗时；`.frames.csv` 按收到的 PDO 帧或 SDO 轮询组排列，跨 PDO 字段留空。0x6077/0x6078 的电流等效值为原值 × RatedCurrent / 1000，单位 mA，不是负载端 Nm。
+Per-field CSV preserves raw object values, timestamps, and read durations; `.frames.csv` aligns samples by received PDO frame or SDO polling group, leaving fields from other PDOs blank. The current equivalent of `0x6077`/`0x6078` is `raw_value × RatedCurrent / 1000` in mA, not load-side N·m.
 
-`.meta.json` 包含额定电流、请求工况、初始驱动设置、最终状态、实际采集时长，以及每通道覆盖、频率、边界缺口与内部最大缺口。覆盖参考为两倍周期以内的边界缺口、三倍周期以内的内部缺口；频率相对配置周期的 ±20% 单独标记。评价在采集结束后执行。中断或覆盖不完整文件保留 `.partial` 名称；完整性和物理停止为两个独立结果。
+`.meta.json` records rated current, requested operating condition, initial drive settings, final state, actual capture duration, and per-channel coverage, frequency, boundary gaps, and maximum internal gap. Reference criteria are boundary gaps within 2× period and internal gaps within 3× period; frequency deviating more than ±20% from the configured period is flagged separately. Quality evaluation runs after capture completes. Interrupted or incomplete files keep the `.partial` suffix; capture completeness and physical standstill are reported independently.
 
-错误包含 `stage`、`can_id`、`object`、`operation` 与 `current_state`，其中最近读取状态附带 `age_s`。发现流程报告检查范围、无响应节点及异常节点；异常长度的 SDO 回包记录后继续其它节点，适配器失效则标记该端点扫描未完成。
+Errors include `stage`, `can_id`, `object`, `operation`, and `current_state`, with the latest cached state tagged by `age_s`. Discovery reports the scanned range, non-responding nodes, and anomalous nodes; abnormal-length SDO replies are logged before continuing to remaining nodes, while an adapter failure marks that endpoint's scan incomplete.
 
-## 故障处理与工况扩展
+## Troubleshooting & Extending Workloads
 
-无响应先看适配器驱动、总线速率、终端电阻、Node ID 和模块电源。SDO abort code 是协议对象访问错误；0x603F 是驱动故障，两者分开解释。0x730F / 十进制 29455 对应负载编码器多圈电池低电量，按手册处理电池与编码器报警。
+If there is no response, check adapter drivers, bus bitrate, termination resistors, Node ID, and module power first. SDO abort codes report protocol object-access errors, whereas `0x603F` reports drive faults—interpret them separately. `0x730F` (decimal `29455`) indicates low load-encoder multi-turn backup battery voltage; follow the manual to service the battery and encoder alarm.
 
-官方 EDS 位于 `communication/reference/ZeroErr Driver_V1.5.eds`；完整原厂通讯手册与模组用户手册请前往 [ZeroErr 官网资料下载页](https://www.zeroerr.cn/download/eRob.html) 获取，资料清单见 [SOURCES.md](../../SOURCES.md)。设计新工况时先确定模式、目标单位与采集通道，复用同一 Session；需要新对象时以官方 EDS 和手册为依据。
+The official EDS resides at `communication/reference/ZeroErr Driver_V1.5.eds`; download the full official communication manual and module user manual from the [ZeroErr Official Download Page](https://www.zeroerr.cn/download/eRob.html), and see [SOURCES.md](../../SOURCES.md) for the complete reference inventory. When designing new workloads, define mode, target units, and capture channels first and reuse the same Session; rely on the official EDS and manual when adding new objects.
