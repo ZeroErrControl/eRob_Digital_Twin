@@ -23,10 +23,8 @@
 | **电流对齐 RMS**（vs 理想刚体动力学电流） | **0.532 A** vs `3.159 A`（**5.9×**，J1～J4 `R² = 0.967～0.979`） | **0.619 A** vs `3.872 A`（**6.3×**，J1～J4 `R² = 0.968～0.982`） |
 | **末端 TCP（20 Hz 同步）** 孪生 vs 实机（平面 / 法向） | **0.0879 / 0.1224 mm**（实机 vs 目标 `0.1209 / 0.1275 mm`） | **0.0995 / 0.1471 mm**（实机 vs 目标 `0.1323 / 0.1799 mm`） |
 
-![图案一实机位置/速度/电流三通道对齐](examples/pattern_1/real_alignment.png)
-
 - **图案一实机落纸画图 720p 视频（MP4，9.2 MB）**：[examples/pattern_1/real_demo_720p.mp4](examples/pattern_1/real_demo_720p.mp4)
-- **双图案三通道对照图与随包轻量实测数据（纯实测，不含仿真数组）**：[图案一对齐图](examples/pattern_1/real_alignment.png) · [图案一实测数据](examples/pattern_1/real_measurement.npz) · [图案二对齐图](examples/pattern_2/real_alignment.png) · [图案二实测数据](examples/pattern_2/real_measurement.npz) · [详细说明](examples/README_zh.md#实机落纸验证位置--速度--电流三通道高保真对齐)
+- **双图案三通道对照图与随包轻量实测数据（纯实测，不含仿真数组）**：[图案一对齐图](examples/pattern_1/real_alignment_zh.png) · [图案一实测数据](examples/pattern_1/real_measurement.npz) · [图案二对齐图](examples/pattern_2/real_alignment_zh.png) · [图案二实测数据](examples/pattern_2/real_measurement.npz) · [详细说明](examples/README_zh.md#实机落纸验证位置--速度--电流三通道高保真对齐)
 
 ---
 

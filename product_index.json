@@ -46,6 +46,7 @@
       "name": "Pattern 1 · Mecha",
       "directory": "examples/pattern_1",
       "real_alignment": "examples/pattern_1/real_alignment.png",
+      "real_alignment_zh": "examples/pattern_1/real_alignment_zh.png",
       "real_measurement": "examples/pattern_1/real_measurement.npz",
       "real_demo_video": "examples/pattern_1/real_demo_720p.mp4"
     },
@@ -53,6 +54,7 @@
       "name": "Pattern 2 · Great Wave",
       "directory": "examples/pattern_2",
       "real_alignment": "examples/pattern_2/real_alignment.png",
+      "real_alignment_zh": "examples/pattern_2/real_alignment_zh.png",
       "real_measurement": "examples/pattern_2/real_measurement.npz"
     }
   ],

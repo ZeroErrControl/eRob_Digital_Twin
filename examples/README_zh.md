@@ -6,8 +6,8 @@
 
 | 输入图案 | 笔数 | 图案段时长 | 800 Hz 六轴指令组 | 目标、指令与实机验证 |
 |---|---:|---:|---:|---|
-| 图案一 · 机甲 | 23 | 29.985 s | 23,989 | [目标图](pattern_1/target.svg) · [目标与孪生预测](pattern_1/preview.png) · [最终指令](pattern_1/command.npz) · [实机三通道对齐](pattern_1/real_alignment.png) · [实机视频](pattern_1/real_demo_720p.mp4) · [实测数据](pattern_1/real_measurement.npz) |
-| 图案二 · 神奈川冲浪里，连续白描版 | 35 | 28.000 s | 22,401 | [目标图](pattern_2/target.svg) · [目标与孪生预测](pattern_2/preview.png) · [最终指令](pattern_2/command.npz) · [实机三通道对齐](pattern_2/real_alignment.png) · [实测数据](pattern_2/real_measurement.npz) |
+| 图案一 · 机甲 | 23 | 29.985 s | 23,989 | [目标图](pattern_1/target.svg) · [目标与孪生预测](pattern_1/preview.png) · [最终指令](pattern_1/command.npz) · [实机三通道对齐](pattern_1/real_alignment_zh.png) · [实机视频](pattern_1/real_demo_720p.mp4) · [实测数据](pattern_1/real_measurement.npz) |
+| 图案二 · 神奈川冲浪里，连续白描版 | 35 | 28.000 s | 22,401 | [目标图](pattern_2/target.svg) · [目标与孪生预测](pattern_2/preview.png) · [最终指令](pattern_2/command.npz) · [实机三通道对齐](pattern_2/real_alignment_zh.png) · [实测数据](pattern_2/real_measurement.npz) |
 
 两组指令均对应 R8 笔座，法兰至未受压笔尖 43.5 mm。目标笔深沿纸面外法向为 −1.0 mm。图案段自预备位出发，包含每笔之间的转移，结束时返回预备位。表中的时长是首末指令的生效时差。外部接近与返回另计。
 
@@ -69,7 +69,7 @@ python examples/run_examples.py
 | **末端 TCP（20 Hz 同步）** 孪生 vs 实机（平面 / 法向） | **0.0879 / 0.1224 mm**（507 组） | **0.0995 / 0.1471 mm**（465 组） |
 | **末端 TCP（20 Hz 同步）** 实机 vs 目标（平面 / 法向） | **0.1209 / 0.1275 mm** | **0.1323 / 0.1799 mm** |
 
-- **实机演示与对照图**：[图案一实机落纸 720p 视频](pattern_1/real_demo_720p.mp4) · [图案一实机三通道对齐图](pattern_1/real_alignment.png) · [图案二实机三通道对齐图](pattern_2/real_alignment.png)。
+- **实机演示与对照图**：[图案一实机落纸 720p 视频](pattern_1/real_demo_720p.mp4) · [图案一实机三通道对齐图](pattern_1/real_alignment_zh.png) · [图案二实机三通道对齐图](pattern_2/real_alignment_zh.png)。
 - **随包轻量实测数据**（~220 KB/幅）：[pattern_1/real_measurement.npz](pattern_1/real_measurement.npz) · [pattern_2/real_measurement.npz](pattern_2/real_measurement.npz)，仅含纯实机测量数组（不含任何仿真数据），坐标与正方向已统一到与 `command.npz` / `engine.arm.replay(counts_local)` 一致的本地关节坐标系（`524288 cnt/rev`）：
   - `J{1..6}_time_s`：各轴相对 `command.npz` 首组的精确硬件采样时刻（s）；
   - `J{1..6}_load_local_cnt`、`J{1..6}_ref_local_cnt`：负载侧编码器实测位置与位置指令（cnt）；

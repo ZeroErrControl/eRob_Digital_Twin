@@ -12,7 +12,7 @@
 
 直接使用本目录原版 [command.npz](command.npz) 在装有 R8 笔座与马克笔的六轴实机上完成落纸绘画，驱动器 66.67 Hz 同步采样与 20 Hz 六轴反馈原始数据见 [real_measurement.npz](real_measurement.npz)（纯实测，不含仿真数组）。
 
-![图案二实机位置/速度/电流三通道对齐](real_alignment.png)
+![图案二实机位置/速度/电流三通道对齐](real_alignment_zh.png)
 
 | 通道（6 轴精确同拍 / 落笔段） | 本产品纯物理数字孪生 | 理想刚体动力学基线 | 精度优势 |
 |---|---:|---:|---:|

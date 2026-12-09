@@ -14,7 +14,7 @@
 - **实机落纸画图 720p 视频**：[real_demo_720p.mp4](real_demo_720p.mp4)
 - **驱动器 62.5 Hz 同步采样与 20 Hz 六轴反馈原始数据**：[real_measurement.npz](real_measurement.npz)（纯实测，不含仿真数组）
 
-![图案一实机位置/速度/电流三通道对齐](real_alignment.png)
+![图案一实机位置/速度/电流三通道对齐](real_alignment_zh.png)
 
 | 通道（6 轴精确同拍 / 落笔段） | 本产品纯物理数字孪生 | 理想刚体动力学基线 | 精度优势 |
 |---|---:|---:|---:|
