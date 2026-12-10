@@ -23,7 +23,7 @@ This extension couples the open-source **20 kHz closed-loop `eRob110-120 V6` dig
 
 ## Real-Hardware Verification (`100 N·m` Loaded Bench, Zero Tuning)
 
-Before releasing this extension, we validated the unmodified open-source `erob110_120_v6` solver (`v16` parameters) against live **500 Hz EtherCAT** recordings from an `eRob110H120I-BHM-18ET` (V6, SN `11054634653`, `48.3 V`, `40–48 °C`) mounted with a **5 × 4 kg counterweight fixture** (`J_add = 4.4923 kg·m²`, `99.90 N·m` horizontal gravity torque from CAD — zero parameter tuning, zero filtering):
+Before releasing this extension, we validated the unmodified open-source `erob110_120_v6` solver (`v16` parameters) against live **500 Hz EtherCAT** recordings from an `eRob110H120I-BHM-18ET` (`eRob110-120 V6`, `48.3 V`, `40–48 °C`) mounted with a **5 × 4 kg counterweight fixture** (`J_add = 4.4923 kg·m²`, `99.90 N·m` horizontal gravity torque from CAD — zero parameter tuning, zero filtering):
 
 ![eRob110-120 V6 100 Nm real hardware vs Isaac Sim plugin](assets/loaded_100nm_vs_r26.png)
 
@@ -32,6 +32,14 @@ Before releasing this extension, we validated the unmodified open-source `erob11
 | **Run 1**: `10°/s · 10°/s²`, full `180°` 4-quadrant (`±100 N·m`) | `0.0075°` | `0.21°/s` | **`0.9963`** (`0.9982`) | **`0.9981`** / `0.21 A` | `11.53 A` vs `11.35 A` (`1.5%`) |
 | **Run 2**: `20°/s · 30°/s²`, `±60°` dynamic swing through `0°` | `0.0121°` | `0.36°/s` | **`0.9963`** (`0.9982`) | **`0.9962`** / `0.25 A` | `9.72 A` vs `10.00 A` (`2.9%`) |
 | **Run 3**: `30°/s · 60°/s²`, `±45°` inertial accel/decel | `0.0191°` | `0.35°/s` | **`0.9916`** (`0.9962`) | **`0.9943`** / `0.25 A` | `8.18 A` vs `8.25 A` (`0.9%`) |
+
+**Reproduce locally from raw 500 Hz hardware measurements** (pure hardware arrays, `558 KB`, zero simulated arrays):
+- Pure measurement dataset: [`validation/real_100nm_bench_500hz.npz`](validation/real_100nm_bench_500hz.npz)
+- Replay & chart script: [`validation/replay_100nm_validation.py`](validation/replay_100nm_validation.py)
+  ```bash
+  cd isaac_sim_extension
+  python validation/replay_100nm_validation.py --plot repro_100nm.png
+  ```
 
 ---
 
@@ -108,8 +116,11 @@ isaac_sim_extension/
 ├── examples/
 │   ├── horizontal_payload.usda       # Horizontal shaft + gravity pendulum payload demo
 │   └── connector_view.usda           # Studio product view
-└── assets/
-    └── loaded_100nm_vs_r26.png       # 100 N·m real hardware vs plugin 6-panel validation chart
+├── assets/
+│   └── loaded_100nm_vs_r26.png       # 100 N·m real hardware vs plugin 6-panel validation chart
+└── validation/
+    ├── real_100nm_bench_500hz.npz    # Pure 500 Hz EtherCAT 100 N·m hardware dataset (49,190 frames, zero simulated arrays)
+    └── replay_100nm_validation.py    # One-command reproduction script for metrics & 6-panel plot
 ```
 
 ## License

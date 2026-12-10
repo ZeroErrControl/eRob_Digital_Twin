@@ -87,4 +87,4 @@ snapshot_download(
 - **`20°/s · 30°/s²`（`±60°` 连续穿越零点）**：位置 RMS **`0.0121°`**，`Iq` **`R² = 0.9963`**（MAE `0.25 A`），峰值误差 **`2.9%`**
 - **`30°/s · 60°/s²`（`±45°` 大惯量加减速）**：位置 RMS **`0.0191°`**，运动段 `Iq` **`R² = 0.9943`**（MAE `0.25 A`），峰值误差 **`0.9%`**
 
-完整六联对照图与扩展架构见 **[isaac_sim_extension/README_zh.md](isaac_sim_extension/README_zh.md)**。如需多型号离线响应曲线（`eRob70`～`eRob142`），可运行根目录 `joint_workbench.pyw`（见[项目首页](README_zh.md)），或联系零差做定制工况评估与样机咨询：[工况与样机咨询](https://zeroerr.cn/inquiry/)。
+完整六联对照图、500 Hz 纯实测数据集（[`real_100nm_bench_500hz.npz`](isaac_sim_extension/validation/real_100nm_bench_500hz.npz)）与一键复现脚本（[`replay_100nm_validation.py`](isaac_sim_extension/validation/replay_100nm_validation.py)）见 **[isaac_sim_extension/README_zh.md](isaac_sim_extension/README_zh.md)**。如需多型号离线响应曲线（`eRob70`～`eRob142`），可运行根目录 `joint_workbench.pyw`（见[项目首页](README_zh.md)），或联系零差做定制工况评估与样机咨询：[工况与样机咨询](https://zeroerr.cn/inquiry/)。

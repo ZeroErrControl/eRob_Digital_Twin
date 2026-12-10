@@ -23,7 +23,7 @@
 
 ## 实机 `100 N·m` 重载台架验证（零调参、零滤波）
 
-使用未改参的开源 `erob110_120_v6`（`v16` 参数集），直接输入现场 **5 × 4 kg 配重工装**的 SolidWorks CAD 参数（`J_add = 4.4923 kg·m²`、水平重力矩 `99.90 N·m`），与一台实机 `eRob110H120I-BHM-18ET`（V6，SN `11054634653`，`48.3 V`，热态 `40–48 °C`）的 **500 Hz EtherCAT** 实测波形逐帧对照：
+使用未改参的开源 `erob110_120_v6`（`v16` 参数集），直接输入现场 **5 × 4 kg 配重工装**的 SolidWorks CAD 参数（`J_add = 4.4923 kg·m²`、水平重力矩 `99.90 N·m`），与实机 `eRob110H120I-BHM-18ET`（`eRob110-120 V6`，`48.3 V`，热态 `40–48 °C`）的 **500 Hz EtherCAT** 实测波形逐帧对照：
 
 ![eRob110-120 V6 实机 100 N·m 重载 vs Isaac Sim 插件六联对照图](assets/loaded_100nm_vs_r26.png)
 
@@ -32,6 +32,14 @@
 | **Run 1**：`10°/s · 10°/s²` 全 `180°` 四象限（`±100 N·m`） | `0.0075°` | `0.21°/s` | **`0.9963`** (`0.9982`) | **`0.9981`** / `0.21 A` | `11.53 A` vs `11.35 A` (`1.5%`) |
 | **Run 2**：`20°/s · 30°/s²` `±60°` 连续穿越零点往复 | `0.0121°` | `0.36°/s` | **`0.9963`** (`0.9982`) | **`0.9962`** / `0.25 A` | `9.72 A` vs `10.00 A` (`2.9%`) |
 | **Run 3**：`30°/s · 60°/s²` `±45°` 大惯量加减速往复 | `0.0191°` | `0.35°/s` | **`0.9916`** (`0.9962`) | **`0.9943`** / `0.25 A` | `8.18 A` vs `8.25 A` (`0.9%`) |
+
+**一键本地复现（随包公开 500 Hz 纯实测数据，`558 KB`，不含仿真数组）**：
+- 纯实测数据：[`validation/real_100nm_bench_500hz.npz`](validation/real_100nm_bench_500hz.npz)
+- 复现与出图脚本：[`validation/replay_100nm_validation.py`](validation/replay_100nm_validation.py)
+  ```bash
+  cd isaac_sim_extension
+  python validation/replay_100nm_validation.py --plot repro_100nm.png
+  ```
 
 ---
 
@@ -108,8 +116,11 @@ isaac_sim_extension/
 ├── examples/
 │   ├── horizontal_payload.usda       # 水平轴重力配重演示场景
 │   └── connector_view.usda           # 产品展示视角
-└── assets/
-    └── loaded_100nm_vs_r26.png       # 100 N·m 实机 vs 插件六联验证对照图
+├── assets/
+│   └── loaded_100nm_vs_r26.png       # 100 N·m 实机 vs 插件六联验证对照图
+└── validation/
+    ├── real_100nm_bench_500hz.npz    # 500 Hz EtherCAT 100 N·m 纯实测数据（49,190 帧，不含仿真数组）
+    └── replay_100nm_validation.py    # 一键本地复现指标与六联图脚本
 ```
 
 ## 开源许可
