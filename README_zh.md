@@ -8,7 +8,7 @@
 
 **适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **6 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`（带载标定 `v15`）、`eRob110-120 V4`、`eRob110-120 V6`（带载标定 `v16`）、新增 **`eRob142-120`**（带载标定 `v13`））；其余 38 份各缺 18 项基础物理参数（详见 [knowledge/MODEL_PARAMETER_GAPS_zh.md](knowledge/MODEL_PARAMETER_GAPS_zh.md) 与 [CAPABILITIES_zh.md](CAPABILITIES_zh.md)）。
 
-> 想把零差关节装进自己的 **NVIDIA Isaac Sim** 机器人场景做装配检查与法兰试转？请参阅独立指南：[在 Isaac Sim 中使用 eRob110I V6](Isaac-Sim-110_zh.md) · [零差 Hugging Face 公开 SimReady 资产（1.0.2）](https://huggingface.co/datasets/zeroerr/simready-erob)
+> 想在 **NVIDIA Isaac Sim** 中装配或做高保真带载仿真 **eRob110I V6**？请参阅完整直通指南：[在 Isaac Sim 中使用 eRob110I V6](Isaac-Sim-110_zh.md)（含 **路径 A**：[Hugging Face SimReady 1.0.2 3D 试装](https://huggingface.co/datasets/zeroerr/simready-erob) + **路径 B**：[开源 Isaac Sim 20 kHz 闭环插件](isaac_sim_extension/README_zh.md)，已通过 `100 N·m` 实机 `R² = 0.9963` 验证）
 
 ---
 
@@ -104,13 +104,20 @@ python examples/run_examples.py
 
 ## 在 NVIDIA SimReady 与 Isaac Sim 中使用 eRob110I V6
 
-本仓库的桌面软件侧重**单关节闭环曲线、机电效率与六轴 Newton 轨迹仿真**；如果你需要把零差关节装进自己的 **NVIDIA Isaac Sim** 三维机器人场景中做装配干涉与运动验证，请按以下两层路径使用：
+从 **NVIDIA SimReady Central** 出发，可按实际需求沿以下两条无缝衔接的路径在 **NVIDIA Isaac Sim** 中使用 `eRob110I V6`：
 
-1. **免费公开 OpenUSD SimReady 资产（即装即转，CC BY 4.0）**：
+1. **路径 A — 免费公开 OpenUSD SimReady 资产（3D 试装与干涉检查，CC BY 4.0）**：
    - 在 [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) 搜索 `robot joint actuator` 找到 **ZeroErr**（或直接前往 [零差 Hugging Face 公开仓库 1.0.2](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) 下载刚体版与可动版）。
    - 公开可动版采用标准 OpenUSD 通用位置驱动，提供对照实物修订的外壳材质、顶盖刻字与固定壳体试转示例（`examples/flange_check.usda`），已通过 Isaac Sim 6.1 PhysX 与 Newton 基准测试。完整装配步骤见 [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) 与 [1.0.2 测试结果](https://huggingface.co/datasets/zeroerr/simready-erob/blob/1e4a71dfe69e616565cc35d309d5a5657013d998/TEST_RESULTS.md)。
-2. **高保真带载评估与 Isaac Sim 闭环扩展**：
-   - 公开 OpenUSD 资产不包含本仓库的电机电流环与减速器摩擦/效率/回差求解。如需在 Isaac Sim 中按实际工件质量、质心与惯量评估跟踪误差和电流，零差可提供型号匹配的单轴带载试用与实测对照服务（基于本仓库最新求解器的 Isaac Sim 联动扩展将在完成同工况验证后持续补充）。[联系零差咨询工况或申请样机](https://zeroerr.cn/inquiry/)
+2. **路径 B — 开源 Isaac Sim 20 kHz 闭环数字孪生插件（[`isaac_sim_extension/`](isaac_sim_extension/README_zh.md)，Apache-2.0）**：
+   - 将本仓库的 20 kHz `eRob110-120 V6` 闭环求解器（位置 / 速度 / 电流三模式、随载谐波摩擦、3D 重力矩、外接惯量及实时 `Iq` / 力矩 / `Avg Eff` 遥测）无损耦合到未改动的 Hugging Face `1.0.2_00` USD 模型。
+   - **3 条命令快速跑通**（支持免登录自动拉取 HF 模型，或用 `--model-dir` 直接接上从 SimReady Central 已下载的模型目录）：
+     ```bash
+     python -m venv .venv && pip install numpy scipy numba
+     cd isaac_sim_extension && python setup_runtime.py --fetch-hf-model
+     python open_in_isaac.py --payload   # 使用 Isaac Sim 自带 Python 启动
+     ```
+   - **实机 `100 N·m` 重载台架验证（零调参、500 Hz EtherCAT、5×4 kg 工装 CAD `J = 4.4923 kg·m²`）**：在 `10°/s` 全 `180°` 四象限、`20°/s ±60°` 与 `30°/s · 60°/s² ±45°` 三组实测中，**位置 RMS 误差 `0.0075°～0.0191°`**、**运动段 `Iq` `R² = 0.9943～0.9981`（MAE `0.21～0.25 A`）**、**峰值电流误差 `0.9%～2.9%`**。详见 [isaac_sim_extension/README_zh.md](isaac_sim_extension/README_zh.md) 与 [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md#4-路径-b在-isaac-sim-中运行-20-khz-高保真带载闭环仿真开源插件)。[如需特定工况评估或样机咨询](https://zeroerr.cn/inquiry/)
 
 ---
 
@@ -122,7 +129,8 @@ python examples/run_examples.py
 |---|---|
 | [README.md](README.md) · [README_zh.md](README_zh.md) | 英文与简体中文仓库主说明 |
 | [CAPABILITIES.md](CAPABILITIES.md) · [CAPABILITIES_zh.md](CAPABILITIES_zh.md) | 当前覆盖型号、功能边界与待补项说明 |
-| [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | eRob110I V6 在 NVIDIA SimReady 与 Isaac Sim 中的中英文下载、装配与试转指南 |
+| [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | 从 NVIDIA SimReady Central 一路到 Isaac Sim 装配（路径 A）与闭环仿真（路径 B）的中英文完整指南 |
+| [isaac_sim_extension/](isaac_sim_extension/README_zh.md) | 开源 NVIDIA Isaac Sim 插件（`zeroerr.erob.twin`）：直连 HF `1.0.2` 模型与 20 kHz 求解器，附 `100 N·m` 实机对照图 |
 | [joint_workbench.pyw](joint_workbench.pyw) | 单关节闭环仿真与参数调优工程台 GUI（支持中 / 英 / 日三语 `Language` 按钮切换） |
 | [engine/](engine/MODEL_ARCHITECTURE_zh.md) | 20 kHz / 40 kHz 单关节闭环内核（`joint.py`）、机电效率汇总（`runtime/efficiency.py`）与 34-DOF 柔性 Newton 六轴求解器（`arm.py`） |
 | [parameters/](parameters/models) | 44 份型号参数库（6 款完整就绪，38 份待补）与装机参数映射层 |

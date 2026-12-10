@@ -1,0 +1,79 @@
+#usda 1.0
+(
+    defaultPrim = "eRob110I_V6"
+    metersPerUnit = 1
+    kilogramsPerUnit = 1
+    upAxis = "Z"
+    startTimeCode = 0
+    endTimeCode = 86400
+    timeCodesPerSecond = 60
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Perspective = {
+                double3 position = (0.105, -0.12, -0.115)
+                double3 target = (0, 0, 0.035)
+                double radius = 0.22
+            }
+            string boundCamera = "/OmniverseKit_Persp"
+        }
+    }
+)
+
+def Xform "PreviewLights" (prepend references = @./studio.usda@)
+{
+}
+
+def Xform "eRob110I_V6" (
+    prepend references = @./erob110i_v6_brake_joint.usdc@
+    delete apiSchemas = ["PhysicsArticulationRootAPI"]
+    variants = { string brake = "released" }
+    doc = "Wraps the public Hugging Face 1.0.2_00 SimReady eRob110I V6 articulated USD asset. Enable zeroerr.erob.twin and press Play in Isaac Sim to run the open-source ZeroErr eRob Digital Twin 20 kHz solver."
+)
+{
+    custom token zeroerr:twin:model = "erob110_120_v6"
+    custom uniform int zeroerr:twin:controlMode = 1 (
+        doc = "1=Position (deg), 2=Velocity (deg/s), 3=Current (A). Read once at Play."
+    )
+    custom double zeroerr:twin:targetValue = 0
+    custom double zeroerr:twin:externalLoadNm = 0
+    custom double zeroerr:twin:payloadMassKg = 0
+    custom double3 zeroerr:twin:payloadComM = (0, 0, 0)
+    custom uniform double zeroerr:twin:addedInertiaKgM2 = 0 (
+        doc = "Total additional rigid payload and fixture inertia about the output axis in kg*m^2, including offsets. Read once at Play."
+    )
+    custom double zeroerr:twin:gravityLoadNm = 0
+    custom double zeroerr:twin:appliedExternalLoadNm = 0
+    custom double zeroerr:twin:transmittedTorqueNm = 0
+    custom double zeroerr:twin:iqA = 0
+    custom double zeroerr:twin:shaftDeg = 0
+    custom double zeroerr:twin:encoderDeg = 0
+    custom double zeroerr:twin:velocityDegS = 0
+    custom double zeroerr:twin:efficiencyPct = 0
+    custom int64 zeroerr:twin:tick = 0
+
+    over "joints" {
+        over "revolute_joint" {
+            bool physics:jointEnabled = false
+        }
+    }
+    over "housing" {
+        bool physics:rigidBodyEnabled = false
+        over "collider_housing" {
+            bool physics:collisionEnabled = false
+        }
+        over "collider_housing_rear1" {
+            bool physics:collisionEnabled = false
+        }
+        over "collider_housing_rear2" {
+            bool physics:collisionEnabled = false
+        }
+    }
+    over "output" {
+        bool physics:rigidBodyEnabled = false
+        double xformOp:rotateZ:zeroerrTwin = 0
+        uniform token[] xformOpOrder = ["xformOp:rotateZ:zeroerrTwin"]
+        over "collider_flange" {
+            bool physics:collisionEnabled = false
+        }
+    }
+}

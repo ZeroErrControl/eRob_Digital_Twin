@@ -1,0 +1,13 @@
+[package]
+version = "2.0.0"
+title = "ZeroErr eRob Digital Twin"
+description = "Run the open-source ZeroErr eRob Digital Twin closed-loop solver (Position / Velocity / Current) with the eRob110I V6 OpenUSD assembly."
+category = "Simulation"
+
+[dependencies]
+"omni.usd" = {}
+"omni.ui" = {}
+"omni.timeline" = {}
+
+[[python.module]]
+name = "zeroerr_erob_twin"

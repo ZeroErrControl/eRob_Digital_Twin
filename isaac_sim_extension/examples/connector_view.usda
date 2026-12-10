@@ -1,0 +1,119 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Perspective = {
+                double3 position = (0.05065375548927812, 0.1391700494173672, 0.28708)
+                double radius = 0.1936
+                double3 target = (0, 0, 0.16299999999999998)
+            }
+            string boundCamera = "/OmniverseKit_Persp"
+        }
+    }
+    defaultPrim = "eRob110I_V6"
+    endTimeCode = 86400
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    startTimeCode = 0
+    subLayers = [
+        @../model/eRob110I_V6.usda@
+    ]
+    timeCodesPerSecond = 60
+    upAxis = "Z"
+)
+
+over "PreviewLights"
+{
+    double3 xformOp:translate = (0, 0, 0.12)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    over "Fill"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:intensity = 290
+    }
+
+    over "Softbox"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:intensity = 3050
+        float inputs:radius = 0.12
+        double3 xformOp:translate = (-0.1, 0.12, 0.265)
+    }
+
+    over "Edge"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:intensity = 650
+        float inputs:radius = 0.075
+        double3 xformOp:translate = (0.15, -0.17, 0.155)
+    }
+
+    def RectLight "LongLeft"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:height = 0.34
+        float inputs:intensity = 5400
+        float inputs:width = 0.1
+        matrix4d xformOp:transform = ( (0.9042486467459907, -0.4270063054078291, 0, 0), (0, 0, 0.9999999999999998, 0), (-0.4270063054078291, -0.9042486467459907, 0, 0), (-0.085, -0.18, 0.041999999999999996, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def RectLight "BroadRight"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:height = 0.32
+        float inputs:intensity = 9100
+        float inputs:width = 0.23
+        matrix4d xformOp:transform = ( (-0.20892190631764326, 0.9779323274442877, 1.7347234759768067e-18, 0), (0.03909220491786664, 0.0083515165051806, 0.9992007064082385, 0), (0.9771506724017853, 0.20875491637674504, -0.039974345689163956, 0), (0.22, 0.04699999999999999, 0.033, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def RectLight "UpperEdge"
+    {
+        color3f inputs:color = (1, 1, 1)
+        float inputs:height = 0.13
+        float inputs:intensity = 2300
+        float inputs:width = 0.15
+        matrix4d xformOp:transform = ( (-0.9950371902099893, 0.09950371902099892, 0, 0), (-0.04201879591723115, -0.42018795917231155, 0.9064637332824044, 0), (0.09019651261925804, 0.9019651261925806, 0.42228367271743533, -0), (0.021999999999999995, 0.22000000000000003, 0.145, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+}
+
+def Xform "Presentation"
+{
+    double3 xformOp:translate = (0, 0, 0.12)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    def Mesh "Paper" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        rel material:binding = </Presentation/Paper/Mat>
+        point3f[] points = [(-3, -3, -0.00003), (3, -3, -0.00003), (3, 3, -0.00003), (-3, 3, -0.00003)]
+        uniform token subdivisionScheme = "none"
+
+        def Material "Mat"
+        {
+            token outputs:surface.connect = </Presentation/Paper/Mat/Paper.outputs:surface>
+
+            def Shader "Paper"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.82, 0.82, 0.82)
+                color3f inputs:emissiveColor = (0.025, 0.025, 0.025)
+                float inputs:roughness = 1
+                token outputs:surface
+            }
+        }
+    }
+}
+
+over "eRob110I_V6"
+{
+    double3 xformOp:translate = (0, 0, 0.12)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+

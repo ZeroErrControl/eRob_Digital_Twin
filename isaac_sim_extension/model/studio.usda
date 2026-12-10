@@ -1,0 +1,31 @@
+#usda 1.0
+(
+    defaultPrim = "Studio"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Studio"
+{
+    def DomeLight "Fill"
+    {
+        float inputs:intensity = 380
+        color3f inputs:color = (0.91, 0.945, 1.0)
+    }
+    def SphereLight "Softbox"
+    {
+        float inputs:radius = 0.075
+        float inputs:intensity = 11500
+        color3f inputs:color = (1.0, 0.965, 0.92)
+        double3 xformOp:translate = (-0.13, -0.18, -0.19)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def SphereLight "Edge"
+    {
+        float inputs:radius = 0.053
+        float inputs:intensity = 14500
+        color3f inputs:color = (0.83, 0.90, 1.0)
+        double3 xformOp:translate = (0.16, 0.11, 0.10)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}

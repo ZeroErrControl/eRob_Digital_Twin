@@ -10,6 +10,8 @@
   "capabilities_zh": "CAPABILITIES_zh.md",
   "isaac_sim_guide": "Isaac-Sim-110.md",
   "isaac_sim_guide_zh": "Isaac-Sim-110_zh.md",
+  "isaac_sim_extension": "isaac_sim_extension/README.md",
+  "isaac_sim_extension_zh": "isaac_sim_extension/README_zh.md",
   "models": "knowledge/models.json",
   "parameter_generality_guide": "knowledge/PARAMETER_CALIBRATION_TIERS.md",
   "parameter_generality_guide_zh": "knowledge/PARAMETER_CALIBRATION_TIERS_zh.md",

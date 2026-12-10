@@ -1,0 +1,11 @@
+# Local runtime configuration & caches
+runtime_config.json
+.cache/
+__pycache__/
+*.pyc
+*.part
+
+# Downloaded public Hugging Face SimReady 1.0.2_00 binary USD & PBR textures
+# Fetched on demand via `python setup_runtime.py --fetch-hf-model`
+model/erob110i_v6_brake_joint.usdc
+model/machining_maps/

@@ -2,7 +2,12 @@
 
 **English** | **[简体中文](Isaac-Sim-110_zh.md)**
 
-If you are designing a robot wrist or arm assembly, you can mount the **eRob110I V6** into your Isaac Sim stage first, then rotate the output flange to verify clearances and swept volume. This guide covers the public articulated **SimReady OpenUSD asset (revision 1.0.2)** for the 120:1 actuator with an integrated brake. For single-joint closed-loop response curves or six-axis Newton trajectory examples, return to the **[Repository Home](README.md)**.
+If you are designing a robot wrist or arm assembly in **NVIDIA Isaac Sim**, this guide takes you seamlessly from **NVIDIA SimReady Central** through two paths:
+
+- **Path A (Sections 1–3):** Download the public **SimReady OpenUSD asset (revision `1.0.2`)** for the 120:1 `eRob110I V6` brake actuator to verify 3D mounting, cable clearances, and basic flange rotation.
+- **Path B (Section 4):** Couple that exact unmodified `1.0.2` USD asset to our open-source **20 kHz closed-loop `eRob110-120 V6` Isaac Sim extension** ([`isaac_sim_extension/`](isaac_sim_extension/README.md)) to simulate real payload gravity, rigid inertia, nonlinear harmonic friction, `Iq` current, and electromechanical efficiency (`Avg Eff`).
+
+For offline desktop curves or six-axis Newton trajectory examples, return to the **[Repository Home](README.md)**.
 
 ## 1. Find & Download Revision 1.0.2
 
@@ -44,9 +49,48 @@ In Linux Isaac Sim 6.1 (PhysX, unloaded), this check measured **+14.961°** and 
 3. Fix `housing` to your test base (for single-axis tests) or to the parent robot link (for arm assemblies). Attach your massed payload or child link rigidly to `output`. If checking rotation direction visually, attach a lightweight visual marker under `output`.
 4. Confirm the root variant `brake` is set to default `released`. Under PhysX, command `joints/revolute_joint` to `5` deg and then `-5` deg. Looking straight at the output flange face, positive angles rotate counter-clockwise while the housing remains fixed relative to its parent link.
 
-## 4. Evaluating Payload Tracking, Current, or Efficiency
+## 4. Path B — High-Fidelity 20 kHz Closed-Loop Simulation in Isaac Sim
 
-The public articulated asset (**1.0.2**) uses a generic position drive (with speed/torque caps and an approximate static-hold brake) and does not simulate the full electrical current loop or gearbox friction, backlash, and efficiency losses.
+The public articulated USD asset (**1.0.2**) uses a generic OpenUSD position drive (with speed/torque caps and an approximate static-hold brake) and does not simulate the motor current loop, gearbox friction, backlash, or efficiency losses.
 
-- **Offline single-joint & arm closed-loop analysis:** Use this repository's desktop workbench and Python API ([Repository Home](README.md)), which support 5 complete closed-loop actuator models (including `eRob110-120 V6`) across position, velocity, and current modes.
-- **High-fidelity payload simulation inside Isaac Sim:** ZeroErr maintains a single-axis load-trial extension (1.1.0, coupled to a single-model solver), and an updated Isaac Sim extension coupled to this repository's latest solver will be added once same-condition verification is complete. For payload-specific tracking or bench comparisons, please share your **actuator model, shaft orientation, total payload + fixture mass, center of mass, total inertia about the output shaft, target trajectory, and Isaac Sim version**: [Contact ZeroErr Support](https://zeroerr.cn/inquiry/).
+To unlock full **Position / Velocity / Current** closed-loop physics inside NVIDIA Isaac Sim using this repository's 20 kHz solver (`erob110_120_v6`), use our open-source extension **[`isaac_sim_extension/`](isaac_sim_extension/README.md)** (`zeroerr.erob.twin`, verified on Isaac Sim 5.1 & 6.1):
+
+### End-to-End Customer Walkthrough (From SimReady Central or GitHub)
+
+1. **Clone this repository** (brings both the 20 kHz solver and the Isaac Sim extension):
+   ```bash
+   git clone https://github.com/ZeroErrControl/eRob_Digital_Twin.git
+   cd eRob_Digital_Twin
+   ```
+2. **Create a clean Python environment for the 20 kHz solver**:
+   ```bash
+   python -m venv .venv
+   # Windows PowerShell: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
+   pip install numpy scipy numba
+   ```
+3. **Link the `1.0.2` USD model and run the 19-case parity self-test**:
+   ```bash
+   cd isaac_sim_extension
+   # Option 1 — Already downloaded erob110i_v6_brake_joint from SimReady Central / Section 1:
+   python setup_runtime.py --model-dir /path/to/zeroerr-erob110/erob110i_v6_brake_joint
+
+   # Option 2 — Or let setup_runtime.py anonymously fetch & SHA-256 verify 1.0.2 from Hugging Face:
+   python setup_runtime.py --fetch-hf-model
+   # (Mainland China mirror: add --hf-endpoint https://hf-mirror.com)
+   ```
+   Wait for `"ok": true` across all 19 parity checks (`0.0` error across Position, Velocity, Current, and `100 N·m` smooth ramp).
+4. **Launch Isaac Sim with the extension enabled** (using Isaac Sim's own Python launcher; for pip-installed Isaac Sim 5.1/6.1 on first run, set `OMNI_KIT_ACCEPT_EULA=YES`):
+   ```bash
+   python open_in_isaac.py --payload
+   ```
+5. **Run interactive loaded simulation**: Wait for the **ZeroErr eRob Digital Twin** panel to show `Ready`, choose **Control mode** (`Position / Velocity / Current`) and **Added inertia (`kg·m²`)** while stopped, press **Play**, and tune target commands, external resisting torque, or payload mass/COM live while reading real-time shaft/encoder angles, gravity torque, transmitted torque, `Iq`, and `Avg Eff`.
+
+### Verified Accuracy Against Real `100 N·m` Bench Hardware (Zero Tuning)
+
+Directly inputting CAD mass/COM/inertia of a `5×4 kg` counterweight fixture (`J_add = 4.4923 kg·m²`, `99.90 N·m` horizontal gravity torque) into the unmodified `erob110_120_v6` solver matched live **500 Hz EtherCAT** recordings (`eRob110H120I-BHM-18ET`, `48.3 V`, `40–48 °C`) with:
+
+- **10°/s full 180° 4-quadrant sweep (`±100 N·m`):** Position RMS **`0.0075°`**, moving `Iq` **`R² = 0.9981`** (`MAE = 0.21 A`), peak error **`1.5%`**
+- **20°/s · 30°/s² (`±60°` continuous zero-crossing):** Position RMS **`0.0121°`**, `Iq` **`R² = 0.9963`** (`MAE = 0.25 A`), peak error **`2.9%`**
+- **30°/s · 60°/s² (`±45°` inertial accel/decel):** Position RMS **`0.0191°`**, moving `Iq` **`R² = 0.9943`** (`MAE = 0.25 A`), peak error **`0.9%`**
+
+See full 6-panel validation curves and architecture details in **[isaac_sim_extension/README.md](isaac_sim_extension/README.md)**. For offline multi-model curves (`eRob70`–`eRob142`), use `joint_workbench.pyw` on the [Repository Home](README.md), or contact ZeroErr for custom payload evaluation or samples: [Contact ZeroErr Support](https://zeroerr.cn/inquiry/).
