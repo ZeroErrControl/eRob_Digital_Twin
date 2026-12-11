@@ -8,15 +8,16 @@ Physics-based closed-loop digital twin, model parameter library, six-axis Newton
 
 All single-joint models and six-axis arm examples share one unified physics architecture: **20 kHz servo current loop + 40 kHz coupled flexible mechanics / 34-DOF Newton spatial dynamics**, modeling wave-generator O2/O4 kinematics, unilateral backlash contact, multi-branch HMS pre-sliding hysteresis, generalized Maxwell viscoelastic relaxation, internal dynamic compliance, dual-side shear-thinning grease rheology, and four-quadrant load-dependent meshing loss. The solver supports production **position (`1`), velocity (`2`), and current (`3`)** closed-loop control modes and computes interval-integrated **electromechanical efficiency** automatically.
 
-**Model coverage:** The repository includes **44 actuator parameter files**, of which **6 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
+**Model coverage:** The repository includes **44 actuator parameter files**, of which **7 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
 - `eRob70-100 V4` (`erob70_100`)
 - `eRob80-100 V6` (`erob80_100_v6`)
 - `eRob90-100 V6` (`erob90_100_v6`, updated loaded calibration `v15`)
 - `eRob110-120 V4` (`erob110_120`)
 - `eRob110-120 V6` (`erob110_120_v6`, updated loaded calibration `v16`)
-- `eRob142-120` (`erob142_120`, newly calibrated loaded model `v13`)
+- `eRob142-120` (`erob142_120`, loaded calibration `v13`)
+- `eRob170-120` (`erob170_120`, newly calibrated loaded model `v13`)
 
-The remaining 38 parameter files each list 18 pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
+The remaining 37 parameter files have pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
 
 > Looking to assemble and simulate **eRob110I V6** in **NVIDIA Isaac Sim**? Follow **[Isaac-Sim-110.md](Isaac-Sim-110.md)** for **Path A** (3D assembly & clearance check via **[Hugging Face SimReady 1.0.2](https://huggingface.co/datasets/zeroerr/simready-erob)**) and **Path B** (**[Open-Source Isaac Sim 20 kHz Closed-Loop Extension](isaac_sim_extension/README.md)**, verified on `100 N·m` real hardware to `R² = 0.9963`).
 
@@ -55,9 +56,9 @@ python -m pip install -r requirements.txt
 python joint_workbench.pyw
 ```
 
-Interactive single-joint closed-loop workbench supporting preset models (`eRob70`–`eRob142`) and calibrated six-axis units (`J1–J6`), 6 standard excitation waveforms, servo PID & filter tuning, tiered physical parameter editing, A/B baseline waveform overlay, 8 engineering KPIs (including electromechanical efficiency `η`), parameter JSON import/export, and live **Chinese / English / Japanese** switching via the top-bar **`Language`** button (defaults to Chinese).
+Interactive single-joint closed-loop workbench supporting preset models (`eRob70`–`eRob170`) and calibrated six-axis units (`J1–J6`), 6 standard excitation waveforms, servo PID & filter tuning, tiered physical parameter editing, A/B baseline waveform overlay, 8 engineering KPIs (including electromechanical efficiency `η`), parameter JSON import/export, and live **Chinese / English / Japanese** switching via the top-bar **`Language`** button (defaults to Chinese).
 
-> Tip: The GUI loads the six-axis example axis `J1 (erob110_120)` (V4) by default. To test `eRob110-120 V6` or `eRob142-120`, choose them from the preset dropdown. On first run, Numba compiles and caches kernels locally under `.cache/`.
+> Tip: The GUI loads the six-axis example axis `J1 (erob110_120)` (V4) by default. To test `eRob110-120 V6`, `eRob142-120`, or `eRob170-120`, choose them from the preset dropdown. On first run, Numba compiles and caches kernels locally under `.cache/`.
 
 ### 3. Local Offline Python API
 
@@ -109,7 +110,7 @@ Verified default replay results at the **800 Hz** CSP command-group scoring rate
 
 ### 5. Standard-Protocol Communication Toolkit (`CANopen` / `EtherCAT`)
 
-The CLI and AI-agent hardware control toolkit under [communication/ai_control_toolkit/](communication/ai_control_toolkit/README.md) shares the production firmware `X5072917X` protocol dictionaries in `communication/reference/` (`CANopen` 250 objects + EDS V1.5, `EtherCAT` 236 objects + ESI V3.2.0, plus 396 fault codes):
+The CLI and AI-agent hardware control toolkit (**V2.1.0**) under [communication/ai_control_toolkit/](communication/ai_control_toolkit/README.md) shares the production firmware `X5072917X` protocol dictionaries in `communication/reference/` (`CANopen` 250 objects + EDS V1.5, `EtherCAT` 236 objects + ESI V3.2.0, plus 396 fault codes):
 
 ```bash
 python communication/ai_control_toolkit/scripts/zeroerr.py detect
@@ -150,7 +151,7 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 | [isaac_sim_extension/](isaac_sim_extension/README.md) | Open-source NVIDIA Isaac Sim extension (`zeroerr.erob.twin`) coupling HF `1.0.2` USD to the 20 kHz solver + `100 N·m` validation chart |
 | [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI (ZH / EN / JA `Language` switch) |
 | [engine/](engine/MODEL_ARCHITECTURE.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
-| [parameters/](parameters/models) | 44 actuator model parameter files (6 calibrated & runnable, 38 pending) and installed-axis mapping layer |
+| [parameters/](parameters/models) | 44 actuator model parameter files (7 calibrated & runnable, 37 pending) and installed-axis mapping layer |
 | [assembly/](assembly/robot.json) | Six-axis example arm definition (`robot.json`), calibrated axis parameters (`installed_axes.json`), and encoder mapping |
 | [knowledge/](knowledge/PARAMETER_CALIBRATION_TIERS.md) | Model index (`models.json`), calibration tiers, usage/diagnostics guide, and pending parameter list |
 | [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and [CAD portal](mechanics/cad_downloads.html) |
