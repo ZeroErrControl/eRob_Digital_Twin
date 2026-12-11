@@ -32,8 +32,8 @@ from .harmonic_mechanics import (
 )
 from .angle_torque import AngleTorqueSource
 from .friction import _advance_mech_axis_event_nb, _advance_mech_pair_implicit_damping_nb, _stribeck_friction_nb
-from .filters import c2d_zoh, lpf2_zoh, paired_encoder_filter_mpc, velocity_loop_filter
-from .ic_mu_filter import ic_mu_filt5
+from .filters import c2d_zoh, lpf2_zoh, paired_encoder_filter_config, velocity_loop_filter
+from .ic_mu_filter import ic_mu_filt
 from .spring_speed import prepare_spring_speed_gain, spring_speed_gain_nb
 EPS = np.finfo(float).eps
 
@@ -1619,7 +1619,7 @@ def prepare_runtime(
     nd_i = max(0, matlab_round_scalar(delaytime_i / Ts) - 1)
     nd_w = max(0, matlab_round_scalar(delaytime_w / Ts) - 1)
     nd_th = max(0, matlab_round_scalar(delaytime_theta / Ts) - 1)
-    motor_mpc, load_mpc = paired_encoder_filter_mpc(P.enc)
+    motor_mpc, load_mpc, motor_filt, load_filt = paired_encoder_filter_config(P.enc)
     if motor_mpc:
         nd_w = nd_th = 0
 
@@ -1819,7 +1819,7 @@ def prepare_runtime(
             spring_model,
             int(order2_flex_series_envelope_recruitment_enable),
             int(hms_enable),
-            motor_mpc, load_mpc,
+            motor_mpc, load_mpc, motor_filt, load_filt,
         ],
         dtype=np.int64,
     )
@@ -2492,6 +2492,8 @@ def _joint_servo_core_numba(
     order2_flex_series_envelope_recruitment_enable = flags[33] != 0
     hms_enable = flags[34] != 0
     motor_mpc, load_mpc = flags[35], flags[36]
+    motor_filt = flags[37] if flags.size > 37 else 5
+    load_filt = flags[38] if flags.size > 38 else 5
 
     len_i = nd_i + 1
     len_w = nd_w + 1
@@ -3939,8 +3941,8 @@ def _joint_servo_core_numba(
             e_l_o1 = load_o1_sin*np.sin(theta_l_k) + load_o1_cos*np.cos(theta_l_k)
         load_input = theta_l_k + e_rep_l + e_l_o1
         if motor_mpc:
-            motor_filtered = ic_mu_filt5(motor_input, motor_input_prev, motor_filtered, Ts, motor_mpc)
-            load_filtered = ic_mu_filt5(load_input, load_input_prev, load_filtered, Ts, load_mpc)
+            motor_filtered = ic_mu_filt(motor_input, motor_input_prev, motor_filtered, Ts, motor_mpc, motor_filt)
+            load_filtered = ic_mu_filt(load_input, load_input_prev, load_filtered, Ts, load_mpc, load_filt)
         else:
             motor_filtered, load_filtered = motor_input, load_input
         motor_input_prev, load_input_prev = motor_input, load_input

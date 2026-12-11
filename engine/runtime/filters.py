@@ -9,18 +9,25 @@ import numpy as np
 from scipy.linalg import expm
 
 
-def paired_encoder_filter_mpc(enc):
-    """Return the magnetic periods/rev of the two configured iC-MU FILT5 sensors."""
+def paired_encoder_filter_config(enc):
+    """Return (motor_mpc, load_mpc, motor_filt, load_filt) for configured iC-MU FILT5/FILT6 sensors."""
     config = getattr(enc, "encoder_filter", None)
     if config is None:
-        return 0, 0
+        return 0, 0, 5, 5
     fields = config if isinstance(config, dict) else vars(config)
-    if fields["motor_filt"] != 5 or fields["load_filt"] != 5:
-        raise ValueError("The installed iC-MU observation model implements FILT 5 on both sensors")
+    motor_filt, load_filt = fields["motor_filt"], fields["load_filt"]
+    if motor_filt not in (5, 6) or load_filt not in (5, 6):
+        raise ValueError("The installed iC-MU observation model implements FILT 5 or FILT 6 on each sensor")
     periods = fields["motor_mpc"], fields["load_mpc"]
     if any(v != int(v) or v <= 0 for v in periods):
         raise ValueError("Encoder MPC must be a positive integer number of periods per revolution")
-    return int(periods[0]), int(periods[1])
+    return int(periods[0]), int(periods[1]), int(motor_filt), int(load_filt)
+
+
+def paired_encoder_filter_mpc(enc):
+    """Return the magnetic periods/rev of the two configured iC-MU sensors."""
+    motor_mpc, load_mpc, _, _ = paired_encoder_filter_config(enc)
+    return motor_mpc, load_mpc
 
 
 def _zoh_matrix(A: np.ndarray, B: np.ndarray, Ts: float) -> np.ndarray:

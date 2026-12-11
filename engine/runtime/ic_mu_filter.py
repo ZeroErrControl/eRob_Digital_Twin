@@ -1,4 +1,4 @@
-"""Causal iC-MU FILT5 angle-filter equivalent for the unwrapped magnetic encoder.
+"""Causal iC-MU FILT5 / FILT6 angle-filter equivalent for the unwrapped magnetic encoder.
 
 iC-Haus iC-MU Series Rev B1, Figure 34 (page 42) reports phase latency versus
 magnetic sine frequency, not versus the trajectory oscillation frequency. The
@@ -29,34 +29,79 @@ _LATENCY_S = 1e-6 * np.array([
 ])
 _LOG_FREQUENCY = np.log(_FREQUENCY_HZ)
 _LOG_LATENCY = np.log(_LATENCY_S)
+_LOG_F0 = float(_LOG_FREQUENCY[0])
+_INV_DLOG_F5 = float((_LOG_FREQUENCY.size - 1) / (_LOG_FREQUENCY[-1] - _LOG_FREQUENCY[0]))
+
+# iC-MU Rev B1, Figure 34 (page 42) FILT6 knots, with log-log continuation above 1 kHz.
+_FREQUENCY_F6_HZ = np.array([
+    3.0, 6.103515625, 10.0, 30.0, 100.0, 300.0, 1000.0, 2500.0, 10000.0,
+])
+_LATENCY_F6_S = 1e-6 * np.array([
+    2600.0, 1942.0, 1500.0, 650.0, 250.0, 110.0, 41.0, 19.335, 6.208,
+])
+_LOG_FREQUENCY_F6 = np.log(_FREQUENCY_F6_HZ)
+_LOG_LATENCY_F6 = np.log(_LATENCY_F6_S)
+_F5_SLOPE = np.diff(_LOG_LATENCY) / np.diff(_LOG_FREQUENCY)
+_F6_SLOPE = np.diff(_LOG_LATENCY_F6) / np.diff(_LOG_FREQUENCY_F6)
 
 
-@njit(cache=True, nogil=True)
+@njit(cache=True, nogil=True, inline='always')
 def filt5_phase_latency_s(frequency_hz):
-    """Typical latency from the datasheet's log-log axes; hold the endpoints."""
+    """Typical FILT5 latency from the datasheet's log-log axes; hold the endpoints."""
     if frequency_hz <= _FREQUENCY_HZ[0]:
         return _LATENCY_S[0]
     if frequency_hz >= _FREQUENCY_HZ[-1]:
         return _LATENCY_S[-1]
     x = math.log(frequency_hz)
+    # Knots are nearly uniformly spaced in log(f); direct O(1) index + 1-step exact correction.
+    lo = int((x - _LOG_F0) * _INV_DLOG_F5)
+    n_last = _LOG_FREQUENCY.size - 2
+    if lo < 0:
+        lo = 0
+    elif lo > n_last:
+        lo = n_last
+    while lo > 0 and _LOG_FREQUENCY[lo] > x:
+        lo -= 1
+    while lo < n_last and _LOG_FREQUENCY[lo + 1] <= x:
+        lo += 1
+    return math.exp(_LOG_LATENCY[lo] + (x - _LOG_FREQUENCY[lo]) * _F5_SLOPE[lo])
+
+
+@njit(cache=True, nogil=True, inline='always')
+def filt6_phase_latency_s(frequency_hz):
+    """Typical FILT6 latency from iC-MU Rev B1 Figure 34; hold the endpoints."""
+    if frequency_hz <= _FREQUENCY_F6_HZ[0]:
+        return _LATENCY_F6_S[0]
+    if frequency_hz >= _FREQUENCY_F6_HZ[-1]:
+        return _LATENCY_F6_S[-1]
+    x = math.log(frequency_hz)
     lo = 0
-    hi = _LOG_FREQUENCY.size - 1
+    hi = _LOG_FREQUENCY_F6.size - 1
     while hi - lo > 1:
         mid = (lo + hi) >> 1
-        if _LOG_FREQUENCY[mid] <= x:
+        if _LOG_FREQUENCY_F6[mid] <= x:
             lo = mid
         else:
             hi = mid
-    frac = (x - _LOG_FREQUENCY[lo]) / (_LOG_FREQUENCY[hi] - _LOG_FREQUENCY[lo])
-    return math.exp(_LOG_LATENCY[lo] + frac * (_LOG_LATENCY[hi] - _LOG_LATENCY[lo]))
+    return math.exp(_LOG_LATENCY_F6[lo] + (x - _LOG_FREQUENCY_F6[lo]) * _F6_SLOPE[lo])
 
 
-@njit(cache=True, nogil=True)
+@njit(cache=True, nogil=True, inline='always')
 def ic_mu_filt5(theta_rad, prev_theta_rad, prev_filtered_rad, Ts, mpc):
     """Advance one angle sample before quantisation. Seed both histories at startup angle."""
     sine_frequency = abs(theta_rad - prev_theta_rad) * mpc / (2.0 * math.pi * Ts)
     latency = filt5_phase_latency_s(sine_frequency)
-    # For a ramp theta[k]=theta[0]+k*d, the stationary error of this recurrence
-    # equals d*latency/Ts. A time-shift of the trace would not filter its noise.
+    gain = Ts / (Ts + latency)
+    return prev_filtered_rad + gain * (theta_rad - prev_filtered_rad)
+
+
+@njit(cache=True, nogil=True, inline='always')
+def ic_mu_filt(theta_rad, prev_theta_rad, prev_filtered_rad, Ts, mpc, filt_setting):
+    """Advance one angle sample using the configured iC-MU filter setting (FILT 5 or FILT 6)."""
+    sine_frequency = abs(theta_rad - prev_theta_rad) * mpc / (2.0 * math.pi * Ts)
+    if filt_setting == 6:
+        latency = filt6_phase_latency_s(sine_frequency)
+    else:
+        latency = filt5_phase_latency_s(sine_frequency)
     gain = Ts / (Ts + latency)
     return prev_filtered_rad + gain * (theta_rad - prev_filtered_rad)

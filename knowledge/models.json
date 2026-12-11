@@ -302,7 +302,6 @@
       "dynamic_simulation": false,
       "missing_physical_fields": [
         "parameters.phys.Bm",
-        "parameters.phys.L",
         "parameters.trans.spring.k1_positive",
         "parameters.trans.spring.k1_negative",
         "parameters.trans.spring.k2_positive",
@@ -313,12 +312,14 @@
         "parameters.trans.spring.h2_positive",
         "parameters.trans.spring.h1_negative",
         "parameters.trans.spring.h2_negative",
+        "parameters.trans.spring.h1",
+        "parameters.trans.spring.h2",
+        "parameters.trans.spring.k1",
+        "parameters.trans.spring.k0",
+        "parameters.trans.spring.h0",
         "parameters.fric.m.Tc",
         "parameters.fric.m.Ts",
-        "parameters.fric.m.low_speed_boost",
-        "parameters.fric.l.Tc",
-        "parameters.fric.l.Ts",
-        "parameters.fric.l.low_speed_boost"
+        "parameters.fric.m.low_speed_boost"
       ],
       "configuration_blockers": []
     },
@@ -326,27 +327,8 @@
       "model_id": "erob170_120",
       "name": "eRob170-120",
       "parameters": "parameters/models/erob170_120.json",
-      "dynamic_simulation": false,
-      "missing_physical_fields": [
-        "parameters.phys.Bm",
-        "parameters.phys.L",
-        "parameters.trans.spring.k1_positive",
-        "parameters.trans.spring.k1_negative",
-        "parameters.trans.spring.k2_positive",
-        "parameters.trans.spring.k2_negative",
-        "parameters.trans.spring.k3_positive",
-        "parameters.trans.spring.k3_negative",
-        "parameters.trans.spring.h1_positive",
-        "parameters.trans.spring.h2_positive",
-        "parameters.trans.spring.h1_negative",
-        "parameters.trans.spring.h2_negative",
-        "parameters.fric.m.Tc",
-        "parameters.fric.m.Ts",
-        "parameters.fric.m.low_speed_boost",
-        "parameters.fric.l.Tc",
-        "parameters.fric.l.Ts",
-        "parameters.fric.l.low_speed_boost"
-      ],
+      "dynamic_simulation": true,
+      "missing_physical_fields": [],
       "configuration_blockers": []
     },
     {
@@ -356,7 +338,6 @@
       "dynamic_simulation": false,
       "missing_physical_fields": [
         "parameters.phys.Bm",
-        "parameters.phys.L",
         "parameters.trans.spring.k1_positive",
         "parameters.trans.spring.k1_negative",
         "parameters.trans.spring.k2_positive",
@@ -367,12 +348,14 @@
         "parameters.trans.spring.h2_positive",
         "parameters.trans.spring.h1_negative",
         "parameters.trans.spring.h2_negative",
+        "parameters.trans.spring.h1",
+        "parameters.trans.spring.h2",
+        "parameters.trans.spring.k1",
+        "parameters.trans.spring.k0",
+        "parameters.trans.spring.h0",
         "parameters.fric.m.Tc",
         "parameters.fric.m.Ts",
-        "parameters.fric.m.low_speed_boost",
-        "parameters.fric.l.Tc",
-        "parameters.fric.l.Ts",
-        "parameters.fric.l.low_speed_boost"
+        "parameters.fric.m.low_speed_boost"
       ],
       "configuration_blockers": []
     },
@@ -383,7 +366,6 @@
       "dynamic_simulation": false,
       "missing_physical_fields": [
         "parameters.phys.Bm",
-        "parameters.phys.L",
         "parameters.trans.spring.k1_positive",
         "parameters.trans.spring.k1_negative",
         "parameters.trans.spring.k2_positive",
@@ -394,12 +376,14 @@
         "parameters.trans.spring.h2_positive",
         "parameters.trans.spring.h1_negative",
         "parameters.trans.spring.h2_negative",
+        "parameters.trans.spring.h1",
+        "parameters.trans.spring.h2",
+        "parameters.trans.spring.k1",
+        "parameters.trans.spring.k0",
+        "parameters.trans.spring.h0",
         "parameters.fric.m.Tc",
         "parameters.fric.m.Ts",
-        "parameters.fric.m.low_speed_boost",
-        "parameters.fric.l.Tc",
-        "parameters.fric.l.Ts",
-        "parameters.fric.l.low_speed_boost"
+        "parameters.fric.m.low_speed_boost"
       ],
       "configuration_blockers": []
     },

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "parameter_set_version": 11,
+  "parameter_set_version": 12,
   "output_contract_version": 2,
   "default_output_profile": "standard",
   "model_id": "erob170_100",
@@ -18,16 +18,16 @@
     "phys": {
       "Vdc": 48,
       "Kt": 0.22,
-      "current_to_torque_gain_scale": 1.0,
-      "Jm": 0.001545541,
-      "Jl": 0.004636623,
+      "current_to_torque_gain_scale": 0.764233,
+      "Jm": 0.00128009,
+      "Jl": 0.00384027,
       "Bm": null,
-      "Bl": 0.0,
-      "N": 120,
-      "Nkin": 121,
+      "Bl": 0.35769268,
+      "N": 100,
+      "Nkin": 101,
       "TauG": 0,
       "theta_l0": 0,
-      "L": null,
+      "L": 0.0002014159,
       "R": 0.059,
       "pole_pairs": 5,
       "psi_f": 0.021051813633309255
@@ -85,7 +85,7 @@
             1.06576,
             1.06555
           ],
-          "source": "dual_encoder_speed_gain"
+          "source": "110-120V6_20260924_100Nm_gravity_positive_dual_encoder_torque_span"
         }
       },
       "hms": {
@@ -113,15 +113,15 @@
         "low_speed_w_eps": 0.01
       },
       "l": {
-        "Tc": null,
-        "Ts": null,
+        "Tc": 0.92699415,
+        "Ts": 1.11239299,
         "ws": 0.5,
         "p": 1.5,
-        "w_eps": 0.1,
-        "low_speed_boost": null,
-        "low_speed_ws": 0.035,
-        "low_speed_p": 2,
-        "low_speed_w_eps": 0.01
+        "w_eps": 0.002,
+        "low_speed_boost": 0.80265971,
+        "low_speed_ws": 1000000000000.0,
+        "low_speed_p": 1.0,
+        "low_speed_w_eps": 0.293667
       }
     },
     "sim": {
@@ -161,7 +161,13 @@
       "rep_arcsec_m": 10,
       "rep_arcsec_l": 2,
       "rho_rep_m": 0.99,
-      "rho_rep_l": 0.99
+      "rho_rep_l": 0.99,
+      "encoder_filter": {
+        "motor_filt": 6,
+        "load_filt": 6,
+        "motor_mpc": 64,
+        "load_mpc": 32
+      }
     },
     "obs": {
       "menc_o1_enable": false,
@@ -289,5 +295,61 @@
     "harmonic_mechanics": {
       "enable": false
     }
+  },
+  "parameter_policy": {
+    "rheology_damping": "谐波润滑脂阻尼按高速输入端（Bm / fric.m.low_speed_boost）与低速输出端（Bl / fric.l.low_speed_boost）双端建模。",
+    "backlash": "user_fixed_total_gap_5_arcsec_20261104"
+  },
+  "cross_ratio_base_transfer": {
+    "date": "2026-12-11",
+    "status": "base_motor_and_output_bearing_transferred_pending_ratio_specific_calibration",
+    "source_model_id": "erob170_120",
+    "source_parameter_set_version": 13,
+    "ratio_placeholder_fixed": {
+      "from": [
+        120,
+        121
+      ],
+      "to": [
+        100,
+        101
+      ]
+    },
+    "transferred_fields": [
+      "parameters.phys.R",
+      "parameters.phys.L",
+      "parameters.phys.current_to_torque_gain_scale",
+      "parameters.phys.Jm",
+      "parameters.phys.Jl",
+      "parameters.phys.Bl",
+      "parameters.fric.l.Tc",
+      "parameters.fric.l.Ts",
+      "parameters.fric.l.w_eps",
+      "parameters.fric.l.low_speed_boost",
+      "parameters.fric.l.low_speed_ws",
+      "parameters.fric.l.low_speed_p",
+      "parameters.fric.l.low_speed_w_eps",
+      "parameters.enc.encoder_filter"
+    ],
+    "pending_ratio_specific_fields": [
+      "parameters.phys.Bm",
+      "parameters.fric.m.Tc",
+      "parameters.fric.m.Ts",
+      "parameters.fric.m.low_speed_boost",
+      "parameters.trans.spring.k1_positive",
+      "parameters.trans.spring.k1_negative",
+      "parameters.trans.spring.k2_positive",
+      "parameters.trans.spring.k2_negative",
+      "parameters.trans.spring.k3_positive",
+      "parameters.trans.spring.k3_negative",
+      "parameters.trans.spring.h1_positive",
+      "parameters.trans.spring.h2_positive",
+      "parameters.trans.spring.h1_negative",
+      "parameters.trans.spring.h2_negative",
+      "parameters.trans.spring.speed_gain (ratio-specific)",
+      "parameters.harmonic_mechanics (mesh_quadrant_loss / relaxation / compliance)",
+      "parameters.trans.hms (ratio-specific)",
+      "parameters.order2_mesh_energy (unit/ratio-specific)"
+    ]
   }
 }
