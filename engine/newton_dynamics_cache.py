@@ -7,13 +7,15 @@ argument packing, and constant body-frame inertias are prepared once.
 
 The binding owns its scratch arrays. Rebuild it when topology, mass/inertia, or
 the bound state/output array objects change. This adapter uses Newton 1.7's
-internal kernels; the package requires this exact Newton version. Kernel call conventions follow
+internal kernels; validation against its public API lives in
+06_experiments/test_newton_dynamics_cache.py. Kernel call conventions follow
 Newton's Apache-2.0 inverse_dynamics.py and articulation.py implementations.
 """
+import numpy as np
 import warp as wp
 
 from newton._src.sim import articulation as articulation
-from newton._src.sim.enums import BodyFlags
+from newton._src.sim.enums import BodyFlags, JointType
 from newton._src.sim.inverse_dynamics import (
     _InverseDynamicsScratchBuffer,
     _compute_body_q_com_kernel,
@@ -40,6 +42,8 @@ class CachedNewtonDynamics:
         )
         self._commands = []
         self._launches = []
+        jtypes = model.joint_type.numpy()
+        self._has_free_or_dist = bool(np.any((jtypes == int(JointType.FREE)) | (jtypes == int(JointType.DISTANCE))))
         self._fk = self._record(
             articulation.eval_articulation_fk, model.articulation_count,
             [model.articulation_start, model.articulation_end, model.articulation_count,
@@ -107,16 +111,20 @@ class CachedNewtonDynamics:
     def _rnea(self, joint_qd, gravity, output):
         m, state, s = self.model, self.state, self.scratch
         self._commands.extend((s.body_ft_s.zero_, output.zero_))
-        self._record(
-            convert_free_distance_joint_qd_public_to_internal, m.joint_count,
-            [m.joint_type, m.joint_parent, m.joint_child, m.joint_qd_start,
-             m.joint_X_p, state.body_q, m.body_com, joint_qd], [s.joint_qd_internal],
-        )
+        if self._has_free_or_dist:
+            self._record(
+                convert_free_distance_joint_qd_public_to_internal, m.joint_count,
+                [m.joint_type, m.joint_parent, m.joint_child, m.joint_qd_start,
+                 m.joint_X_p, state.body_q, m.body_com, joint_qd], [s.joint_qd_internal],
+            )
+            qd_in = s.joint_qd_internal
+        else:
+            qd_in = joint_qd
         self._record(
             eval_rigid_id, m.articulation_count,
             [None, m.articulation_start, m.articulation_end, m.joint_type,
              m.joint_parent, m.joint_child, m.joint_q_start, m.joint_qd_start,
-             state.joint_q, s.joint_qd_internal, m.joint_axis, m.joint_dof_dim,
+             state.joint_q, qd_in, m.joint_axis, m.joint_dof_dim,
              s.body_I_m, state.body_q, s.body_q_com, m.joint_X_p, m.body_world, gravity],
             [s.body_qd_fk, s.joint_S_s, s.body_solve_origin, s.body_I_s,
              s.body_v_s, s.body_f_s, s.body_a_s],
@@ -126,11 +134,13 @@ class CachedNewtonDynamics:
             [None, m.articulation_start, m.articulation_end, m.joint_type,
              m.joint_parent, m.joint_child, m.joint_q_start, m.joint_qd_start,
              m.joint_target_q_start, m.joint_dof_dim, s.zeros_target_q, s.zeros_dof,
-             state.joint_q, s.joint_qd_internal, s.zeros_dof, s.zeros_dof, s.zeros_dof,
+             state.joint_q, qd_in, s.zeros_dof, s.zeros_dof, s.zeros_dof,
              m.joint_limit_lower, m.joint_limit_upper, s.zeros_dof, s.zeros_dof,
              s.zeros_dof, s.joint_S_s, s.body_q_com, s.body_solve_origin,
              s.body_f_s, s.zeros_body], [s.body_ft_s, output],
         )
+        # Note: convert_free_distance_joint_f_internal_to_public also flips RNEA's
+        # internal -bias sign to public +bias for revolute/prismatic joints.
         self._record(
             convert_free_distance_joint_f_internal_to_public, m.joint_count,
             [m.joint_type, m.joint_parent, m.joint_child, m.joint_qd_start,

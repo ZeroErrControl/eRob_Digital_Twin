@@ -1,14 +1,18 @@
-"""Simulate a V4 CANopen CSP position reference at 20 kHz.
+"""Replay the V4 CANopen absolute CSP receive path at the firmware's 20 kHz.
 
-The output is the per-axis reference before jerk filtering. Start with a
-stationary axis and a target inside the software position limits.
+The 20261029 release implements this path in both ServoDriver_2837x and
+ServoDriver_2838x, UserApp/Source/PWM_Loop.c:958–1143. DefineGeneral.h
+sets the interpolation counter ceiling to 200 ticks. CspMode.c provides
+the static initial values. Output is glPosRef (before the Jerk filter; its
+firmware default is zero). The drive starts enabled and stationary, and
+remains in normal operation inside the software position limits.
 """
 import numpy as np
 from numba import njit
 
 
 def interpolation_state(initial):
-    """Initialize the interpolation history from a stationary target."""
+    """Firmware delay line at a settled initial target; reuse across incoming batches."""
     state = np.zeros((len(initial), 11), dtype=np.int64)
     state[:, :4] = np.asarray(initial)[:, None]
     state[:, 6:8] = (200, 1)
@@ -39,13 +43,14 @@ def interpolate_chunk(slots, frame_at_tick, state, periods):
                 elif previous_error == -1:
                     handshake_error = 0 if error == 1 else -1
                     previous_error = handshake_error
-                # Other errors leave the current phase correction unchanged.
+                # Other error values retain their state in the released code.
                 phase = 0 if handshake_error == 1 else (-2 if handshake_error == -1 else -1)
                 older, previous = previous, target
                 previous_delta, delta = delta, incoming - target
                 target = incoming
                 elapsed = 1
-                # Apply the new interpolated position on a subsequent tick with an unchanged target.
+                # The receive branch computes glAbsTrgtITP but writes glAbsTrgt
+                # only on a subsequent tick without a changed target.
             else:
                 elapsed += 1
                 if elapsed > limit:
@@ -83,7 +88,7 @@ def interpolate_chunk(slots, frame_at_tick, state, periods):
 
 @njit
 def _apply_profile(demands, initial, speed, accel, decel):
-    """Limit reference velocity, acceleration and deceleration to the selected profile."""
+    """Firmware ControlBit != 0 profile, PWM_Loop.c:1144–1232."""
     dt = np.float32(0.00005)
     for axis in range(len(initial)):
         reference = np.int64(initial[axis])
@@ -109,15 +114,15 @@ def _apply_profile(demands, initial, speed, accel, decel):
 
 def v4_csp_reference(received_counts, bus_axis, initial_counts, *, control_bit,
                      profile_speed=0, profile_accel=100_000, profile_decel=100_000):
-    """Return each axis position reference in encoder counts at every servo tick.
+    """Return glPosRef counts per servo tick and axis from applied 0x607A frames.
 
     received_counts holds one signed count per transmitted frame, in wire order.
     bus_axis holds one zero-based axis or -1 per 50 µs servo tick. initial_counts
     contains each drive's settled starting target. A repeated target counts as
     a bus transmission while the drive continues its current interpolation.
-    Set control_bit to 0 for the interpolated reference or to 1 for the profile.
-    Supply the profile speed in count/s and the acceleration and deceleration
-    in count/s² using the axis settings for objects 0x6081, 0x6083 and 0x6084.
+    Select ControlBit explicitly: 0 passes the interpolated reference; 1 uses
+    0x6081 (count/s), 0x6083 and 0x6084 (count/s²), scalar or per axis. Their
+    defaults here come from the generic firmware table, not an installed arm.
     """
     slots = np.asarray(bus_axis)
     initial = np.asarray(initial_counts, dtype=np.int32)
@@ -137,9 +142,35 @@ def v4_csp_reference(received_counts, bus_axis, initial_counts, *, control_bit,
     return demands
 
 
+if __name__ == "__main__":
+    # Two changed targets, one repeated frame, and an untouched second drive.
+    slots = np.full(620, -1, dtype=np.int8)
+    slots[[0, 20, 300]] = 0
+    packets = [1000, 1000, 500]
+    refs = v4_csp_reference(packets, slots, [0, -19], control_bit=0)
+    # First frame: 200 stored ticks -> EMA = 81.2. New-value tick holds.
+    # At tick 3 the firmware divisor produces trunc(1000 / 81.2).
+    np.testing.assert_array_equal(refs[[0, 1, 2, 3, 4, 20, 199, 200, 299, 300], 0],
+                                  [0, 0, 0, 12, 24, 221, 1000, 1000, 1000, 1000])
+    # Next change: historical delta correction, endpoint, negative ramp.
+    # The previous-segment correction is intentionally *unclamped* in firmware.
+    assert refs[301, 0] == int(np.float32(199000) / np.float32(82.388))
+    np.testing.assert_array_equal(refs[[302, 303, 304, 500, 619], 0], [1000, 993, 987, 500, 500])
+    assert np.all(refs[:, 1] == -19)
+    # Source defaults (Speed=0) hold. Explicit 1 Mcnt/s² and 100 kcnt/s
+    # give 50 cnt/s per tick, integrated using the integer velocity.
+    assert np.all(v4_csp_reference(packets, slots, [0, 0], control_bit=1) == 0)
+    profiled = v4_csp_reference(packets, slots, [0, 0], control_bit=1,
+                                profile_speed=100_000, profile_accel=1_000_000,
+                                profile_decel=1_000_000)
+    np.testing.assert_array_equal(profiled[[29, 30, 41, 42], 0], [0, 1, 1, 2])
+    print("V4 absolute CSP receive/change/duplicate/interpolation/hold checks passed")
+
+
+
 @njit(cache=True)
 def board_position_filter(raw, coefficients, shift_twice):
-    """Apply the quantized position filter and return position in encoder counts."""
+    """Mirror MotorCtrl.c fixed-point recurrence, history and float32 conversion."""
     _, b, c, d, e = coefficients
     previous = older = output_previous = output_older = int(raw[0]) * 20000
     result = np.empty(len(raw), dtype=np.int32)
@@ -180,3 +211,113 @@ def board_csp_setpoints_chunk(raw, coefficients, enabled, ff_gain, ff_filter, st
         x2, x1, y2, y1 = x1, x, y1, y
     state[0], state[1], state[2], state[3], state[4] = x1, x2, y1, y2, ff
     return position, velocity
+
+
+@njit(cache=True)
+def board_csp_six_sync(counts, stride, zeros, signs, enabled_arr, coeff_mat,
+                       ff_gains, ff_filters, arm_signs, rpc):
+    """Fused bit-exact 6-axis V4 CSP interpolator + native board biquad/FF filter (zero intermediate arrays)."""
+    n_groups = counts.shape[0]
+    tick_count = n_groups * stride
+    ref = np.empty((tick_count + 1, 6), dtype=np.float64)
+    feed = np.empty((tick_count, 6), dtype=np.float64)
+    limit = 200
+    inv_20k = np.float32(0.00005)
+    p01 = np.float32(0.01)
+    p99 = np.float32(0.99)
+    p05 = np.float32(0.5)
+    for j in range(6):
+        z_j = np.int64(zeros[j])
+        s_j = np.int64(signs[j])
+        en_j = enabled_arr[j] != 0
+        c1 = np.int64(coeff_mat[j, 1])
+        c2 = np.int64(coeff_mat[j, 2])
+        c3 = np.int64(coeff_mat[j, 3])
+        c4 = np.int64(coeff_mat[j, 4])
+        fg = np.int64(ff_gains[j])
+        fflt = np.int64(ff_filters[j])
+        fflt_c = np.int64(64) - fflt
+        scale_feed = float(s_j) * rpc
+        scale_ref = scale_feed * arm_signs[j]
+
+        native0 = np.int64(np.int32(z_j + s_j * np.int64(counts[0, j])))
+        target = native0
+        previous = native0
+        older = native0
+        demand = native0
+        delta = np.int64(0)
+        previous_delta = np.int64(0)
+        elapsed = np.int64(200)
+        measured = np.int64(1)
+        previous_error = np.int64(0)
+        handshake_error = np.int64(0)
+        phase = np.int64(1)
+        period = np.float32(80.0)
+
+        x1 = native0 * np.int64(20000)
+        x2 = x1
+        y1 = x1
+        y2 = x1
+        ff = np.int64(0)
+
+        tick = 0
+        for g in range(n_groups):
+            incoming_g = np.int64(np.int32(z_j + s_j * np.int64(counts[g, j])))
+            for s in range(stride):
+                incoming = incoming_g if s == 0 else target
+                if incoming != target:
+                    measured = elapsed
+                    period = np.float32(measured) * p01 + period * p99
+                    err = measured - np.int64(period + p05)
+                    if previous_error == 0:
+                        handshake_error = err
+                        previous_error = err
+                    elif previous_error == 1:
+                        handshake_error = np.int64(0) if err == -1 else np.int64(1)
+                        previous_error = handshake_error
+                    elif previous_error == -1:
+                        handshake_error = np.int64(0) if err == 1 else np.int64(-1)
+                        previous_error = handshake_error
+                    phase = np.int64(0) if handshake_error == 1 else (np.int64(-2) if handshake_error == -1 else np.int64(-1))
+                    older = previous
+                    previous = target
+                    previous_delta = delta
+                    delta = incoming - target
+                    target = incoming
+                    elapsed = np.int64(1)
+                else:
+                    elapsed += 1
+                    if elapsed > limit:
+                        elapsed = limit
+                        demand = target
+                    elif phase < 0:
+                        inc = np.float32(previous_delta * (measured + phase)) / period
+                        demand = np.int64(np.float32(older) + inc)
+                        phase += 1
+                    elif phase == 0:
+                        demand = older + previous_delta
+                        phase = np.int64(1)
+                    else:
+                        inc = np.float32(delta * (elapsed - 3)) / period
+                        if abs(inc) >= abs(delta):
+                            demand = previous + delta
+                        else:
+                            demand = np.int64(np.float32(previous) + inc)
+
+                raw_i32 = np.int64(np.int32(demand))
+                x = raw_i32 * np.int64(20000)
+                y = x
+                if en_j:
+                    y += (c1 * (x1 - x) + c2 * (x2 - x) - c3 * (y1 - x) - c4 * (y2 - x)) >> 16
+                feed_v = ((y - y1) * fg) >> 14
+                ff = (feed_v * fflt + ff * fflt_c) >> 6
+                pos_i32 = np.int64(np.int32(np.float32(y) * inv_20k))
+                x2 = x1
+                x1 = x
+                y2 = y1
+                y1 = y
+                feed[tick, j] = float(np.int32(ff)) * scale_feed
+                ref[tick, j] = float(pos_i32 - z_j) * scale_ref
+                tick += 1
+        ref[tick_count, j] = ref[tick_count - 1, j]
+    return ref, feed

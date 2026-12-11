@@ -9,14 +9,43 @@ EPS = np.finfo(float).eps
 
 @njit(cache=True, inline='always')
 def _friction_component(omega, offset, amplitude, ws, power, w_eps, with_slope):
-    x = (abs(omega) / ws) ** power
-    decay = amplitude * np.exp(-x)
+    if amplitude == 0.0:
+        x = 0.0
+        decay = 0.0
+    else:
+        u = abs(omega) / ws
+        if power == 1.0:
+            x = u
+        elif power == 1.5:
+            x = u * np.sqrt(u)
+        elif power == 2.0:
+            x = u * u
+        elif power == 0.5:
+            x = np.sqrt(u)
+        else:
+            x = u ** power
+        if x > 80.0:
+            decay = 0.0
+        elif x < 1.0e-7:
+            # Exact to < 2e-22 (0 ULP in float64); avoids 48 exp() calls/tick when low_ws=1e12.
+            decay = amplitude * (1.0 - x + 0.5 * x * x)
+        else:
+            decay = amplitude * np.exp(-x)
     shape = offset + decay
-    smooth_sign = np.tanh(omega / w_eps)
+    z = omega / w_eps
+    if z > 19.5:
+        smooth_sign = 1.0
+        sech2 = 0.0
+    elif z < -19.5:
+        smooth_sign = -1.0
+        sech2 = 0.0
+    else:
+        smooth_sign = np.tanh(z)
+        sech2 = 1.0 - smooth_sign * smooth_sign
     torque = shape * smooth_sign
     slope = 0.0
     if with_slope:
-        slope = shape * (1.0 - smooth_sign * smooth_sign) / w_eps
+        slope = shape * sech2 / w_eps
         # At zero the derivative of the envelope times smooth_sign is zero
         # for every positive power, including fractional powers below one.
         if omega != 0.0 and decay != 0.0:

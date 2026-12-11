@@ -259,8 +259,8 @@ def run(folder, operation, duration_s=None, trials=4):
         response = replay(counts)
         metrics = scores(target, response)
     elif operation == "optimize":
-        counts, _, _ = optimize(target, robot, lambda c: replay(c, spatial_stride=8), trials)
-        response = replay(counts, spatial_stride=1)
+        counts, _, _ = optimize(target, robot, lambda c: replay(c), trials)
+        response = replay(counts)
         metrics = scores(target, response)
     else:
         raise ValueError("Choose replay or optimize.")

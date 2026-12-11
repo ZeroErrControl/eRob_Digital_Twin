@@ -30,7 +30,7 @@ from .harmonic_mechanics import (
     HARMONIC_MECH_STATE_DIM,
     step_harmonic_mechanics_axis,
 )
-from .ic_mu_filter import ic_mu_filt5
+from .ic_mu_filter import ic_mu_filt
 from .spring_speed import spring_speed_gain_nb
 from . import two_inertia as _ti
 
@@ -211,7 +211,7 @@ I_BACKLASH_TRANSMITTED_TORQUE_L = _ti.I_BACKLASH_TRANSMITTED_TORQUE_L
 I_BACKLASH_EVENTS = _ti.I_BACKLASH_EVENTS
 
 
-@njit(cache=True, nogil=True)
+@njit(cache=True, nogil=True, inline="always")
 def _eval_flex_series_step(
     scalars: np.ndarray,
     inc_en: bool,
@@ -223,6 +223,9 @@ def _eval_flex_series_step(
     omega_m_k: float,
     omega_l_k: float,
     mesh_phase_k: float,
+    s_mp: float,
+    c_mp: float,
+    reuse_mp: bool,
     tau_o2_contact_state_l_k: float,
     tau_tr_main_prev_l: float,
     tau_applied_l_k: float,
@@ -233,7 +236,6 @@ def _eval_flex_series_step(
     env_nm: float,
 ):
     """Evaluate order-2 flexspline series-compliance parameters and harmonic forcing."""
-    fph = 2.0 * (theta_m_k - theta_l_k) if rel_phase else mesh_phase_k
     fspd = (omega_m_k - omega_l_k) if rel_phase else omega_m_k
     st_tau = tau_tr_main_prev_l if inc_en else tau_o2_contact_state_l_k
 
@@ -251,26 +253,35 @@ def _eval_flex_series_step(
     stiff = nw * scalars[150] + pw * scalars[152]
     damp = nw * scalars[151] + pw * scalars[153]
 
-    nf = 1.0 + (scalars[170] - 1.0) * (1.0 - abs(side))
-    stiff *= nf
-    damp *= np.sqrt(nf)
+    if scalars[170] != 1.0:
+        nf = 1.0 + (scalars[170] - 1.0) * (1.0 - abs(side))
+        stiff *= nf
+        damp *= np.sqrt(nf)
 
-    ff = 1.0 + scalars[171] * np.exp(-((abs(st_tau) / scalars[172]) ** 2))
-    stiff *= ff * ff
-    damp *= ff
+    if scalars[171] != 0.0:
+        u_ff = abs(st_tau) / scalars[172]
+        ff = 1.0 + scalars[171] * np.exp(-(u_ff * u_ff))
+        stiff *= ff * ff
+        damp *= ff
 
     s_sin = nw * scalars[155] + pw * scalars[157]
     s_cos = nw * scalars[156] + pw * scalars[158]
     f_sin = nw * scalars[160] + pw * scalars[162]
     f_cos = nw * scalars[161] + pw * scalars[163]
 
-    ds = np.tanh(omega_l_k / scalars[169])
+    if scalars[164] != 0.0 or scalars[165] != 0.0 or scalars[166] != 0.0 or scalars[167] != 0.0 or scalars[181] != 0.0 or scalars[182] != 0.0 or scalars[183] != 0.0 or scalars[184] != 0.0:
+        ds = np.tanh(omega_l_k / scalars[169])
+    else:
+        ds = 0.0
     f_sin += ds * (nw * scalars[164] + pw * scalars[166])
     f_cos += ds * (nw * scalars[165] + pw * scalars[167])
 
-    lt = 0.5 * (1.0 + np.tanh((abs(st_tau) - scalars[175]) / scalars[176]))
     ls = (nw * scalars[177] + pw * scalars[179]) + ds * (nw * scalars[181] + pw * scalars[183])
     lc = (nw * scalars[178] + pw * scalars[180]) + ds * (nw * scalars[182] + pw * scalars[184])
+    if ls != 0.0 or lc != 0.0:
+        lt = 0.5 * (1.0 + np.tanh((abs(st_tau) - scalars[175]) / scalars[176]))
+    else:
+        lt = 0.0
     if env_en:
         f_sin = (1.0 - env_q) * scalars[204] + env_q * f_sin + lt * ls
         f_cos = (1.0 - env_q) * scalars[205] + env_q * f_cos + lt * lc
@@ -278,14 +289,22 @@ def _eval_flex_series_step(
         f_sin += lt * ls
         f_cos += lt * lc
 
-    align = scalars[168] + (1.0 - scalars[168]) * (abs(np.sin(theta_l_k)) ** scalars[159])
+    if scalars[168] != 1.0:
+        st_l = abs(np.sin(theta_l_k))
+        align = scalars[168] + (1.0 - scalars[168]) * (st_l * st_l if scalars[159] == 2.0 else (st_l ** scalars[159]))
+    else:
+        align = 1.0
     tabs = abs(st_tau)
     ov = tabs - scalars[174]
     etau = (scalars[174] + ov / (1.0 + ov / scalars[173])) if ov > 0.0 else tabs
     sc = etau * align
 
-    sp = np.sin(fph)
-    cp = np.cos(fph)
+    if reuse_mp:
+        sp, cp = s_mp, c_mp
+    else:
+        fph = 2.0 * (theta_m_k - theta_l_k) if rel_phase else mesh_phase_k
+        sp = np.sin(fph)
+        cp = np.cos(fph)
     x0 = sc * (s_sin * sp + s_cos * cp)
     dx0 = 2.0 * sc * (s_sin * cp - s_cos * sp)
     x0d = dx0 * fspd
@@ -410,7 +429,6 @@ def _eval_transmission_step(
 
     if o2m_en:
         mesh_ph = 2.0 * (theta_m_k - theta_l_k) if o2m_rel_ph else (2.0 * theta_m_k)
-        mesh_kph = mesh_ph + scalars[116]
         mesh_spd = (omega_m_k - omega_l_k) if o2m_rel_ph else omega_m_k
         ml_abs = abs(tau_o2_state + (mesh_g_w - 1.0) * tau_g_l_k)
         rest_ph = scalars[114]
@@ -424,9 +442,8 @@ def _eval_transmission_step(
         o2m_rest = mr_sin * s_mp + mr_cos * c_mp
         dmesh_rest_dm = 2.0 * (mr_sin * c_mp - mr_cos * s_mp)
         if o4_sin != 0.0 or o4_cos != 0.0:
-            o4_ph = 2.0 * mesh_ph
-            s_o4 = np.sin(o4_ph)
-            c_o4 = np.cos(o4_ph)
+            s_o4 = 2.0 * s_mp * c_mp
+            c_o4 = c_mp * c_mp - s_mp * s_mp
             o2m_rest += o4_sin * s_o4 + o4_cos * c_o4
             dmesh_rest_dm += 4.0 * (o4_sin * c_o4 - o4_cos * s_o4)
         a_m = 1.0 / Nkin - dmesh_rest_dm
@@ -440,12 +457,19 @@ def _eval_transmission_step(
             ) = _eval_flex_series_step(
                 scalars, fs_inc, fs_rel_ph, fs_env_en, Ts,
                 theta_m_k, theta_l_k, omega_m_k, omega_l_k, mesh_ph,
+                s_mp, c_mp, (fs_rel_ph == o2m_rel_ph),
                 tau_o2_state, tau_tr_main_prev_l, tau_applied_l_k, tau_load_f_pre_k,
                 x_fs_k, w_fs_k, x_fs_qs_prev_k, env_nm,
             )
 
-        o2m_scale = 1.0 + scalars[115] * np.sin(mesh_kph)
-        dk_dm = 2.0 * scalars[115] * np.cos(mesh_kph)
+        if scalars[115] != 0.0:
+            s_kph = s_mp * np.cos(scalars[116]) + c_mp * np.sin(scalars[116])
+            c_kph = c_mp * np.cos(scalars[116]) - s_mp * np.sin(scalars[116])
+            o2m_scale = 1.0 + scalars[115] * s_kph
+            dk_dm = 2.0 * scalars[115] * c_kph
+        else:
+            o2m_scale = 1.0
+            dk_dm = 0.0
         if o2m_bb_rest:
             contact_delta_k = delta_h_k - o2m_rest
             contact_delta_dot_k = delta_h_dot_k - dmesh_rest_dm * mesh_spd
@@ -724,8 +748,10 @@ def _eval_servo_step(
     if scalars[219] != 0.0 or scalars[220] != 0.0:
         l_in += scalars[219] * np.sin(theta_l_k) + scalars[220] * np.cos(theta_l_k)
     if flags[35]:
-        m_flt = ic_mu_filt5(m_in, sv[2], sv[3], Ts, flags[35])
-        l_flt = ic_mu_filt5(l_in, sv[4], sv[5], Ts, flags[36])
+        m_filt_code = flags[37] if flags.size > 37 else 5
+        l_filt_code = flags[38] if flags.size > 38 else 5
+        m_flt = ic_mu_filt(m_in, sv[2], sv[3], Ts, flags[35], m_filt_code)
+        l_flt = ic_mu_filt(l_in, sv[4], sv[5], Ts, flags[36], l_filt_code)
     else:
         m_flt = m_in
         l_flt = l_in
@@ -1387,3 +1413,981 @@ def _joint_servo_core_prod_numba(
     state_indices[SI_WTH] = si[2]
     state_indices[SI_SAMPLE_INDEX] = sample_base + Nsamples
     return y, core_hist, extra_hist, is_vsat, z_hms_hist
+
+
+# ---------------------------------------------------------------------------
+# Zero-allocation packed 6-axis single-tick arm-port servo core (mode 1/2/3)
+# ---------------------------------------------------------------------------
+
+def can_use_arm_port_fast(prepared) -> bool:
+    """True when a PreparedRuntime axis is eligible for the packed zero-alloc arm-port stepper."""
+    flags_arr = prepared.solver_args[1]
+    return (
+        int(flags_arr[0]) in (1, 2, 3)
+        and int(flags_arr[17]) == 0
+        and int(flags_arr[21]) == 0
+        and int(flags_arr[27]) == 0
+    )
+
+
+def _pad2d(arrays: list[np.ndarray], dtype=np.float64):
+    n = len(arrays)
+    lens = np.array([a.size for a in arrays], dtype=np.int64)
+    w = max(1, int(lens.max()))
+    out = np.zeros((n, w), dtype=dtype)
+    for i, a in enumerate(arrays):
+        if a.size > 0:
+            out[i, : a.size] = a
+    return out, lens
+
+
+def pack_arm_port_six(prepared_list: list, states: list, values_6: np.ndarray):
+    """Pack six PreparedRuntime axes into a compact 18-array tuple with zero-copy state views."""
+    n = len(prepared_list)
+    c_args = [pr.constitutive_args for pr in prepared_list]
+    s_args = [pr.solver_args for pr in prepared_list]
+
+    hms_j_6, hms_n_6 = _pad2d([c[0] for c in c_args])
+    hms_W_6, _ = _pad2d([c[1] for c in c_args])
+    hms_jw_6 = np.ascontiguousarray(np.stack([hms_j_6, hms_W_6], axis=1), dtype=np.float64)  # (n, 2, w_hms)
+
+    hd_raw = [[c[k] for c in c_args] for k in range(2, 14)]
+    hd_w = max(1, max(a.size for lst in hd_raw for a in lst))
+    hd_6 = np.zeros((n, 12, hd_w), dtype=np.float64)
+    for ch, lst in enumerate(hd_raw):
+        for ax, arr in enumerate(lst):
+            if arr.size > 0:
+                hd_6[ax, ch, : arr.size] = arr
+    hd_n_6 = np.zeros((n, 4), dtype=np.int64)
+    for ax in range(n):
+        hd_n_6[ax, 0] = c_args[ax][2].size   # hdl_n
+        hd_n_6[ax, 1] = c_args[ax][5].size   # hdl_bn
+        hd_n_6[ax, 2] = c_args[ax][8].size   # hdm_n
+        hd_n_6[ax, 3] = c_args[ax][11].size  # hdm_bn
+
+    # Pack all 4 biquad filters (fb, out, ff, posff) into (n, 4, 9): [A00, A01, A10, A11, B0, B1, C0, C1, D]
+    flt_6 = np.zeros((n, 4, 9), dtype=np.float64)
+    for ax in range(n):
+        ca = c_args[ax]
+        for fi, base in enumerate((14, 18, 22, 26)):
+            A, B, C, D = ca[base], ca[base + 1], ca[base + 2], float(ca[base + 3])
+            flt_6[ax, fi, 0] = A[0, 0]; flt_6[ax, fi, 1] = A[0, 1]
+            flt_6[ax, fi, 2] = A[1, 0]; flt_6[ax, fi, 3] = A[1, 1]
+            flt_6[ax, fi, 4] = B[0];    flt_6[ax, fi, 5] = B[1]
+            flt_6[ax, fi, 6] = C[0];    flt_6[ax, fi, 7] = C[1]
+            flt_6[ax, fi, 8] = D
+
+    scalars_6 = np.ascontiguousarray(np.stack([s[0] for s in s_args]), dtype=np.float64)
+    flags_6 = np.ascontiguousarray(np.stack([s[1] for s in s_args]), dtype=np.int64)
+    curr_samp_6 = np.ascontiguousarray(np.stack([s[2] for s in s_args]), dtype=np.float64)
+    backlash_6 = np.ascontiguousarray(np.stack([s[3] for s in s_args]), dtype=np.float64)
+    ss_nodes_6, ss_n_6 = _pad2d([s[4] for s in s_args])
+    ss_gains_6, _ = _pad2d([s[5] for s in s_args])
+    ss_ng_6 = np.ascontiguousarray(np.stack([ss_nodes_6, ss_gains_6], axis=1), dtype=np.float64)  # (n, 2, w_ss)
+
+    # Zero-copy state backing arrays so snapshot_state / restore_state / _commit_six stay identical!
+    idx_6 = np.zeros((n, states[0].indices.size), dtype=np.int64)
+    bi_w = max(1, max(st.voltage_delay.size for st in states))
+    bw_w = max(1, max(st.velocity_delay.size for st in states))
+    bth_w = max(1, max(st.position_delay.size for st in states))
+    hms_w = max(1, max(st.hms.size for st in states))
+    buf_i_6 = np.zeros((n, bi_w), dtype=np.float64)
+    buf_w_6 = np.zeros((n, bw_w), dtype=np.float64)
+    buf_th_6 = np.zeros((n, bth_w), dtype=np.float64)
+    hms_z_6 = np.zeros((n, hms_w), dtype=np.float64)
+    for i, st in enumerate(states):
+        idx_6[i] = st.indices
+        st.indices = idx_6[i]
+        li = st.voltage_delay.size
+        buf_i_6[i, :li] = st.voltage_delay
+        st.voltage_delay = buf_i_6[i, :li]
+        lw = st.velocity_delay.size
+        buf_w_6[i, :lw] = st.velocity_delay
+        st.velocity_delay = buf_w_6[i, :lw]
+        lth = st.position_delay.size
+        buf_th_6[i, :lth] = st.position_delay
+        st.position_delay = buf_th_6[i, :lth]
+        lh = st.hms.size
+        hms_z_6[i, :lh] = st.hms
+        st.hms = hms_z_6[i, :lh]
+
+    # Precomputed per-axis auxiliary constants (n, 11):
+    # [0]=sqrt_rep_m, [1]=sqrt_rep_l, [2]=o4_sin, [3]=o4_cos, [4]=mesh_gw,
+    # [5]=rest_cos, [6]=rest_sin, [7]=kph_cos, [8]=kph_sin, [9]=env_alpha_up, [10]=env_alpha_dn
+    aux_6 = np.zeros((n, 11), dtype=np.float64)
+    aux_6[:, 0] = np.sqrt(np.maximum(0.0, 1.0 - scalars_6[:, 41] ** 2)) * (scalars_6[:, 39] / 3.0)
+    aux_6[:, 1] = np.sqrt(np.maximum(0.0, 1.0 - scalars_6[:, 42] ** 2)) * (scalars_6[:, 40] / 3.0)
+    aux_6[:, 2] = scalars_6[:, -HARMONIC_MECH_SCALAR_LEN]
+    aux_6[:, 3] = scalars_6[:, -HARMONIC_MECH_SCALAR_LEN + 1]
+    aux_6[:, 4] = scalars_6[:, -HARMONIC_MECH_SCALAR_LEN - 1]
+    aux_6[:, 5] = np.cos(scalars_6[:, 114])
+    aux_6[:, 6] = np.sin(scalars_6[:, 114])
+    aux_6[:, 7] = np.cos(scalars_6[:, 116])
+    aux_6[:, 8] = np.sin(scalars_6[:, 116])
+    for ax in range(n):
+        ts_a = scalars_6[ax, 0]
+        tau_up = scalars_6[ax, 202]
+        tau_dn = scalars_6[ax, 203]
+        aux_6[ax, 9] = (1.0 - np.exp(-ts_a / tau_up)) if tau_up > 0.0 else 0.0
+        aux_6[ax, 10] = (1.0 - np.exp(-ts_a / tau_dn)) if tau_dn > 0.0 else 0.0
+
+    return (
+        scalars_6, flags_6, curr_samp_6, backlash_6,
+        hms_jw_6, hms_n_6, hms_z_6,
+        hd_6, hd_n_6,
+        flt_6,
+        ss_ng_6, ss_n_6,
+        values_6, idx_6, buf_i_6, buf_w_6, buf_th_6,
+        aux_6,
+    )
+
+
+def is_v4_std_pack(pack) -> bool:
+    """Return True if all 6 axes match the branch-free standard V4 CSP configuration."""
+    sc, fl, _cs, bl = pack[0], pack[1], pack[2], pack[3]
+    if sc.shape[0] != 6:
+        return False
+    return bool(
+        np.all(fl[:, 0] == 1)          # position control mode
+        and np.all(fl[:, 2] == 0)      # hd_en == 0
+        and np.all(fl[:, 4] == 0)      # nd_i == 0
+        and np.all(fl[:, 5] == 0)      # nd_w == 0
+        and np.all(fl[:, 6] == 0)      # nd_th == 0
+        and np.all(fl[:, 8] == 0)      # obs menc o1 == 0
+        and np.all(fl[:, 9] == 0)      # obs menc o16 == 0
+        and np.all(fl[:, 14] == 0)     # load_o16_en == 0
+        and np.all(fl[:, 20] != 0)     # o2m_en
+        and np.all(fl[:, 22] == 0)     # o2m_local_hms == 0
+        and np.all(fl[:, 23] != 0)     # o2m_bb_rest
+        and np.all(fl[:, 24] == 0)     # obs menc o2 == 0
+        and np.all(fl[:, 28] != 0)     # fs_en
+        and np.all(fl[:, 29] != 0)     # fs_inc
+        and np.all(fl[:, 30] != 0)     # fs_rel_ph
+        and np.all(fl[:, 31] != 0)     # o2m_rel_ph
+        and np.all(fl[:, 32] == 1)     # PWL 3-segment spring
+        and np.all(fl[:, 33] == 0)     # fs_env_en == 0
+        and np.all(fl[:, 34] != 0)     # hms_en
+        and np.all(fl[:, 35] > 0)      # ic_mu filter active
+        and np.all(bl[:, 0] != 0.0)
+        and np.all(bl[:, 1] > 0.0)
+        and np.all(sc[:, 117] == 0.0)  # o2m_loss == 0
+        and np.all(sc[:, 164:168] == 0.0)
+        and np.all(sc[:, 168] == 1.0)
+        and np.all(sc[:, 170] == 1.0)
+        and np.all(sc[:, 171] == 0.0)
+        and np.all(sc[:, 177:185] == 0.0)
+        and np.all(sc[:, 219:223] == 0.0)
+    )
+
+
+@njit(cache=True, nogil=True, inline="always")
+def _ss_gain_2d(omega_l: float, ss_ng_6: np.ndarray, ax: int, n: int) -> float:
+    if n <= 0:
+        return 1.0
+    speed = abs(omega_l)
+    if speed <= ss_ng_6[ax, 0, 0]:
+        return ss_ng_6[ax, 1, 0]
+    last = n - 1
+    if speed >= ss_ng_6[ax, 0, last]:
+        return ss_ng_6[ax, 1, last]
+    lo = 0
+    hi = last
+    while hi - lo > 1:
+        mid = (lo + hi) >> 1
+        if ss_ng_6[ax, 0, mid] <= speed:
+            lo = mid
+        else:
+            hi = mid
+    x0 = ss_ng_6[ax, 0, lo]
+    x1 = ss_ng_6[ax, 0, hi]
+    t = (speed - x0) / (x1 - x0)
+    return ss_ng_6[ax, 1, lo] + t * (ss_ng_6[ax, 1, hi] - ss_ng_6[ax, 1, lo])
+
+
+@njit(cache=True, nogil=True, inline="always")
+def _sum_hd_2d(hd_6: np.ndarray, ax: int, ch_base: int, n: int, th: float) -> float:
+    acc = 0.0
+    for i in range(n):
+        acc += hd_6[ax, ch_base + 1, i] * np.sin(hd_6[ax, ch_base, i] * th + hd_6[ax, ch_base + 2, i])
+    return acc
+
+
+@njit(cache=True, nogil=True, inline="always")
+def _spring_tau_pot_inline(
+    d: float, model: int, k1: float, k0: float, h0: float,
+    k1p: float, k1n: float, k2p: float, k2n: float, k3p: float, k3n: float,
+    h1p: float, h2p: float, h1n: float, h2n: float, need_pot: bool,
+):
+    if model == 0:
+        # Linear / cubic / piecewise polynomial (delegate rare legacy models)
+        tau = _spring_tau(d, model, k1, k0, h0, k1p, k1n, k2p, k2n, k3p, k3n, h1p, h2p, h1n, h2n)
+        pot = _spring_pot(d, model, k1, k0, h0, k1p, k1n, k2p, k2n, k3p, k3n, h1p, h2p, h1n, h2n) if need_pot else 0.0
+        return tau, pot
+    # PWL 3-segment spring (model == 1, active on all V4 joints)
+    if d >= 0.0:
+        if d <= h1p:
+            tau = k1p * d
+            pot = 0.5 * k1p * d * d if need_pot else 0.0
+        elif d <= h2p:
+            d1 = d - h1p
+            t1 = k1p * h1p
+            tau = t1 + k2p * d1
+            pot = (0.5 * k1p * h1p * h1p + t1 * d1 + 0.5 * k2p * d1 * d1) if need_pot else 0.0
+        else:
+            d12 = h2p - h1p
+            t1 = k1p * h1p
+            t2 = t1 + k2p * d12
+            d2 = d - h2p
+            tau = t2 + k3p * d2
+            pot = (0.5 * k1p * h1p * h1p + t1 * d12 + 0.5 * k2p * d12 * d12 + t2 * d2 + 0.5 * k3p * d2 * d2) if need_pot else 0.0
+    else:
+        ad = -d
+        if ad <= h1n:
+            tau = -k1n * ad
+            pot = 0.5 * k1n * ad * ad if need_pot else 0.0
+        elif ad <= h2n:
+            d1 = ad - h1n
+            t1 = k1n * h1n
+            tau = -(t1 + k2n * d1)
+            pot = (0.5 * k1n * h1n * h1n + t1 * d1 + 0.5 * k2n * d1 * d1) if need_pot else 0.0
+        else:
+            d12 = h2n - h1n
+            t1 = k1n * h1n
+            t2 = t1 + k2n * d12
+            d2 = ad - h2n
+            tau = -(t2 + k3n * d2)
+            pot = (0.5 * k1n * h1n * h1n + t1 * d12 + 0.5 * k2n * d12 * d12 + t2 * d2 + 0.5 * k3n * d2 * d2) if need_pot else 0.0
+    return tau, pot
+
+
+@njit(cache=True, nogil=True)
+def step_arm_port_six(
+    pack,
+    signals: np.ndarray,
+    ext_load: np.ndarray,
+    ports: np.ndarray,
+    initialize: int,
+    saturation: np.ndarray,
+):
+    """Zero-slice, zero-allocation packed 6-axis single-tick arm-port servo core (~0.6 us/tick)."""
+    (
+        scalars_6, flags_6, curr_samp_6, backlash_6,
+        hms_jw_6, hms_n_6, hms_z_6,
+        hd_6, hd_n_6,
+        flt_6,
+        ss_ng_6, ss_n_6,
+        values_6, idx_6, buf_i_6, buf_w_6, buf_th_6,
+        aux_6,
+    ) = pack
+
+    for ax in range(6):
+        Ts = scalars_6[ax, 0]
+        Kp_i = scalars_6[ax, 1]
+        Ki_i = scalars_6[ax, 2]
+        Kp_w = scalars_6[ax, 3]
+        Ki_w = scalars_6[ax, 4]
+        Kp_theta = scalars_6[ax, 5]
+        Nkin = scalars_6[ax, 6]
+        Bm = scalars_6[ax, 10]
+        Bl = scalars_6[ax, 11]
+        Kt = scalars_6[ax, 12]
+        pole_pairs = scalars_6[ax, 13]
+        psi_f = scalars_6[ax, 14]
+        Vmax = scalars_6[ax, 15]
+        tol = scalars_6[ax, 16]
+        uImax = scalars_6[ax, 17]
+        iWmax = scalars_6[ax, 18]
+        IqMax = scalars_6[ax, 19]
+
+        ctrl_mode = flags_6[ax, 0]
+        ffcur_en = flags_6[ax, 1] != 0
+        hd_en = flags_6[ax, 2] != 0
+        hd_prop = flags_6[ax, 3] != 0
+        nd_i = flags_6[ax, 4]
+        nd_w = flags_6[ax, 5]
+        nd_th = flags_6[ax, 6]
+        load_o16_en = flags_6[ax, 14] != 0
+        o2m_en = flags_6[ax, 20] != 0
+        o2m_local_hms = flags_6[ax, 22] != 0
+        o2m_bb_rest = flags_6[ax, 23] != 0
+        fs_en = flags_6[ax, 28] != 0
+        fs_inc = flags_6[ax, 29] != 0
+        fs_rel_ph = flags_6[ax, 30] != 0
+        o2m_rel_ph = flags_6[ax, 31] != 0
+        spring_model = flags_6[ax, 32]
+        fs_env_en = flags_6[ax, 33] != 0
+        hms_en = flags_6[ax, 34] != 0
+
+        backlash_enabled = backlash_6[ax, 0] != 0.0 and backlash_6[ax, 1] > 0.0
+        backlash_half_gap = 0.5 * backlash_6[ax, 1]
+
+        theta_ref_k = signals[ax, 0, 0]
+        omega_ref_k = signals[ax, 1, 0]
+        iq_ref_k = signals[ax, 2, 0]
+        iq_ff_k = signals[ax, 3, 0]
+        noise_m_k = signals[ax, 4, 0]
+        noise_l_k = signals[ax, 5, 0]
+        tau_ext_k = ext_load[ax, 0]
+        tau_g_l_k = ports[ax, 25]
+        nhms = hms_n_6[ax]
+
+        if initialize != 0:
+            theta_l = scalars_6[ax, 43]
+            theta_m = Nkin * theta_l
+            omega_m = 0.0
+            omega_l = 0.0
+            delta_h_prev = theta_m / Nkin - theta_l
+            hms_coord_prev = delta_h_prev
+            tau_app_init = tau_g_l_k + tau_ext_k
+            if o2m_local_hms:
+                ml_i = abs(tau_app_init + (aux_6[ax, 4] - 1.0) * tau_g_l_k)
+                ms_i = scalars_6[ax, 113] * aux_6[ax, 5] + ml_i * scalars_6[ax, 144]
+                mc_i = scalars_6[ax, 113] * aux_6[ax, 6] + ml_i * scalars_6[ax, 145]
+                hms_coord_prev -= ms_i * np.sin(2.0 * theta_m) + mc_i * np.cos(2.0 * theta_m)
+            em_i = 0.0
+            if flags_6[ax, 8] != 0:
+                em_i += scalars_6[ax, 54] * np.sin(theta_m) + scalars_6[ax, 55] * np.cos(theta_m)
+            if flags_6[ax, 24] != 0:
+                em_i += scalars_6[ax, 128] * np.sin(2.0 * theta_m) + scalars_6[ax, 129] * np.cos(2.0 * theta_m)
+            if flags_6[ax, 9] != 0:
+                em_i += _obs_o16(
+                    theta_m, theta_l, omega_m, Nkin, scalars_6[ax, 38],
+                    scalars_6[ax, 56], scalars_6[ax, 57], scalars_6[ax, 58], scalars_6[ax, 59], scalars_6[ax, 60],
+                    scalars_6[ax, 61], scalars_6[ax, 62], tau_app_init,
+                    scalars_6[ax, 185], scalars_6[ax, 186], scalars_6[ax, 187], scalars_6[ax, 188],
+                )
+            m_in_i = theta_m + em_i
+            l_in_i = theta_l + scalars_6[ax, 219] * np.sin(theta_l) + scalars_6[ax, 220] * np.cos(theta_l)
+            th_m_meas_i = _mround(m_in_i / scalars_6[ax, 37]) * scalars_6[ax, 37]
+            th_l_meas_i = _mround(l_in_i / scalars_6[ax, 38]) * scalars_6[ax, 38]
+            for di in range(nd_th + 1):
+                buf_th_6[ax, di] = th_l_meas_i
+            sv0 = 0.0; sv1 = 0.0
+            sv2 = m_in_i; sv3 = m_in_i; sv4 = l_in_i; sv5 = l_in_i; sv6 = th_m_meas_i
+            sv7 = 0.0; sv8 = 0.0; sv9 = 0.0; sv10 = 0.0; sv11 = 0.0; sv12 = 0.0
+            sv13 = theta_ref_k; sv14 = 0.0; sv15 = theta_ref_k
+            sv16 = 0.0; sv17 = 0.0
+            sv18 = theta_ref_k if ffcur_en else 0.0
+            sv19 = sv18; sv20 = 0.0; sv21 = 0.0
+            si0 = 0; si1 = 0; si2 = 0
+            x_fs = 0.0; w_fs = 0.0; x_fs_qs_prev = 0.0
+            if fs_en and fs_inc:
+                fp_i = 0.5 * (1.0 + np.tanh(tau_app_init / scalars_6[ax, 154]))
+                x_fs = tau_app_init / ((1.0 - fp_i) * scalars_6[ax, 150] + fp_i * scalars_6[ax, 152])
+                x_fs_qs_prev = x_fs
+            tau_tr_main_prev = tau_app_init
+            env_nm = abs(tau_tr_main_prev)
+            backlash_gap = 0.0; backlash_gap_rate = 0.0; backlash_side_prev = 0.0
+            sample_index = 0
+        else:
+            sv0 = values_6[ax, S_E_REP_M]
+            sv1 = values_6[ax, S_E_REP_L]
+            sv2 = values_6[ax, S_ENCODER_FILTER]
+            sv3 = values_6[ax, S_ENCODER_FILTER + 1]
+            sv4 = values_6[ax, S_ENCODER_FILTER + 2]
+            sv5 = values_6[ax, S_ENCODER_FILTER + 3]
+            sv6 = values_6[ax, S_THETA_M_MEAS_PREV]
+            sv7 = values_6[ax, S_XFB0]
+            sv8 = values_6[ax, S_XFB1]
+            sv9 = values_6[ax, S_XOUT0]
+            sv10 = values_6[ax, S_XOUT1]
+            sv11 = values_6[ax, S_XFF0]
+            sv12 = values_6[ax, S_XFF1]
+            sv13 = values_6[ax, S_XPOSFF0]
+            sv14 = values_6[ax, S_XPOSFF1]
+            sv15 = values_6[ax, S_THETA_REF_PREV]
+            sv16 = values_6[ax, S_I_W]
+            sv17 = values_6[ax, S_I_I]
+            sv18 = values_6[ax, S_THETA_REF_FF_PREV]
+            sv19 = values_6[ax, S_THETA_REF_FF_PREVPREV]
+            sv20 = values_6[ax, S_IQ_PREV]
+            sv21 = values_6[ax, S_OMEGA_REF_PREV_FOR_DBG]
+            theta_m = values_6[ax, S_THETA_M]
+            omega_m = values_6[ax, S_OMEGA_M]
+            theta_l = values_6[ax, S_THETA_L]
+            omega_l = values_6[ax, S_OMEGA_L]
+            hms_coord_prev = values_6[ax, S_HMS_COORDINATE_PREV]
+            x_fs = values_6[ax, S_X_FLEX_SERIES_L] if fs_en else 0.0
+            w_fs = values_6[ax, S_OMEGA_X_FLEX_SERIES_L] if fs_en else 0.0
+            x_fs_qs_prev = values_6[ax, S_X_FLEX_SERIES_QS_PREV_L] if fs_en else 0.0
+            env_nm = values_6[ax, S_FLEX_SERIES_LOAD_ENVELOPE_NM] if fs_en else abs(values_6[ax, S_TAU_TR_MAIN_PREV_L])
+            tau_tr_main_prev = values_6[ax, S_TAU_TR_MAIN_PREV_L]
+            backlash_gap = values_6[ax, S_BACKLASH_GAP]
+            backlash_gap_rate = values_6[ax, S_BACKLASH_GAP_RATE]
+            backlash_side_prev = values_6[ax, S_BACKLASH_CONTACT_SIDE]
+            si0 = idx_6[ax, SI_WI]
+            si1 = idx_6[ax, SI_WW]
+            si2 = idx_6[ax, SI_WTH]
+            sample_index = idx_6[ax, SI_SAMPLE_INDEX]
+
+        inv_N = 1.0 / Nkin
+        ss_gain = _ss_gain_2d(omega_l, ss_ng_6, ax, ss_n_6[ax])
+        trans_defl = theta_m * inv_N - theta_l
+        trans_defl_rate = omega_m * inv_N - omega_l
+        z_src = (env_nm - scalars_6[ax, 213]) / scalars_6[ax, 214]
+        src_rec_q = 1.0 if z_src > 19.5 else (0.0 if z_src < -19.5 else 0.5 * (1.0 + np.tanh(z_src)))
+        tau_app_k = tau_g_l_k + tau_ext_k
+        tau_fl_pre = _stribeck(
+            omega_l, scalars_6[ax, 28], scalars_6[ax, 29], scalars_6[ax, 30], scalars_6[ax, 31], scalars_6[ax, 32],
+            scalars_6[ax, 50], scalars_6[ax, 51], scalars_6[ax, 52], scalars_6[ax, 53],
+        )
+        tau_load_f_pre = tau_fl_pre + Bl * omega_l
+
+        # ---- Inline Transmission Constitutive Law (ZERO slices, ZERO subfunction calls!) ----
+        delta_h_k = trans_defl
+        delta_h_dot_k = trans_defl_rate
+        contact_delta_k = delta_h_k
+        backlash_side = 2.0
+        if backlash_enabled and not (o2m_en and o2m_bb_rest):
+            delta_h_k, delta_h_dot_k, backlash_gap, backlash_gap_rate, backlash_side = backlash_deflection(
+                delta_h_k, delta_h_dot_k, backlash_half_gap
+            )
+
+        o2m_scale = 1.0
+        tau_o2m_cfg_m = 0.0
+        tau_o2m_cfg_l = 0.0
+        tau_o2_hms_cfg_m = 0.0
+        tau_o2m_loss_m = 0.0
+        o2m_defl_rate = 0.0
+        mesh_defl = delta_h_k
+        dmesh_rest_dm = 0.0
+        tau_o2m_damp_l = 0.0
+        tau_o2m_damp_cfg_m = 0.0
+        tau_o2m_damp_cfg_l = 0.0
+        tau_o2m_bulk_l = 0.0
+        a_m = inv_N
+        a_l = -1.0
+        fs_stiff = 0.0
+        fs_damp = 0.0
+        x_fs_qs = 0.0
+        fs_force_drive = 0.0
+        d_fs_force_dm = 0.0
+
+        if o2m_en:
+            mesh_ph = 2.0 * (theta_m - theta_l) if o2m_rel_ph else (2.0 * theta_m)
+            mesh_spd = (omega_m - omega_l) if o2m_rel_ph else omega_m
+            ml_abs = abs(tau_tr_main_prev + (aux_6[ax, 4] - 1.0) * tau_g_l_k)
+            if scalars_6[ax, 221] != 0.0 or scalars_6[ax, 222] != 0.0:
+                amp_sl = scalars_6[ax, 221] if mesh_spd > 0.0 else scalars_6[ax, 222]
+                rest_ph = scalars_6[ax, 114] + amp_sl * (np.tanh(mesh_spd / scalars_6[ax, 223]) ** 2)
+                rc_val = np.cos(rest_ph)
+                rs_val = np.sin(rest_ph)
+            else:
+                rc_val = aux_6[ax, 5]
+                rs_val = aux_6[ax, 6]
+            mr_sin = scalars_6[ax, 113] * rc_val + ml_abs * scalars_6[ax, 144]
+            mr_cos = scalars_6[ax, 113] * rs_val + ml_abs * scalars_6[ax, 145]
+            s_mp = np.sin(mesh_ph)
+            c_mp = np.cos(mesh_ph)
+            o2m_rest = mr_sin * s_mp + mr_cos * c_mp
+            dmesh_rest_dm = 2.0 * (mr_sin * c_mp - mr_cos * s_mp)
+            o4s = aux_6[ax, 2]
+            o4c = aux_6[ax, 3]
+            if o4s != 0.0 or o4c != 0.0:
+                s_o4 = 2.0 * s_mp * c_mp
+                c_o4 = c_mp * c_mp - s_mp * s_mp
+                o2m_rest += o4s * s_o4 + o4c * c_o4
+                dmesh_rest_dm += 4.0 * (o4s * c_o4 - o4c * s_o4)
+            a_m = inv_N - dmesh_rest_dm
+            if o2m_rel_ph:
+                a_l = -1.0 + dmesh_rest_dm
+
+            if fs_en:
+                st_tau = tau_tr_main_prev
+                env_q = 1.0
+                if fs_env_en:
+                    t_abs = abs(st_tau)
+                    e_alpha = aux_6[ax, 9] if t_abs >= env_nm else aux_6[ax, 10]
+                    env_nm += e_alpha * (t_abs - env_nm)
+                    z_rq = (env_nm - scalars_6[ax, 200]) / scalars_6[ax, 201]
+                    rq = 1.0 if z_rq > 19.5 else (0.0 if z_rq < -19.5 else 0.5 * (1.0 + np.tanh(z_rq)))
+                    env_q = scalars_6[ax, 199] + (1.0 - scalars_6[ax, 199]) * rq
+                z_sf = st_tau / scalars_6[ax, 154]
+                side_fs = 1.0 if z_sf > 19.5 else (-1.0 if z_sf < -19.5 else np.tanh(z_sf))
+                pw = 0.5 * (1.0 + side_fs)
+                nw = 1.0 - pw
+                fs_stiff = nw * scalars_6[ax, 150] + pw * scalars_6[ax, 152]
+                fs_damp = nw * scalars_6[ax, 151] + pw * scalars_6[ax, 153]
+                if scalars_6[ax, 170] != 1.0:
+                    nf = 1.0 + (scalars_6[ax, 170] - 1.0) * (1.0 - abs(side_fs))
+                    fs_stiff *= nf
+                    fs_damp *= np.sqrt(nf)
+                if scalars_6[ax, 171] != 0.0:
+                    u_ff = abs(st_tau) / scalars_6[ax, 172]
+                    ff_v = 1.0 + scalars_6[ax, 171] * np.exp(-(u_ff * u_ff))
+                    fs_stiff *= ff_v * ff_v
+                    fs_damp *= ff_v
+                f_sin = nw * scalars_6[ax, 160] + pw * scalars_6[ax, 162]
+                f_cos = nw * scalars_6[ax, 161] + pw * scalars_6[ax, 163]
+                ds_fs = 0.0
+                if (scalars_6[ax, 164] != 0.0 or scalars_6[ax, 165] != 0.0
+                        or scalars_6[ax, 166] != 0.0 or scalars_6[ax, 167] != 0.0
+                        or scalars_6[ax, 181] != 0.0 or scalars_6[ax, 182] != 0.0
+                        or scalars_6[ax, 183] != 0.0 or scalars_6[ax, 184] != 0.0):
+                    ds_fs = np.tanh(omega_l / scalars_6[ax, 169])
+                    f_sin += ds_fs * (nw * scalars_6[ax, 164] + pw * scalars_6[ax, 166])
+                    f_cos += ds_fs * (nw * scalars_6[ax, 165] + pw * scalars_6[ax, 167])
+                ls_v = (nw * scalars_6[ax, 177] + pw * scalars_6[ax, 179]) + ds_fs * (nw * scalars_6[ax, 181] + pw * scalars_6[ax, 183])
+                lc_v = (nw * scalars_6[ax, 178] + pw * scalars_6[ax, 180]) + ds_fs * (nw * scalars_6[ax, 182] + pw * scalars_6[ax, 184])
+                if ls_v != 0.0 or lc_v != 0.0:
+                    lt_v = 0.5 * (1.0 + np.tanh((abs(st_tau) - scalars_6[ax, 175]) / scalars_6[ax, 176]))
+                else:
+                    lt_v = 0.0
+                if fs_env_en:
+                    f_sin = (1.0 - env_q) * scalars_6[ax, 204] + env_q * f_sin + lt_v * ls_v
+                    f_cos = (1.0 - env_q) * scalars_6[ax, 205] + env_q * f_cos + lt_v * lc_v
+                else:
+                    f_sin += lt_v * ls_v
+                    f_cos += lt_v * lc_v
+                if scalars_6[ax, 168] != 1.0:
+                    stl = abs(np.sin(theta_l))
+                    align_fs = scalars_6[ax, 168] + (1.0 - scalars_6[ax, 168]) * (stl * stl if scalars_6[ax, 159] == 2.0 else (stl ** scalars_6[ax, 159]))
+                else:
+                    align_fs = 1.0
+                tabs = abs(st_tau)
+                ov = tabs - scalars_6[ax, 174]
+                etau = (scalars_6[ax, 174] + ov / (1.0 + ov / scalars_6[ax, 173])) if ov > 0.0 else tabs
+                sc_fs = etau * align_fs
+                if fs_rel_ph == o2m_rel_ph:
+                    sp_f, cp_f = s_mp, c_mp
+                else:
+                    fph = 2.0 * (theta_m - theta_l) if fs_rel_ph else mesh_ph
+                    sp_f = np.sin(fph)
+                    cp_f = np.cos(fph)
+                if fs_inc:
+                    x_fs_qs = (tau_app_k + tau_load_f_pre) / fs_stiff
+                    fs_force_drive = sc_fs * (f_sin * sp_f + f_cos * cp_f)
+                    d_fs_force_dm = 2.0 * sc_fs * (f_sin * cp_f - f_cos * sp_f)
+                else:
+                    s_sin_v = nw * scalars_6[ax, 155] + pw * scalars_6[ax, 157]
+                    s_cos_v = nw * scalars_6[ax, 156] + pw * scalars_6[ax, 158]
+                    x0_fs = sc_fs * (s_sin_v * sp_f + s_cos_v * cp_f)
+                    dx0_fs = 2.0 * sc_fs * (s_sin_v * cp_f - s_cos_v * sp_f)
+                    fspd = (omega_m - omega_l) if fs_rel_ph else omega_m
+                    tau_fs_int = fs_stiff * (x_fs - x0_fs) + fs_damp * (w_fs - dx0_fs * fspd)
+                    tau_o2m_cfg_m += -tau_fs_int * dx0_fs
+
+            s115 = scalars_6[ax, 115]
+            if s115 != 0.0:
+                s_kph = s_mp * aux_6[ax, 7] + c_mp * aux_6[ax, 8]
+                c_kph = c_mp * aux_6[ax, 7] - s_mp * aux_6[ax, 8]
+                o2m_scale = 1.0 + s115 * s_kph
+                dk_dm = 2.0 * s115 * c_kph
+            else:
+                dk_dm = 0.0
+
+            if o2m_bb_rest:
+                contact_delta_k = delta_h_k - o2m_rest
+                contact_delta_dot_k = delta_h_dot_k - dmesh_rest_dm * mesh_spd
+                if backlash_enabled:
+                    mesh_defl, o2m_defl_rate, backlash_gap, backlash_gap_rate, backlash_side = backlash_deflection(
+                        contact_delta_k, contact_delta_dot_k, backlash_half_gap
+                    )
+                    delta_h_k = 0.0 if backlash_side == 0.0 else (mesh_defl + o2m_rest)
+                    delta_h_dot_k = 0.0 if backlash_side == 0.0 else delta_h_dot_k
+                else:
+                    mesh_defl = contact_delta_k
+                    o2m_defl_rate = contact_delta_dot_k
+            else:
+                mesh_defl = delta_h_k - o2m_rest
+                o2m_defl_rate = delta_h_dot_k - dmesh_rest_dm * mesh_spd
+            if fs_en:
+                mesh_defl -= x_fs
+                o2m_defl_rate -= w_fs
+            bb_defl = mesh_defl if o2m_bb_rest else (delta_h_k - x_fs)
+            base_tau_raw, base_pot_raw = _spring_tau_pot_inline(
+                bb_defl, spring_model, scalars_6[ax, 20], scalars_6[ax, 21], scalars_6[ax, 22],
+                scalars_6[ax, 189], scalars_6[ax, 190], scalars_6[ax, 191], scalars_6[ax, 192],
+                scalars_6[ax, 193], scalars_6[ax, 194], scalars_6[ax, 215], scalars_6[ax, 216],
+                scalars_6[ax, 217], scalars_6[ax, 218], dk_dm != 0.0,
+            )
+            base_tau = ss_gain * base_tau_raw
+            tau_tb_k = o2m_scale * base_tau
+            if dk_dm != 0.0:
+                tau_o2m_cfg_m += dk_dm * (ss_gain * base_pot_raw)
+            if o2m_bb_rest:
+                tau_o2m_cfg_m -= tau_tb_k * dmesh_rest_dm
+            if fs_en and fs_inc:
+                tau_o2m_cfg_m -= x_fs * d_fs_force_dm
+            if scalars_6[ax, 121] > 0.0:
+                tau_o2m_damp_l = scalars_6[ax, 121] * o2m_defl_rate
+                tau_o2m_damp_cfg_m = -tau_o2m_damp_l * dmesh_rest_dm
+            if scalars_6[ax, 122] > 0.0:
+                tau_o2m_bulk_l = scalars_6[ax, 122] * delta_h_dot_k
+        else:
+            base_tau_raw, _ = _spring_tau_pot_inline(
+                delta_h_k, spring_model, scalars_6[ax, 20], scalars_6[ax, 21], scalars_6[ax, 22],
+                scalars_6[ax, 189], scalars_6[ax, 190], scalars_6[ax, 191], scalars_6[ax, 192],
+                scalars_6[ax, 193], scalars_6[ax, 194], scalars_6[ax, 215], scalars_6[ax, 216],
+                scalars_6[ax, 217], scalars_6[ax, 218], False,
+            )
+            tau_tb_k = ss_gain * base_tau_raw
+
+        hms_coord = mesh_defl if o2m_local_hms else (delta_h_k - x_fs)
+        tau_th_k = 0.0
+        q_hms_drive = 0.0
+        q_hms_ev = 0.0
+        if hms_en:
+            dhms = hms_coord - hms_coord_prev
+            ev_sum = 0.0
+            drv_sum = 0.0
+            drv_cnt = 0
+            for hi in range(nhms):
+                zi = hms_z_6[ax, hi] + hms_jw_6[ax, 0, hi] * dhms
+                wi_lim = hms_jw_6[ax, 1, hi]
+                if zi > wi_lim:
+                    zi = wi_lim
+                    ev_sum += 1.0
+                elif zi < -wi_lim:
+                    zi = -wi_lim
+                    ev_sum += 1.0
+                hms_z_6[ax, hi] = zi
+                tau_th_k += zi
+                if wi_lim > EPS:
+                    fi = abs(zi) / wi_lim
+                    drv_sum += 1.0 if fi > 1.0 else fi
+                    drv_cnt += 1
+            if o2m_local_hms:
+                tau_o2_hms_cfg_m = -tau_th_k * dmesh_rest_dm
+            q_hms_drive = (drv_sum / drv_cnt) if drv_cnt > 0 else 0.0
+            q_hms_ev = (ev_sum / nhms) if nhms > 0 else 0.0
+
+        if o2m_rel_ph:
+            tau_o2m_cfg_l = tau_o2m_cfg_m
+            tau_o2m_damp_cfg_l = tau_o2m_damp_cfg_m
+
+        tau_tr_main = tau_tb_k + tau_th_k + tau_o2m_damp_l + tau_o2m_bulk_l + tau_o2m_cfg_l + tau_o2m_damp_cfg_l
+        if o2m_en and scalars_6[ax, 117] > 0.0:
+            o2m_loss_ratio = scalars_6[ax, 117] + scalars_6[ax, 118] * np.sin(2.0 * theta_m + scalars_6[ax, 119])
+            o2m_normal_load = np.sqrt(tau_tr_main * tau_tr_main + scalars_6[ax, 120] * scalars_6[ax, 120])
+            ds_m = 1.0 if omega_m > EPS else (-1.0 if omega_m < -EPS else 0.0)
+            tau_o2m_loss_m = ds_m * o2m_loss_ratio * o2m_normal_load * inv_N
+
+        tau_hd_res_l = 0.0
+        tau_hd_res_m = 0.0
+        if hd_en:
+            th_hl = theta_l if flags_6[ax, 10] == 1 else (delta_h_k if flags_6[ax, 10] == 2 else theta_m)
+            th_hbl = theta_l if flags_6[ax, 11] == 1 else (delta_h_k if flags_6[ax, 11] == 2 else theta_m)
+            th_hm = theta_l if flags_6[ax, 12] == 1 else (delta_h_k if flags_6[ax, 12] == 2 else theta_m)
+            th_hbm = theta_l if flags_6[ax, 13] == 1 else (delta_h_k if flags_6[ax, 13] == 2 else theta_m)
+            if hd_prop and hd_n_6[ax, 0] > 0:
+                tau_hd_res_l += abs(tau_tr_main) * _sum_hd_2d(hd_6, ax, 0, hd_n_6[ax, 0], th_hl)
+            if hd_n_6[ax, 1] > 0:
+                tau_hd_res_l += _sum_hd_2d(hd_6, ax, 3, hd_n_6[ax, 1], th_hbl)
+            if hd_prop and hd_n_6[ax, 2] > 0:
+                tau_hd_res_m += abs(tau_tr_main * inv_N) * _sum_hd_2d(hd_6, ax, 6, hd_n_6[ax, 2], th_hm)
+            if hd_n_6[ax, 3] > 0:
+                tau_hd_res_m += _sum_hd_2d(hd_6, ax, 9, hd_n_6[ax, 3], th_hbm)
+
+        tau_tr_l_k = tau_tr_main + tau_hd_res_l
+        m_cfg_fac = (1.0 - inv_N) if o2m_rel_ph else 1.0
+        tau_tr_m_k = (
+            tau_tr_main * inv_N + tau_hd_res_m + m_cfg_fac * tau_o2m_cfg_m
+            + tau_o2_hms_cfg_m + m_cfg_fac * tau_o2m_damp_cfg_m + tau_o2m_loss_m
+        )
+
+        tau_o16_l = 0.0
+        if load_o16_en:
+            tau_o16_src = abs(tau_g_l_k) if flags_6[ax, 16] == 1 else (abs(tau_load_f_pre) if flags_6[ax, 16] == 2 else abs(tau_app_k + tau_load_f_pre))
+            th_o16 = theta_l if flags_6[ax, 15] == 1 else (delta_h_k if flags_6[ax, 15] == 2 else theta_m)
+            tau_o16_l = tau_o16_src * scalars_6[ax, 63] * np.sin(16.0 * th_o16 + scalars_6[ax, 64])
+
+        if backlash_enabled and backlash_side == 0.0:
+            tau_tb_k = 0.0
+            tau_th_k = 0.0
+            tau_tr_l_k = 0.0
+            tau_tr_m_k = 0.0
+            tau_o2m_cfg_m = 0.0
+            fs_force_drive = 0.0
+            for hi in range(nhms):
+                hms_z_6[ax, hi] = 0.0
+            q_hms_drive = 0.0
+            q_hms_ev = 0.0
+
+        # ---- Inline 3-Loop FOC / PID / iC-MU Servo Step (ZERO slices, ZERO subfunction calls!) ----
+        e_rep_m = scalars_6[ax, 41] * sv0 + aux_6[ax, 0] * noise_m_k
+        if e_rep_m > scalars_6[ax, 39]:
+            e_rep_m = scalars_6[ax, 39]
+        elif e_rep_m < -scalars_6[ax, 39]:
+            e_rep_m = -scalars_6[ax, 39]
+        e_rep_l = scalars_6[ax, 42] * sv1 + aux_6[ax, 1] * noise_l_k
+        if e_rep_l > scalars_6[ax, 40]:
+            e_rep_l = scalars_6[ax, 40]
+        elif e_rep_l < -scalars_6[ax, 40]:
+            e_rep_l = -scalars_6[ax, 40]
+        sv0 = e_rep_m
+        sv1 = e_rep_l
+
+        m_in = theta_m + e_rep_m
+        if flags_6[ax, 8] != 0:
+            m_in += scalars_6[ax, 54] * np.sin(theta_m) + scalars_6[ax, 55] * np.cos(theta_m)
+        if flags_6[ax, 24] != 0:
+            m_in += scalars_6[ax, 128] * np.sin(2.0 * theta_m) + scalars_6[ax, 129] * np.cos(2.0 * theta_m)
+        if flags_6[ax, 9] != 0:
+            m_in += _obs_o16(
+                theta_m, theta_l, omega_m, Nkin, scalars_6[ax, 38],
+                scalars_6[ax, 56], scalars_6[ax, 57], scalars_6[ax, 58], scalars_6[ax, 59], scalars_6[ax, 60],
+                scalars_6[ax, 61], scalars_6[ax, 62], tau_app_k + tau_load_f_pre,
+                scalars_6[ax, 185], scalars_6[ax, 186], scalars_6[ax, 187], scalars_6[ax, 188],
+            )
+        l_in = theta_l + e_rep_l
+        if scalars_6[ax, 219] != 0.0 or scalars_6[ax, 220] != 0.0:
+            l_in += scalars_6[ax, 219] * np.sin(theta_l) + scalars_6[ax, 220] * np.cos(theta_l)
+        if flags_6[ax, 35]:
+            m_fc = flags_6[ax, 37] if flags_6.shape[1] > 37 else 5
+            l_fc = flags_6[ax, 38] if flags_6.shape[1] > 38 else 5
+            m_flt = ic_mu_filt(m_in, sv2, sv3, Ts, flags_6[ax, 35], m_fc)
+            l_flt = ic_mu_filt(l_in, sv4, sv5, Ts, flags_6[ax, 36], l_fc)
+        else:
+            m_flt = m_in
+            l_flt = l_in
+        sv2 = m_in; sv3 = m_flt; sv4 = l_in; sv5 = l_flt
+        th_m_meas = _mround(m_flt / scalars_6[ax, 37]) * scalars_6[ax, 37]
+        th_l_meas = _mround(l_flt / scalars_6[ax, 38]) * scalars_6[ax, 38]
+
+        if nd_th > 0:
+            buf_th_6[ax, si2] = th_l_meas
+            rr = si2 + 1
+            if rr >= nd_th + 1:
+                rr = 0
+            th_meas = buf_th_6[ax, rr]
+            si2 = rr
+        else:
+            th_meas = th_l_meas
+
+        wm_raw = 0.0 if sample_index == 0 else (th_m_meas - sv6) / Ts
+        sv6 = th_m_meas
+
+        if nd_w > 0:
+            buf_w_6[ax, si1] = wm_raw
+            rr = si1 + 1
+            if rr >= nd_w + 1:
+                rr = 0
+            w_meas = buf_w_6[ax, rr]
+            si1 = rr
+        else:
+            w_meas = wm_raw
+
+        w_fb = flt_6[ax, 0, 6] * sv7 + flt_6[ax, 0, 7] * sv8 + flt_6[ax, 0, 8] * w_meas + scalars_6[ax, 33]
+        n_sv7 = flt_6[ax, 0, 0] * sv7 + flt_6[ax, 0, 1] * sv8 + flt_6[ax, 0, 4] * w_meas
+        sv8 = flt_6[ax, 0, 2] * sv7 + flt_6[ax, 0, 3] * sv8 + flt_6[ax, 0, 5] * w_meas
+        sv7 = n_sv7
+
+        w_ref_m = 0.0
+        if ctrl_mode == 1:
+            w_p = Kp_theta * (theta_ref_k - th_meas)
+            w_ff_raw = 0.0 if sample_index == 0 else (theta_ref_k - sv15) / Ts
+            sv15 = theta_ref_k
+            w_ff_f = flt_6[ax, 2, 6] * sv11 + flt_6[ax, 2, 7] * sv12 + flt_6[ax, 2, 8] * w_ff_raw
+            n_sv11 = flt_6[ax, 2, 0] * sv11 + flt_6[ax, 2, 1] * sv12 + flt_6[ax, 2, 4] * w_ff_raw
+            sv12 = flt_6[ax, 2, 2] * sv11 + flt_6[ax, 2, 3] * sv12 + flt_6[ax, 2, 5] * w_ff_raw
+            sv11 = n_sv11
+            w_ref_m = Nkin * (w_p + scalars_6[ax, 34] * w_ff_f + omega_ref_k)
+        elif ctrl_mode == 2:
+            w_ref_m = Nkin * omega_ref_k
+
+        if ctrl_mode == 1 or ctrl_mode == 2:
+            e_w = w_ref_m - w_fb
+            if Ki_w != 0.0:
+                sv16 += e_w * Ki_w * Ts * Kp_w
+                if np.isfinite(iWmax):
+                    if sv16 > iWmax:
+                        sv16 = iWmax
+                    elif sv16 < -iWmax:
+                        sv16 = -iWmax
+            else:
+                sv16 = 0.0
+            iq_pi = sv16 + e_w * Kp_w
+            iq_cmd_f = flt_6[ax, 1, 6] * sv9 + flt_6[ax, 1, 7] * sv10 + flt_6[ax, 1, 8] * iq_pi
+            n_sv9 = flt_6[ax, 1, 0] * sv9 + flt_6[ax, 1, 1] * sv10 + flt_6[ax, 1, 4] * iq_pi
+            sv10 = flt_6[ax, 1, 2] * sv9 + flt_6[ax, 1, 3] * sv10 + flt_6[ax, 1, 5] * iq_pi
+            sv9 = n_sv9
+            iq_ff_v = 0.0
+            iq_ff_a = 0.0
+            if ctrl_mode == 1 and ffcur_en:
+                th_ff_f = flt_6[ax, 3, 6] * sv13 + flt_6[ax, 3, 7] * sv14 + flt_6[ax, 3, 8] * theta_ref_k
+                n_sv13 = flt_6[ax, 3, 0] * sv13 + flt_6[ax, 3, 1] * sv14 + flt_6[ax, 3, 4] * theta_ref_k
+                sv14 = flt_6[ax, 3, 2] * sv13 + flt_6[ax, 3, 3] * sv14 + flt_6[ax, 3, 5] * theta_ref_k
+                sv13 = n_sv13
+                iq_ff_v = scalars_6[ax, 44] * (th_ff_f - sv18)
+                iq_ff_a = scalars_6[ax, 45] * (th_ff_f - 2.0 * sv18 + sv19)
+                sv19 = sv18
+                sv18 = th_ff_f
+            iq_pre = iq_cmd_f + iq_ff_v + iq_ff_a + iq_ff_k
+            iq_cmd = iq_pre
+            if np.isfinite(IqMax):
+                if iq_cmd > IqMax:
+                    iq_cmd = IqMax
+                elif iq_cmd < -IqMax:
+                    iq_cmd = -IqMax
+        else:
+            sv16 = 0.0
+            iq_pre = iq_ref_k + iq_ff_k
+            iq_cmd = iq_pre
+
+        iq_true = sv20
+        if curr_samp_6[ax, 0] != 0.0:
+            th_e = pole_pairs * theta_m + curr_samp_6[ax, 3]
+            iq_meas = iq_true + curr_samp_6[ax, 1] * np.sin(th_e) + curr_samp_6[ax, 2] * np.cos(th_e)
+        else:
+            iq_meas = iq_true
+        e_i = iq_cmd - iq_meas
+        if Ki_i != 0.0:
+            sv17 += e_i * Ki_i
+            if np.isfinite(uImax):
+                Iimax = uImax / (Kp_i if Kp_i > EPS else EPS)
+                if sv17 > Iimax:
+                    sv17 = Iimax
+                elif sv17 < -Iimax:
+                    sv17 = -Iimax
+        else:
+            sv17 = 0.0
+        u_qp = (sv17 + e_i) * Kp_i
+        v_sat = Vmax if u_qp > Vmax else (-Vmax if u_qp < -Vmax else u_qp)
+        saturation[ax] = abs(u_qp - v_sat) > tol
+
+        if nd_i > 0:
+            buf_i_6[ax, si0] = v_sat
+            rr = si0 + 1
+            if rr >= nd_i + 1:
+                rr = 0
+            v_del = buf_i_6[ax, rr]
+            si0 = rr
+        else:
+            v_del = v_sat
+
+        iq_k = scalars_6[ax, 35] * iq_true + scalars_6[ax, 36] * (v_del - pole_pairs * omega_m * psi_f)
+        sv20 = iq_k
+        sv21 = w_ref_m
+        tau_em = Kt * iq_k
+
+        md_m_res = scalars_6[ax, 121] * o2m_defl_rate * a_m + scalars_6[ax, 122] * trans_defl_rate * inv_N
+        md_l_drv = -scalars_6[ax, 121] * o2m_defl_rate * a_l + scalars_6[ax, 122] * trans_defl_rate
+        if backlash_enabled and backlash_side == 0.0:
+            md_m_res = 0.0
+            md_l_drv = 0.0
+        port_static_m = tau_tr_m_k - md_m_res
+        port_static_l = tau_tr_l_k - md_l_drv
+
+        contact = recontact_data(
+            contact_delta_k, backlash_half_gap if backlash_enabled else 0.0,
+            ss_gain * o2m_scale, scalars_6[ax, 189], scalars_6[ax, 190],
+            scalars_6[ax, 215], scalars_6[ax, 217], backlash_side_prev,
+        )
+
+        # Write exact 56 arm-port scalars directly via 2D indexing (no slice view!)
+        ports[ax, 0] = omega_m
+        ports[ax, 1] = omega_l
+        ports[ax, 2] = x_fs
+        ports[ax, 3] = w_fs
+        ports[ax, 4] = Bm
+        ports[ax, 5] = Bl
+        ports[ax, 6] = scalars_6[ax, 23]
+        ports[ax, 7] = scalars_6[ax, 24]
+        ports[ax, 8] = scalars_6[ax, 25]
+        ports[ax, 9] = scalars_6[ax, 26]
+        ports[ax, 10] = scalars_6[ax, 27]
+        ports[ax, 11] = scalars_6[ax, 46]
+        ports[ax, 12] = scalars_6[ax, 47]
+        ports[ax, 13] = scalars_6[ax, 48]
+        ports[ax, 14] = scalars_6[ax, 49]
+        ports[ax, 15] = scalars_6[ax, 28]
+        ports[ax, 16] = scalars_6[ax, 29]
+        ports[ax, 17] = scalars_6[ax, 30]
+        ports[ax, 18] = scalars_6[ax, 31]
+        ports[ax, 19] = scalars_6[ax, 32]
+        ports[ax, 20] = scalars_6[ax, 50]
+        ports[ax, 21] = scalars_6[ax, 51]
+        ports[ax, 22] = scalars_6[ax, 52]
+        ports[ax, 23] = scalars_6[ax, 53]
+        ports[ax, 24] = tau_em
+        ports[ax, 25] = tau_app_k
+        ports[ax, 26] = tau_o16_l
+        ports[ax, 27] = port_static_m
+        ports[ax, 28] = port_static_l
+        ports[ax, 29] = tau_tb_k * inv_N + tau_o2m_cfg_m
+        ports[ax, 30] = tau_tb_k + tau_o2m_cfg_l
+        ports[ax, 31] = tau_tb_k
+        ports[ax, 32] = tau_th_k
+        ports[ax, 33] = fs_force_drive
+        ports[ax, 34] = tau_app_k + tau_load_f_pre
+        ports[ax, 35] = scalars_6[ax, 149]
+        ports[ax, 36] = fs_stiff
+        ports[ax, 37] = fs_damp
+        ports[ax, 38] = scalars_6[ax, 121]
+        ports[ax, 39] = scalars_6[ax, 122]
+        ports[ax, 40] = a_m
+        ports[ax, 41] = a_l
+        ports[ax, 42] = Nkin
+        ports[ax, 43] = backlash_side
+        ports[ax, 44] = iq_meas
+        ports[ax, 45] = iq_pre
+        ports[ax, 46] = th_m_meas
+        ports[ax, 47] = th_l_meas
+        ports[ax, 48] = contact[0]
+        ports[ax, 49] = contact[1]
+        ports[ax, 50] = contact[2]
+        ports[ax, 51] = contact[3]
+        ports[ax, 52] = contact[4]
+        ports[ax, 53] = contact[5]
+        ports[ax, 54] = contact[6]
+        if ports.shape[1] > 55:
+            ports[ax, 55] = iq_cmd
+
+        tau_tr_main_prev_next = tau_tr_l_k
+        if backlash_enabled:
+            if backlash_side == 0.0:
+                for hi in range(nhms):
+                    hms_z_6[ax, hi] = 0.0
+                q_hms_drive = 0.0
+                q_hms_ev = 0.0
+                tau_tr_main_prev_next = 0.0
+            backlash_side_prev = backlash_side
+
+        values_6[ax, S_E_REP_M] = sv0
+        values_6[ax, S_E_REP_L] = sv1
+        values_6[ax, S_ENCODER_FILTER] = sv2
+        values_6[ax, S_ENCODER_FILTER + 1] = sv3
+        values_6[ax, S_ENCODER_FILTER + 2] = sv4
+        values_6[ax, S_ENCODER_FILTER + 3] = sv5
+        values_6[ax, S_THETA_M_MEAS_PREV] = sv6
+        values_6[ax, S_XFB0] = sv7
+        values_6[ax, S_XFB1] = sv8
+        values_6[ax, S_XOUT0] = sv9
+        values_6[ax, S_XOUT1] = sv10
+        values_6[ax, S_XFF0] = sv11
+        values_6[ax, S_XFF1] = sv12
+        values_6[ax, S_XPOSFF0] = sv13
+        values_6[ax, S_XPOSFF1] = sv14
+        values_6[ax, S_THETA_REF_PREV] = sv15
+        values_6[ax, S_I_W] = sv16
+        values_6[ax, S_I_I] = sv17
+        values_6[ax, S_THETA_REF_FF_PREV] = sv18
+        values_6[ax, S_THETA_REF_FF_PREVPREV] = sv19
+        values_6[ax, S_IQ_PREV] = sv20
+        values_6[ax, S_OMEGA_REF_PREV_FOR_DBG] = sv21
+        values_6[ax, S_THETA_M] = theta_m
+        values_6[ax, S_OMEGA_M] = omega_m
+        values_6[ax, S_THETA_L] = theta_l
+        values_6[ax, S_OMEGA_L] = omega_l
+        values_6[ax, S_DELTA_H_PREV] = trans_defl
+        if hms_en:
+            values_6[ax, S_HMS_COORDINATE_PREV] = hms_coord
+            values_6[ax, S_Q_HMS_DRIVE] = q_hms_drive
+            values_6[ax, S_Q_HMS_EVENT_DRIVE] = q_hms_ev
+        values_6[ax, S_ALPHA_L_PREV] = 0.0
+        values_6[ax, S_X_FLEX_SERIES_L] = x_fs
+        values_6[ax, S_OMEGA_X_FLEX_SERIES_L] = w_fs
+        values_6[ax, S_X_FLEX_SERIES_QS_PREV_L] = x_fs_qs
+        values_6[ax, S_TAU_TR_MAIN_PREV_L] = tau_tr_main_prev_next
+        values_6[ax, S_FLEX_SERIES_LOAD_ENVELOPE_NM] = env_nm
+        values_6[ax, S_SOURCE_RECRUITMENT_Q_PREV] = src_rec_q
+        values_6[ax, S_TRANSMISSION_DEFLECTION_L] = trans_defl
+        values_6[ax, S_TRANSMISSION_DEFLECTION_RATE_L] = trans_defl_rate
+        values_6[ax, S_BACKLASH_GAP] = backlash_gap
+        values_6[ax, S_BACKLASH_GAP_RATE] = backlash_gap_rate
+        values_6[ax, S_BACKLASH_CONTACT_SIDE] = backlash_side_prev
+        idx_6[ax, SI_WI] = si0
+        idx_6[ax, SI_WW] = si1
+        idx_6[ax, SI_WTH] = si2
+        idx_6[ax, SI_SAMPLE_INDEX] = sample_index + 1

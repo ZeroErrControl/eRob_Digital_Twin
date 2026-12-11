@@ -67,6 +67,114 @@ def _parallel_axis(offset):
     return np.inner(offset, offset) * np.eye(3) - np.outer(offset, offset)
 
 
+@njit(cache=True, fastmath={"contract"})
+def _scatter_q_qd_sparse(beta, vm, vl, flex_q, flex_v, row_starts, cols, vals, joint_q, joint_qd):
+    """Sparse S @ coords and S @ speeds directly into Newton float32 joint arrays (142 nnz)."""
+    n_rows = len(row_starts) - 1
+    for r in range(n_rows):
+        sq = 0.0
+        sqd = 0.0
+        for p in range(row_starts[r], row_starts[r + 1]):
+            c = cols[p]
+            w = vals[p]
+            if c < 6:
+                sqd += w * vm[c]
+            elif c < 12:
+                idx = c - 6
+                sq += w * beta[idx]
+                sqd += w * vl[idx]
+            else:
+                idx = c - 12
+                sq += w * flex_q[idx]
+                sqd += w * flex_v[idx]
+        joint_q[r] = np.float32(sq)
+        joint_qd[r] = np.float32(sqd)
+
+
+@njit(cache=True, fastmath={"contract"})
+def _contract_newton_sparse(
+    jac, inertia, bias_view, body_ids, gravity_weights,
+    S_row_starts, S_cols, S_vals,
+    anc_starts, ancestors, body_coord_starts, body_coords,
+    J_buf, H_out, c_out, g_out,
+):
+    """Fused sparse Jacobian projection, upper-triangle symmetric H = J^T I J, g, and sparse c = bias @ S."""
+    for i in range(NQ):
+        g_out[i] = 0.0
+        c_out[i] = 0.0
+        for j in range(NQ):
+            H_out[i, j] = 0.0
+
+    # Sparse c = bias_view @ S (142 nonzeros instead of 2,380!)
+    n_rows = len(S_row_starts) - 1
+    for r in range(n_rows):
+        bv = float(bias_view[r])
+        if bv != 0.0:
+            for p in range(S_row_starts[r], S_row_starts[r + 1]):
+                c_out[S_cols[p]] += bv * S_vals[p]
+
+    # Per massive body: project only its active coords, apply 6x6 block inertia, accumulate upper-tri H & g
+    nb = len(body_ids)
+    for b in range(nb):
+        body = body_ids[b]
+        cs0 = body_coord_starts[b]
+        cs1 = body_coord_starts[b + 1]
+        for p in range(cs0, cs1):
+            col = body_coords[p]
+            J_buf[col, 0] = 0.0
+            J_buf[col, 1] = 0.0
+            J_buf[col, 2] = 0.0
+            J_buf[col, 3] = 0.0
+            J_buf[col, 4] = 0.0
+            J_buf[col, 5] = 0.0
+        for a in range(anc_starts[b], anc_starts[b + 1]):
+            joint = ancestors[a]
+            j0 = float(jac[body, 0, joint])
+            j1 = float(jac[body, 1, joint])
+            j2 = float(jac[body, 2, joint])
+            j3 = float(jac[body, 3, joint])
+            j4 = float(jac[body, 4, joint])
+            j5 = float(jac[body, 5, joint])
+            for p in range(S_row_starts[joint], S_row_starts[joint + 1]):
+                col = S_cols[p]
+                w = S_vals[p]
+                J_buf[col, 0] += j0 * w
+                J_buf[col, 1] += j1 * w
+                J_buf[col, 2] += j2 * w
+                J_buf[col, 3] += j3 * w
+                J_buf[col, 4] += j4 * w
+                J_buf[col, 5] += j5 * w
+
+        gw = gravity_weights[b]
+        m_b = float(inertia[body, 0, 0])
+        I33 = float(inertia[body, 3, 3]); I34 = float(inertia[body, 3, 4]); I35 = float(inertia[body, 3, 5])
+        I43 = float(inertia[body, 4, 3]); I44 = float(inertia[body, 4, 4]); I45 = float(inertia[body, 4, 5])
+        I53 = float(inertia[body, 5, 3]); I54 = float(inertia[body, 5, 4]); I55 = float(inertia[body, 5, 5])
+
+        for pi in range(cs0, cs1):
+            ci = body_coords[pi]
+            x0 = J_buf[ci, 0]; x1 = J_buf[ci, 1]; x2 = J_buf[ci, 2]
+            x3 = J_buf[ci, 3]; x4 = J_buf[ci, 4]; x5 = J_buf[ci, 5]
+            g_out[ci] += gw * x2
+            # Apply COM world spatial inertia to column ci
+            y0 = m_b * x0
+            y1 = m_b * x1
+            y2 = m_b * x2
+            y3 = I33 * x3 + I34 * x4 + I35 * x5
+            y4 = I43 * x3 + I44 * x4 + I45 * x5
+            y5 = I53 * x3 + I54 * x4 + I55 * x5
+            for pj in range(pi, cs1):
+                cj = body_coords[pj]
+                H_out[ci, cj] += (
+                    y0 * J_buf[cj, 0] + y1 * J_buf[cj, 1] + y2 * J_buf[cj, 2]
+                    + y3 * J_buf[cj, 3] + y4 * J_buf[cj, 4] + y5 * J_buf[cj, 5]
+                )
+
+    for i in range(NQ):
+        for j in range(i + 1, NQ):
+            H_out[j, i] = H_out[i, j]
+
+
 @njit(cache=True,fastmath={'contract'})
 def _project_massive_jacobians(jac,body_ids,projection,columns,starts,ancestors,projected):
     """Project only ancestor Jacobian columns with nonzero modal weights, in native column order."""
@@ -291,6 +399,29 @@ class FlexibleArmSpatial:
             paths.append(chain[::-1])
         self._ancestor_starts=np.cumsum([0]+[len(path) for path in paths])
         self._ancestors=np.concatenate(paths)
+        # Precompute CSR sparsity of S (142 nnz) and per-massive-body active coordinates
+        s_starts = [0]
+        s_cols, s_vals = [], []
+        for row in S:
+            nz = np.flatnonzero(row)
+            s_cols.extend(nz.tolist())
+            s_vals.extend(row[nz].tolist())
+            s_starts.append(len(s_cols))
+        self._S_row_starts = np.array(s_starts, dtype=np.int32)
+        self._S_cols = np.array(s_cols, dtype=np.int32)
+        self._S_vals = np.array(s_vals, dtype=np.float64)
+        bc_starts = [0]
+        bc_cols = []
+        for path in paths:
+            active = sorted({int(c) for jnt in path for c in np.flatnonzero(S[jnt])})
+            bc_cols.extend(active)
+            bc_starts.append(len(bc_cols))
+        self._body_coord_starts = np.array(bc_starts, dtype=np.int32)
+        self._body_coords = np.array(bc_cols, dtype=np.int32)
+        self._J_scratch = np.zeros((NQ, 6), dtype=np.float64)
+        self._H_out = np.zeros((NQ, NQ), dtype=np.float64)
+        self._c_out = np.zeros(NQ, dtype=np.float64)
+        self._g_out = np.zeros(NQ, dtype=np.float64)
         self._projected_jac=np.empty((len(paths),6,NQ))
         self._mass_jac=np.empty_like(self._projected_jac)
         self._coordinates=np.zeros(NQ)
@@ -301,22 +432,48 @@ class FlexibleArmSpatial:
             coriolis_force=self._velocity_bias)
 
     def newton_terms(self, beta, vm, vl, flex_q, flex_v):
-        """Evaluate all 34 coordinates with cached Newton kernels and projection."""
+        """Evaluate all 34 coordinates with cached Newton kernels and fused sparse contraction."""
         if self._model is None:
             self._build()
-        S = self._project
-        coordinates,speeds=self._coordinates,self._speeds
-        coordinates[6:12]=beta;coordinates[12:]=flex_q
-        speeds[:6]=vm;speeds[6:12]=vl;speeds[12:]=flex_v
-        self._joint_q[:] = S @ coordinates
-        self._joint_qd[:] = S @ speeds
+        _scatter_q_qd_sparse(
+            beta, vm, vl, flex_q, flex_v,
+            self._S_row_starts, self._S_cols, self._S_vals,
+            self._joint_q, self._joint_qd,
+        )
         self._dynamics.step()
-        J=self._projected_jac
-        _project_massive_jacobians(self._jac_view,self._massive,S,self._columns,self._ancestor_starts,self._ancestors,J)
-        _apply_com_inertia(self._inertia_view, self._massive, J, self._mass_jac)
-        H = J.reshape(-1, NQ).T @ self._mass_jac.reshape(-1, NQ)
+        _contract_newton_sparse(
+            self._jac_view, self._inertia_view, self._bias_view,
+            self._massive, self._gravity_weights,
+            self._S_row_starts, self._S_cols, self._S_vals,
+            self._ancestor_starts, self._ancestors,
+            self._body_coord_starts, self._body_coords,
+            self._J_scratch, self._H_out, self._c_out, self._g_out,
+        )
+        return self._H_out, self._c_out, self._g_out
+
+    def newton_terms_reference(self, beta, vm, vl, flex_q, flex_v):
+        """M, c and g for the 34 coordinates (M*qdd + c + g = applied).
+
+        Newton COM Jacobians are projected before multiplication to avoid
+        forming a dense mass matrix for redundant section coordinates.
+        """
+        from newton._src.sim.articulation import compute_body_spatial_inertia
+        if self._model is None:
+            self._build()
+        m, state = self._model, self._state
+        S = self._project
+        state.joint_q.assign((S @ np.r_[np.zeros(6), beta, flex_q]).astype(np.float32))
+        state.joint_qd.assign((S @ np.r_[vm, vl, flex_v]).astype(np.float32))
+        newton.eval_fk(m, state.joint_q, state.joint_qd, state)
+        newton.eval_jacobian(m, state, J=self._jac, joint_S_s=self._motion)
+        newton.eval_inverse_dynamics_passive(m, state, coriolis_force=self._velocity_bias)
+        wp.launch(compute_body_spatial_inertia, dim=m.body_count, device="cpu",
+                  inputs=[m.body_inertia, m.body_mass, state.body_q], outputs=[self._body_i])
+        J = self._jac.numpy().reshape(m.body_count, 6, -1)[self._massive] @ S
+        I = self._body_i.numpy()[self._massive]
+        H = J.reshape(-1, NQ).T @ (I @ J).reshape(-1, NQ)
         g = self._gravity_weights @ J[:, 2, :]
-        return H, self._bias_view @ S, g
+        return H, self._velocity_bias.numpy() @ S, g
 
     def _poses(self, q_urdf, flex, selection, tip):
         q, f = np.atleast_2d(q_urdf), np.atleast_2d(flex)
@@ -360,5 +517,3 @@ class FlexibleArmSpatial:
         if np.ndim(q_urdf) == 1:
             return p[0], r[0]
         return p, r
-
-
