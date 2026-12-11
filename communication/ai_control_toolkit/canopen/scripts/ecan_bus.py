@@ -1,53 +1,142 @@
 """GCAN raw CAN backend, from the manufacturer's public ECanVCI API manual.
 
 Reference: https://www.gcan.com.cn/3d05/9168/82da/d78c/c32a
-Install GCAN's official Windows x86/x64 ECanVCI SDK DLLs per communication/vendor/README.md.
+The Windows x86/x64 libraries are included from GCAN's public SDK download.
 """
 import ctypes as c
 from collections import deque
-from contextlib import nullcontext
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import sys
+import threading
 import time
 
 import can
 
+
+VC2013_URL = "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"
+_SDK_STDOUT_LOCK = threading.RLock()
+
+
+class ECanLibraryError(RuntimeError):
+    def __init__(self, message, *, reason, advice, path):
+        super().__init__(message)
+        self.reason, self.advice, self.path = reason, advice, str(path)
+        self.url = VC2013_URL
+
+
 GCAN_SDK_URL = "https://www.gcan.com.cn/3d05/222b/fb1d/f582/3816"
 
 
-def default_dll_path(bits=None):
+def bundled_dll(bits=None):
     bits = bits or c.sizeof(c.c_void_p) * 8
     arch, name = ("x64", "ECanVci64.dll") if bits == 64 else ("x86", "ECanVci.dll")
-    return Path(__file__).resolve().parents[3] / "vendor/windows" / arch / name
-
-
-# Backwards-compatible alias for callers checking the expected local SDK path.
-bundled_dll = default_dll_path
+    local = Path(__file__).resolve().parents[1] / "vendor/windows" / arch / name
+    if local.is_file():
+        return local
+    shared = Path(__file__).resolve().parents[3] / "vendor/windows" / arch / name
+    return shared if shared.parents[2].is_dir() else local
 
 
 def resolve_dll(explicit=None):
-    return Path(explicit or os.environ.get("ZEROERR_ECAN_DLL") or default_dll_path()).expanduser().resolve()
+    return Path(explicit or os.environ.get("ZEROERR_ECAN_DLL") or bundled_dll()).resolve()
 
 
-def _load_ecan_dll(explicit=None):
+def load_dll(explicit=None):
+    """Load the SDK and its dependencies; never call OpenDevice or any CAN API."""
     path = resolve_dll(explicit)
-    arch = "x64" if c.sizeof(c.c_void_p) == 8 else "x86"
-    name = "ECanVci64.dll" if arch == "x64" else "ECanVci.dll"
-    if path.is_file():
-        dll_dir = os.add_dll_directory(str(path.parent)) if hasattr(os, "add_dll_directory") else nullcontext()
-        with dll_dir:
-            return c.WinDLL(str(path))
-    if not explicit and not os.environ.get("ZEROERR_ECAN_DLL"):
+    bits = c.sizeof(c.c_void_p) * 8
+    arch = "x64" if bits == 64 else "x86"
+    if not path.is_file():
+        raise ECanLibraryError(f"ECAN SDK 文件不存在：{path}", reason="sdk_missing", path=path,
+                               advice=f"从 GCAN 官网（{GCAN_SDK_URL}）下载对应 {arch} 版本的 ECanVCI SDK 放入 communication/vendor/windows/{arch}/（见 communication/vendor/README.md），或用 --dll / ZEROERR_ECAN_DLL 指定")
+    try:
+        return c.WinDLL(str(path))
+    except OSError as exc:
+        code = getattr(exc, "winerror", None)
+        if code == 193:
+            reason = "sdk_architecture"
+            advice = f"确认厂商 SDK 文件有效，且与当前 {bits} 位 Python 同为 {arch}；不要混用 x86/x64 DLL"
+        else:
+            reason = "sdk_load"
+            advice = "保留厂商 SDK 的完整配套 DLL；按原始加载错误检查缺失依赖或文件权限"
+            # Python's ctypes can replace WinError 126 with a FileNotFoundError
+            # that has neither errno nor winerror. The target itself exists.
+            if code == 126 or isinstance(exc, FileNotFoundError):
+                try:
+                    c.CDLL("msvcr120.dll")
+                except OSError as runtime_exc:
+                    reason = "vc2013_runtime"
+                    advice = (f"当前 {bits} 位进程无法加载 MSVCR120.dll（缺失或不可用）：{runtime_exc}。"
+                              f"从微软官方页面安装或修复 Visual C++ 2013 Redistributable（{arch}，"
+                              f"vcredist_{arch}.exe），完成后重新自检；2015–2022 运行库不能替代 2013。"
+                              "不要从 Office 或其他程序复制 DLL 到工具包")
+        raise ECanLibraryError(f"ECAN SDK 加载失败：{path}；{exc}。{advice}",
+                               reason=reason, advice=advice, path=path) from exc
+
+
+def probe_dll(explicit=None):
+    """Selfcheck entry: successful DLL loading is not a device/driver test."""
+    load_dll(explicit)
+    return {"path": str(resolve_dll(explicit)), "python_bits": c.sizeof(c.c_void_p) * 8,
+            "hardware_opened": False}
+
+
+def _sdk_crt():
+    # Both bundled SDK architectures import this CRT. CDLL uses cdecl, unlike
+    # the stdcall SDK API. Loading by name reuses the SDK's already-loaded CRT.
+    crt = c.CDLL("msvcr120.dll")
+    for name, arguments in (("_dup", [c.c_int]), ("_dup2", [c.c_int, c.c_int]),
+                            ("_close", [c.c_int]), ("fflush", [c.c_void_p])):
+        function = getattr(crt, name)
+        function.argtypes, function.restype = arguments, c.c_int
+    return crt
+
+
+@contextmanager
+def sdk_stdout_to_stderr():
+    """Keep SDK printf diagnostics off JSON stdout, only during initialization.
+
+    os.dup2 alone changes Python's UCRT, not necessarily the SDK's MSVCR120.
+    The descriptors are process/CRT state, so serialize our initialization
+    scopes; this is not a per-thread output interceptor.
+    """
+    with _SDK_STDOUT_LOCK:
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                stream.flush()
+        crt = _sdk_crt()
+        if crt.fflush(None) != 0:
+            raise RuntimeError("ECAN 初始化前无法刷新 MSVCR120 输出；未打开设备")
+        saved = crt._dup(1)
+        if saved < 0:
+            raise RuntimeError("ECAN 无法备份 MSVCR120 stdout；未打开设备")
+        body_error = None
         try:
-            return c.WinDLL(name)
-        except OSError:
-            pass
-    raise RuntimeError(
-        f"未找到 GCAN 运行库（预期路径：{path}）。请从 GCAN 官网下载对应 {arch} 版本的 "
-        f"ECanVCI SDK（{GCAN_SDK_URL}），将配套的两个 DLL 放入 communication/vendor/windows/{arch}/，"
-        f"或设置环境变量 ZEROERR_ECAN_DLL；详见 communication/vendor/README.md。"
-    )
+            if crt._dup2(2, 1) != 0:
+                raise RuntimeError("ECAN 无法将 MSVCR120 stdout 转向 stderr；未打开设备")
+            yield
+        except BaseException as exc:
+            body_error = exc
+            raise
+        finally:
+            errors = []
+            try:
+                if crt.fflush(None) != 0:
+                    errors.append("刷新原生输出失败")
+            finally:
+                try:
+                    if crt._dup2(saved, 1) != 0:
+                        errors.append("恢复原生 stdout 失败")
+                finally:
+                    if crt._close(saved) != 0:
+                        errors.append("关闭原生 stdout 备份失败")
+            if errors:
+                message = "ECAN 初始化输出处理失败：" + "；".join(errors)
+                if body_error is not None:
+                    message += f"；初始化原始错误：{body_error}"
+                raise RuntimeError(message) from body_error
 
 
 class Frame(c.Structure):
@@ -75,12 +164,10 @@ class ECanBus(can.BusABC):
         self.pending = deque()
         self.opened = False
         try:
-            self.dll = _load_ecan_dll(dll)
-        except OSError as exc:
-            raise RuntimeError(
-                f"无法加载 ECanVci.dll；请从 GCAN 官网（{GCAN_SDK_URL}）下载与 Python 同位数的官方 SDK，"
-                f"并按 communication/vendor/README.md 放置。"
-            ) from exc
+            self.dll = load_dll(dll)
+        except BaseException:
+            self.shutdown()
+            raise
         u = c.c_uint32
         signatures = {
             "OpenDevice": [u, u, u], "CloseDevice": [u, u],
@@ -91,17 +178,23 @@ class ECanBus(can.BusABC):
         for name, types in signatures.items():
             function = getattr(self.dll, name)
             function.argtypes, function.restype = types, u
-        if self.dll.OpenDevice(device_type, device_index, 0) != 1:
-            raise can.CanInitializationError("OpenDevice 失败：检查驱动、连接和适配器占用")
-        self.opened = True
         try:
-            config = Config(0, 0xffffffff, 0, 0, 0, 0x14, 0)
-            if self.dll.InitCAN(*self.address, c.byref(config)) != 1:
-                raise can.CanInitializationError("InitCAN 失败")
-            if self.dll.StartCAN(*self.address) != 1:
-                raise can.CanInitializationError("StartCAN 失败")
-            time.sleep(.01)
+            with sdk_stdout_to_stderr():
+                try:
+                    if self.dll.OpenDevice(device_type, device_index, 0) != 1:
+                        raise can.CanInitializationError("OpenDevice 失败：检查驱动、连接和适配器占用")
+                    self.opened = True
+                    config = Config(0, 0xffffffff, 0, 0, 0, 0x14, 0)
+                    if self.dll.InitCAN(*self.address, c.byref(config)) != 1:
+                        raise can.CanInitializationError("InitCAN 失败")
+                    if self.dll.StartCAN(*self.address) != 1:
+                        raise can.CanInitializationError("StartCAN 失败")
+                    time.sleep(.01)
+                except BaseException:
+                    self.shutdown()
+                    raise
         except BaseException:
+            # Also close an opened device if restoring the output stream failed.
             self.shutdown()
             raise
         self.channel_info = f"GCAN {device_index}:{channel}"

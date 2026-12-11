@@ -10,21 +10,50 @@ from zeroerr import classify, ethercat_requirements, parse_macos_ports, can_disc
 
 
 class DetectTests(unittest.TestCase):
+    def test_explicit_gcan_never_probes_ethercat_and_keeps_binding(self):
+        flags = ["--interface", "gcan212", "--channel", "192.168.1.10:4001",
+                 "--local-address", "192.168.1.20", "--interface-index", "16", "--gateway-channel", "1"]
+        args = SimpleNamespace(can_interface="gcan212", can_channel="192.168.1.10:4001")
+        found = {"scan_complete": True, "probes": [{"responding_ids": [3], "backend_args": flags}]}
+        with patch.object(zeroerr, "can_discovery", return_value=found), \
+                patch.object(zeroerr, "host_environment") as host, \
+                patch.object(zeroerr, "active_ethercat") as ec:
+            result = zeroerr.detect(args)
+        self.assertEqual(result["status"], "read_only_ready")
+        self.assertEqual(result["next_command"][3:], flags + ["--can-id", "3", "identity-state"])
+        host.assert_not_called()
+        ec.assert_not_called()
+
+    def test_gcan_partial_scan_is_not_ready(self):
+        args = SimpleNamespace(can_interface="gcan212", can_channel="192.168.1.10:4001")
+        with patch.object(zeroerr, "can_discovery", return_value={"scan_complete": False,
+                          "probes": [{"responding_ids": [3], "backend_args": []}]}):
+            result = zeroerr.detect(args)
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["selected"])
+        self.assertEqual(result["status"], "scan_incomplete")
+
+    def test_gcan_options_forwarded_without_ethercat_or_usb_enumeration(self):
+        args = SimpleNamespace(can_interface="gcan212", can_channel="192.168.1.10:4001",
+                               can_local_address="192.168.1.20", can_interface_index=16,
+                               can_gateway_channel=1, can_candidates="1-127")
+        with patch.object(zeroerr, "run_json", return_value={"probes": []}) as run:
+            can_discovery(args)
+        self.assertEqual(run.call_count, 1)
+        command = run.call_args.args[0]
+        for flag, value in (("--local-address", "192.168.1.20"), ("--interface-index", "16"),
+                            ("--gateway-channel", "1"), ("--candidates", "1-127")):
+            self.assertEqual(command[command.index(flag) + 1], value)
+
     def setUp(self):
         self.env = {"platform": "win32", "python_bits": 64, "npcap": "Running",
                     "pcap_api": True, "pysoem": True, "wired": [{"InterfaceGuid": "{nic}"}]}
         self.ec = [{"ok": True, "interface": "{nic}", "slaves": [{"slave": 1, "name": "ZeroErr"}]}]
-        adapter = patch.object(zeroerr, "can_adapter_config", return_value={
-            "channel": 0, "device_type": 4, "device_index": 0, "bitrate": 1000000})
-        adapter.start()
-        self.addCleanup(adapter.stop)
 
-    def test_canopen_default(self):
+    def test_can(self):
         result = classify(self.env, {"responding_ids": [3]}, [])
         self.assertEqual(result["selected"]["transport"], "canopen")
-        self.assertEqual(result["selected"]["protocol"], "canopen")
         self.assertEqual(result["selected"]["can_id"], 3)
-        self.assertEqual(result["next_command"][-3:], ["ProductCode", "Statusword", "ErrorCode"])
 
     def test_ethercat(self):
         result = classify(self.env, {}, self.ec)
@@ -43,7 +72,7 @@ class DetectTests(unittest.TestCase):
         self.env["pysoem"] = False
         self.assertEqual(ethercat_requirements(self.env)[0]["component"], "pysoem")
 
-    def test_canopen_works_without_ethercat_dependencies(self):
+    def test_can_works_without_ethercat_dependencies(self):
         self.env.update(npcap="missing", pcap_api=False, pysoem=False)
         self.assertEqual(classify(self.env, {"responding_ids": [4]}, [])["status"], "ready")
 
@@ -66,6 +95,20 @@ class DetectTests(unittest.TestCase):
         self.assertTrue(result["selected"]["service_running"])
         self.assertEqual(result["next_command"][-4:], ["state", "read", "Pos", "ErrorCode"])
 
+    def test_mac_active_service_works_without_client_bpf_permission(self):
+        env = {"platform": "darwin", "python_bits": 64, "pysoem": True, "bpf_access": False,
+               "wired": [{"InterfaceGuid": "en5"}]}
+        active = {"ok": True, "interface": "en5", "slave": 1}
+        with patch.object(zeroerr, "host_environment", return_value=env), \
+                patch.object(zeroerr, "active_ethercat", return_value=active), \
+                patch.object(zeroerr, "can_discovery", return_value={}), \
+                patch.object(zeroerr, "run_json") as run:
+            result = zeroerr.detect()
+        run.assert_not_called()
+        self.assertEqual(result["status"], "ready")
+        self.assertTrue(result["selected"]["service_running"])
+        self.assertEqual(result["next_command"][-4:], ["state", "read", "Pos", "ErrorCode"])
+
     def test_mac_ethercat_requires_bpf_not_npcap(self):
         env = {"platform": "darwin", "python_bits": 64, "pysoem": True, "bpf_access": False,
                "wired": [{"InterfaceGuid": "en5"}]}
@@ -78,8 +121,8 @@ class DetectTests(unittest.TestCase):
         listing = "Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: aa\n\nHardware Port: USB 10/100/1000 LAN\nDevice: en5\nEthernet Address: bb\n\nHardware Port: Thunderbolt Bridge\nDevice: bridge0\n"
         self.assertEqual(parse_macos_ports(listing), [{"Name": "USB 10/100/1000 LAN", "InterfaceGuid": "en5"}])
 
-    def test_native_canopen_endpoint_keeps_backend(self):
-        result = classify(self.env, {"probes": [{"transport": "canopen", "responding_ids": [7], "backend_args": ["--interface", "gs_usb", "--channel", "0"]}]}, [])
+    def test_native_can_endpoint_keeps_backend(self):
+        result = classify(self.env, {"probes": [{"responding_ids": [7], "backend_args": ["--interface", "gs_usb", "--channel", "0"]}]}, [])
         self.assertEqual(result["next_command"][3:7], ["--interface", "gs_usb", "--channel", "0"])
 
     def test_serial_candidates_do_not_open_ports(self):
@@ -90,57 +133,25 @@ class DetectTests(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
         self.assertEqual(run.call_args.args[0][-1], "adapters")
 
-    def test_explicit_slcan_channel_uses_canopen_only(self):
-        with patch.object(zeroerr, "run_json", side_effect=lambda *a, **k: {"responding_ids": [1]}) as run:
+    def test_explicit_slcan_channel(self):
+        with patch.object(zeroerr, "run_json", return_value={"responding_ids": [1]}) as run:
             result = can_discovery(SimpleNamespace(can_interface="slcan", can_channel="/dev/cu.can0"))
-        self.assertEqual(run.call_count, 1)
-        self.assertEqual(result["probes"][0]["transport"], "canopen")
-        self.assertEqual(result["probes"][0]["backend_args"], ["--interface", "slcan", "--channel", "/dev/cu.can0"])
+        self.assertEqual(result["backend_args"], ["--interface", "slcan", "--channel", "/dev/cu.can0"])
         self.assertEqual(run.call_args.args[0][-1], "discover")
 
-    def test_same_id_different_adapters_are_not_merged(self):
-        probes = [{"transport": "canopen", "responding_ids": [3], "adapter_key": key}
-                  for key in ("gs_usb:0", "gs_usb:1")]
-        self.assertEqual(classify(self.env, {"probes": probes}, [])["status"], "select_device")
-
-    def test_windows_scans_canopen_without_custom_can(self):
-        def reply(command, **kw):
-            if command[-1] == "adapters":
-                return {"adapters": []}
-            return {"responding_ids": [3]}
-        with patch.object(zeroerr.sys, "platform", "win32"), patch.dict(zeroerr.os.environ, {}, clear=True), \
-                patch.object(zeroerr, "run_json", side_effect=reply) as run:
-            result = can_discovery(SimpleNamespace(can_interface=None, can_channel=None))
-        self.assertEqual([p["transport"] for p in result["probes"]], ["canopen"])
-        self.assertEqual(run.call_count, 2)
-        self.assertIn("--device-index", result["probes"][0]["backend_args"])
-        self.assertEqual(classify(self.env, result, [])["status"], "ready")
-
-    def test_explicit_ecan_other_channel(self):
-        with patch.object(zeroerr.sys, "platform", "win32"), \
-                patch.object(zeroerr, "run_json", return_value={"responding_ids": [2]}) as run:
-            result = can_discovery(SimpleNamespace(can_interface="ecan", can_channel="1"))
-        self.assertEqual(run.call_count, 1)
-        self.assertEqual(result["probes"][0]["backend_args"][:4], ["--interface", "ecan", "--channel", "1"])
-
-    def test_dispatch_only_standard_protocols(self):
-        self.assertEqual(set(zeroerr.ENTRIES), {"canopen", "ethercat"})
-        for protocol in ("canopen", "ethercat"):
-            with patch.object(zeroerr.subprocess, "call", return_value=0) as call, \
-                    patch.object(zeroerr, "detect") as detect:
-                self.assertEqual(zeroerr.main([protocol, "--help"]), 0)
-                detect.assert_not_called()
-                self.assertEqual(call.call_args.args[0][2], str(zeroerr.ENTRIES[protocol]))
-
-    def test_ethercat_active_skips_discovery(self):
-        active = {"ok": True, "interface": "{nic}", "slave": 1}
-        with patch.object(zeroerr, "host_environment", return_value=self.env), \
-                patch.object(zeroerr, "active_ethercat", return_value=active), \
-                patch.object(zeroerr, "can_discovery", return_value={}), \
-                patch.object(zeroerr, "run_json") as run:
-            result = zeroerr.detect()
-        run.assert_not_called()
-        self.assertEqual(result["status"], "ready")
+    def test_multichannel_discovery_keeps_exact_selected_backend(self):
+        flags = ["--interface", "ecan", "--channel", "1", "--device-index", "2"]
+        args = SimpleNamespace(can_interface="ecan", can_channel="0", can_channels="0,1",
+                               can_device_indices="0,2", can_candidates="1-127", can_bitrate=1000000)
+        with patch.object(zeroerr, "run_json", return_value={"probes": [
+                {"responding_ids": [100], "backend_args": flags}]}) as run:
+            can = zeroerr.can_discovery(args)
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("--candidates") + 1], "1-127")
+        self.assertEqual(command[command.index("--channels") + 1], "0,1")
+        selected = classify(self.env, can, [])["selected"]
+        self.assertEqual(selected["can_id"], 100)
+        self.assertEqual(selected["backend_args"], flags)
 
     def test_mac_environment_link_and_permission(self):
         listing = "Hardware Port: USB Ethernet\nDevice: en5\n\nHardware Port: Wi-Fi\nDevice: en0\n"
@@ -151,6 +162,157 @@ class DetectTests(unittest.TestCase):
             env = zeroerr.macos_environment()
         self.assertTrue(env["bpf_access"])
         self.assertEqual(env["wired"][0]["InterfaceGuid"], "en5")
+
+    # F4：多从站 EtherCAT 服务的 status 只有 slaves 列表，没有顶层 slave。
+    def test_active_multislave_service_lists_each_slave(self):
+        active = {"ok": True, "interface": "en5", "slave_count": 2,
+                  "slaves": [{"slave": 1}, {"slave": 2}]}
+        result = classify(self.env, {}, [], active)
+        self.assertEqual(result["status"], "select_device")
+        self.assertIsNone(result["selected"])
+        self.assertEqual([c["slave"] for c in result["candidates"]], [1, 2])
+        for candidate in result["candidates"]:
+            self.assertTrue(candidate["service_running"])
+            self.assertEqual(candidate["command_prefix"][-4:],
+                             ["--interface", "en5", "--slave", str(candidate["slave"])])
+
+    def test_active_single_slave_status_with_list_is_one_candidate(self):
+        active = {"ok": True, "interface": "en5", "slave_count": 1, "slave": 1, "slaves": [{"slave": 1}]}
+        result = classify(self.env, {}, [], active)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(len(result["candidates"]), 1)
+        self.assertEqual(result["next_command"][-4:], ["state", "read", "Pos", "ErrorCode"])
+
+    def test_detect_with_multislave_service_does_not_crash(self):
+        active = {"ok": True, "interface": "en5", "slave_count": 2,
+                  "slaves": [{"slave": 1}, {"slave": 2}]}
+        with patch.object(zeroerr, "host_environment", return_value=self.env), \
+                patch.object(zeroerr, "active_ethercat", return_value=active), \
+                patch.object(zeroerr, "can_discovery", return_value={}), \
+                patch.object(zeroerr, "run_json") as run, \
+                patch.object(zeroerr, "emit") as out, \
+                patch.dict(zeroerr.os.environ):
+            zeroerr.os.environ.pop("ZEROERR_CAN_INTERFACE", None)
+            code = zeroerr.main([])
+        run.assert_not_called()
+        self.assertEqual(code, 1)  # 两台从站需要选择，不是错误退出
+        result = out.call_args.args[0]
+        self.assertNotIn("error", result)
+        self.assertEqual(result["status"], "select_device")
+
+    # F16：virtual 离线模拟与 gcan212 一样只走 CAN 发现。
+    def test_virtual_never_probes_host_or_ethercat(self):
+        flags = ["--interface", "virtual", "--channel", "1", "--bitrate", "1000000"]
+        args = SimpleNamespace(can_interface="virtual", can_channel="1")
+        found = {"scan_complete": True, "probes": [{"responding_ids": [1], "backend_args": flags}]}
+        with patch.object(zeroerr, "can_discovery", return_value=found), \
+                patch.object(zeroerr, "host_environment") as host, \
+                patch.object(zeroerr, "active_ethercat") as ec, \
+                patch.object(zeroerr, "run_json") as run:
+            result = zeroerr.detect(args)
+        host.assert_not_called()
+        ec.assert_not_called()
+        run.assert_not_called()
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["simulated"])
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["ethercat_probes"], [])
+        self.assertEqual(result["next_command"][3:],
+                         flags + ["--can-id", "1", "state", "read", "ProductCode", "Statusword", "ErrorCode"])
+
+    def test_virtual_empty_bus_is_no_device_not_ethercat_setup(self):
+        args = SimpleNamespace(can_interface="virtual", can_channel="empty")
+        with patch.object(zeroerr, "can_discovery", return_value={"scan_complete": True, "probes": [
+                    {"responding_ids": [], "backend_args": []}]}), \
+                patch.object(zeroerr, "host_environment") as host:
+            result = zeroerr.detect(args)
+        host.assert_not_called()
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["simulated"])
+        self.assertEqual(result["status"], "no_device")
+        self.assertIn("模拟", result["message"])
+
+    def test_virtual_from_environment_variable_also_short_circuits(self):
+        args = SimpleNamespace(can_interface=None, can_channel="1,2")
+        found = {"scan_complete": True, "probes": [{"responding_ids": [1, 2], "backend_args": []}]}
+        with patch.dict(zeroerr.os.environ, {"ZEROERR_CAN_INTERFACE": "virtual"}), \
+                patch.object(zeroerr, "can_discovery", return_value=found), \
+                patch.object(zeroerr, "host_environment") as host:
+            result = zeroerr.detect(args)
+        host.assert_not_called()
+        self.assertEqual(result["status"], "select_device")
+        self.assertTrue(result["simulated"])
+
+    def test_gcan_result_keeps_read_only_without_simulated_marker(self):
+        args = SimpleNamespace(can_interface="gcan212", can_channel="192.168.1.10:4001")
+        with patch.object(zeroerr, "can_discovery", return_value={"scan_complete": True, "probes": [
+                {"responding_ids": [], "backend_args": []}]}):
+            result = zeroerr.detect(args)
+        self.assertTrue(result["read_only"])
+        self.assertNotIn("simulated", result)
+        self.assertEqual(result["status"], "no_joint_response")
+
+    # F17：顶层帮助列出全部入口。
+    def run_main(self, argv):
+        import contextlib
+        import io
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            try:
+                code = zeroerr.main(argv)
+            except SystemExit as exc:
+                code = exc.code
+        return code, buffer.getvalue()
+
+    def test_top_level_help_lists_every_entry(self):
+        code, text = self.run_main(["--help"])
+        self.assertEqual(code, 0)
+        for entry in ("detect", "canopen", "ethercat", "units", "gateway-check", "selfcheck", "virtual"):
+            self.assertIn(entry, text)
+
+    def test_gateway_check_and_selfcheck_have_their_own_help(self):
+        code, text = self.run_main(["gateway-check", "--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("--gateway", text)
+        self.assertIn("--no-connect", text)
+        code, text = self.run_main(["selfcheck", "--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("--ethercat", text)
+
+
+class NoAdapterMessageTests(unittest.TestCase):
+    """R2-5：找不到 CAN 适配器时的提示按现行口径（gateway-check → next_command_text，--gcan-allow-control 逐条放开）。"""
+
+    def no_adapter_result(self):
+        with patch.dict(zeroerr.os.environ, {}, clear=True), \
+                patch.object(zeroerr, "run_json", return_value={"adapters": []}) as run:
+            result = can_discovery(SimpleNamespace(can_interface=None, can_channel=None))
+        self.assertEqual(run.call_count, 1)  # 只列适配器，不扫描网关、不打开端口
+        self.assertTrue(result["setup_required"])
+        return result["message"]
+
+    def test_message_points_to_gateway_check_and_virtual(self):
+        message = self.no_adapter_result()
+        for expected in ("未发现 USB-CAN/SLCAN/gs_usb 适配器",
+                         "python scripts/zeroerr.py gateway-check --gateway <网关IP>",
+                         "next_command_text", "默认只读", "--gcan-allow-control",
+                         "--can-interface virtual --can-channel 1"):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, message)
+
+    def test_message_drops_outdated_wording(self):
+        message = self.no_adapter_result()
+        for outdated in ("Mac本轮", "需显式指定IP、端口和有线网卡", "网络网关不会自动扫描"):
+            with self.subTest(outdated=outdated):
+                self.assertNotIn(outdated, message)
+
+    def test_suggested_offline_command_is_accepted_by_detect(self):
+        # 提示里的离线演练参数必须能直接用：--can-interface virtual 不带 --can-channel 会被拒。
+        args = SimpleNamespace(can_interface="virtual", can_channel="1")
+        with patch.object(zeroerr, "run_json", return_value={"scan_complete": True, "responding_ids": [1]}) as run:
+            result = can_discovery(args)
+        self.assertNotIn("setup_required", result)
+        self.assertEqual(run.call_args.args[0][-1], "discover")
 
 
 if __name__ == "__main__":

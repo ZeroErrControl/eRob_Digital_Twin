@@ -4,12 +4,12 @@
 
 本公开版提供 **CANopen** 和 **EtherCAT** 两种工业标准协议接口，基础固件版本为 `X5072917X`，按节点的固件与总线接线选择接口。Custom-CAN 专有协议资料、板内 Recorder 工具与专用运行库不随公开仓库分发，可按客户申请另行提供。
 
-## AI 实机标准协议控制工具包
+## AI 实机标准协议控制工具包（V2.1.0）
 
-本目录内置面向 AI Agent 与命令行的标准协议实机控制工具包 [ai_control_toolkit/](ai_control_toolkit/README_zh.md)，与 Python API（[device.py](device.py)、[fault_lookup.py](fault_lookup.py)）共用 `reference/` 下的同一套量产固件 `X5072917X` 标准协议字典与设备描述文件（CANopen 250 项 + EDS V1.5、EtherCAT 236 项 + ESI V3.2.0），支持自动发现、设备识别、参数读写、位置/速度/电流运动控制与数据采集：
+本目录内置面向 AI Agent 与命令行的标准协议实机控制工具包 [ai_control_toolkit/](ai_control_toolkit/README_zh.md)（**V2.1.0，2026-11-09 正式版**），与 Python API（[device.py](device.py)、[fault_lookup.py](fault_lookup.py)）共用 `reference/` 下的同一套量产固件 `X5072917X` 标准协议字典与设备描述文件（CANopen 250 项 + EDS V1.5、EtherCAT 236 项 + ESI V3.2.0）。支持本机自检（`selfcheck`）、单位换算（`units`）、GCAN-212 网关直连（`gateway-check`）、只读发现与逐轴完整身份读取、多段/多轴 PP/PV/PT 作业（立即更新握手 `0x2F→0x3F→0x2F`、`bit12` 完整清零/置位/释放核对及 CANopen `0x6062`/`Pos` 轨迹启动确认与有界补发，解决连发多段 PP 卡 `bit12` 问题）、EtherCAT 有限周期样本（`cyclic-run` CSP/CSV/CST）、临时 PDO 采集恢复与离线 `virtual` 模拟：
 
 - **AI 技能入口**：[ai_control_toolkit/SKILL_zh.md](ai_control_toolkit/SKILL_zh.md)（Agent 英文技能定义文件为 `ai_control_toolkit/SKILL.md`）
-- **统一命令行入口**：`python communication/ai_control_toolkit/scripts/zeroerr.py detect`（路由支持 `canopen` / `ethercat`）
+- **统一命令行入口**：`python communication/ai_control_toolkit/scripts/zeroerr.py detect`（路由支持 `canopen` / `ethercat` / `selfcheck` / `units` / `gateway-check`）
 
 ## 选用资料
 

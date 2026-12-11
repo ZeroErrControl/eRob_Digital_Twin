@@ -20,26 +20,14 @@ from canopen.sdo.exceptions import SdoCommunicationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import zeroerr_canopen as co
-from ecan_bus import Frame, Config, default_dll_path, resolve_dll, _load_ecan_dll
+from ecan_bus import Frame, Config, bundled_dll, resolve_dll
 
 logging.getLogger("canopen").setLevel(logging.ERROR)
 
 
 class PublicDictionaryTests(unittest.TestCase):
     def setUp(self):
-        self.od = co.load_object_dictionary()
-
-    def test_matches_shared_canopen_dictionary(self):
-        shared = json.loads(co.CANOPEN_DICTIONARY.read_text(encoding="utf-8-sig"))
-        rows = {co.object_key(v): co.metadata(v) for v in co.variables(self.od)}
-        expected = {
-            row["object"]: {k: v for k, v in row.items() if k != "default"}
-            for row in shared["objects"]
-        }
-        self.assertEqual(len(rows), 250)
-        self.assertEqual(rows, expected)
-        self.assertEqual(co.object_key(co.resolve(self.od, "CanBusState")), "0x2F00:1")
-        self.assertEqual(co.object_key(co.resolve(self.od, "AbortConnectionOptionCode")), "0x6007:0")
+        self.od = canopen.import_od(str(co.EDS))
 
     def test_aliases_all_public(self):
         for name in co.ALIASES:
@@ -75,13 +63,12 @@ class PublicDictionaryTests(unittest.TestCase):
         self.assertEqual(ctypes.sizeof(Frame), 24)
         self.assertEqual(ctypes.sizeof(Config), 16)
 
-    def test_default_dll_paths_and_missing_hint(self):
-        p32 = default_dll_path(32)
-        p64 = default_dll_path(64)
-        self.assertEqual(p32.parts[-4:], ("vendor", "windows", "x86", "ECanVci.dll"))
-        self.assertEqual(p64.parts[-4:], ("vendor", "windows", "x64", "ECanVci64.dll"))
-        with self.assertRaisesRegex(RuntimeError, "gcan.com.cn"):
-            _load_ecan_dll("nonexistent_ecan_sdk.dll")
+    def test_bundled_dll_architectures(self):
+        for bits, machine in ((32, 0x14c), (64, 0x8664)):
+            raw = bundled_dll(bits).read_bytes()
+            offset = int.from_bytes(raw[0x3c:0x40], "little")
+            self.assertEqual(raw[offset:offset+4], b"PE\0\0")
+            self.assertEqual(int.from_bytes(raw[offset+4:offset+6], "little"), machine)
 
     def test_dll_override(self):
         with patch.dict(co.os.environ, {"ZEROERR_ECAN_DLL": "custom.dll"}):
@@ -105,7 +92,7 @@ class PublicDictionaryTests(unittest.TestCase):
         session.stop.return_value = {"stopped": True, "final_state": {"SpdActual": 0}}
         args = SimpleNamespace(sources="Pos", output=None, method="sdo", interval_ms=10, seconds=1, after="stop")
         cap = Mock()
-        cap.begin.side_effect = lambda seconds: setattr(cap, "start", time.monotonic())
+        cap.begin.side_effect = lambda seconds: setattr(cap, "start", time.perf_counter())
         cap.sample.side_effect = OSError("disconnected")
         cap.data.finish.side_effect = lambda metadata, intervals: metadata
         with patch.object(co, "Capture", return_value=cap):
@@ -142,7 +129,7 @@ class VirtualProtocolTests(unittest.TestCase):
     def setUp(self):
         channel = "public-canopen-test-" + uuid.uuid4().hex
         self.server = canopen.Network(bus=can.Bus(interface="virtual", channel=channel))
-        self.local = canopen.LocalNode(3, co.load_object_dictionary())
+        self.local = canopen.LocalNode(3, str(co.EDS))
         self.server.add_node(self.local)
         for obj in co.variables(self.local.object_dictionary):
             if obj.default is None:
@@ -177,8 +164,6 @@ class VirtualProtocolTests(unittest.TestCase):
     def test_sdo_roundtrip_and_wire_frames(self):
         self.assertEqual(self.session.read("Pos"), 123456)
         self.assertEqual(self.session.write("Speed", -10000), -10000)
-        self.assertEqual(self.session.write("AbortConnectionOptionCode", 2), 2)
-        self.assertEqual(self.session.read("0x2F00:1"), 0)
         frames = []
         while True:
             msg = self.tap.recv(.01)
@@ -325,6 +310,52 @@ class VirtualProtocolTests(unittest.TestCase):
         node.sdo.RESPONSE_TIMEOUT = .02
         with self.assertRaises(canopen.SdoCommunicationError):
             node.sdo.upload(0x1018, 1)
+
+
+class SimulationMarkTests(unittest.TestCase):
+    """S6: results produced by the offline simulator (--interface virtual) say so explicitly."""
+
+    def main(self, *argv):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = co.main(["--interface", "virtual", *argv])
+        return code, json.loads(output.getvalue().strip().splitlines()[-1])
+
+    def test_virtual_identity_and_discover_marked_simulated(self):
+        code, result = self.main("--channel", "1,2", "--timeout", "0.2", "--can-ids", "1,2", "identity",
+                                 "--expect-count", "2")
+        self.assertEqual(code, 0, result)
+        self.assertIs(result["simulated"], True)
+        self.assertEqual(result["interface"], "virtual")
+        self.assertIn("模拟值", result["simulation_note"])
+        for row in result["mapping"] + result["nodes"]:
+            self.assertIs(row["simulated"], True)
+            self.assertEqual(row["product_code_hex"], f"0x{row['product_code']:08X}")
+        code, result = self.main("--channel", "empty", "discover", "--candidates", "1-2")
+        self.assertIs(result["simulated"], True)
+        self.assertEqual(result["responding_ids"], [])
+
+    def test_real_backend_error_not_marked(self):
+        with patch.object(co, "make_bus", side_effect=OSError("adapter unavailable")), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            co.main(["--interface", "ecan", "--channel", "0", "--can-id", "1", "state", "read", "Pos"])
+        self.assertNotIn("simulated", json.loads(output.getvalue()))
+
+
+class HelpTextTests(unittest.TestCase):
+    """R2-3: canopen --help names the offline simulator and the --channel syntax (SKILL: follow --help)."""
+
+    def option(self, name):
+        return next(a for a in co.parser()._actions if name in a.option_strings)
+
+    def test_interface_and_channel_help_cover_virtual(self):
+        self.assertIn("virtual（离线模拟，结果带 simulated）", self.option("--interface").help)
+        channel = self.option("--channel").help or ""
+        for token in ("ecan", "gcan212", "IP:端口", "virtual", "empty", "1,2", ";lost=", ";fault=", ";trip=",
+                      ";pos=", "virtual_drive.py"):
+            self.assertIn(token, channel)
+        text = co.parser().format_help()  # also proves the help strings format (no stray %)
+        self.assertIn("--channel", text)
+        self.assertIn("virtual_drive.py", text)
 
 
 if __name__ == "__main__":

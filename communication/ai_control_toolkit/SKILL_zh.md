@@ -1,26 +1,17 @@
-# ZeroErr 模组标准协议通讯（CANopen / EtherCAT）
+---
+name: zeroerr-public-protocol-control
+description: Control ZeroErr eRob joint modules through public CANopen or EtherCAT interfaces (toolkit V2.1.0, released 2026-11-09; same code as engineering candidate V2.1.0-rc4-can-pp-start-check). Use for environment self-check, discovery, per-node full model/serial/LoadEncRes reads, temporary PDO capture with explicit restoration contracts, GCAN-212 gateway checks, position/velocity jobs, finite CSP/CSV/CST samples, multi-joint queues, parameter round trips, fault reset, unit conversion and offline simulation on Windows or macOS.
+---
+
+# ZeroErr 公开协议通讯（工具包 V2.1.0）
 
 **[English](SKILL.md)** | **简体中文**
 
-用户说接好线时，运行 `python -B scripts/zeroerr.py detect`。入口只读探测已连接有线网口及 CAN 适配器，CANopen 默认扫描 Node ID 1–64；按 `selected.command_prefix` 和 `next_command` 执行后续任务，复用已知地址。
+版本：V2.1.0（2026-11-09），正式版；代码与工程候选 `V2.1.0-rc4-can-pp-start-check`（2026-11-04）逐文件相同。本公开仓库与 `communication/device.py` 共用 `../reference/` 下的量产固件 `X5072917X` 字典与 EDS/ESI，且不随仓库分发闭源 GCAN Windows DLL（需按 [../vendor/README_zh.md](../vendor/README_zh.md) 下载至 `communication/vendor/windows/{x64,x86}/`）。
 
-## 选择连接
+- **CANopen 多段位置与 `bit12`**：单次 `motion position` 与多段作业（`move-wait`、`sequence`、`axis-move`、`queue`、`multi-move`、Python `move_to`）一律走立即更新握手（`0x002F → 0x003F → 0x002F`，完整确认 `bit12` 清零/置位/释放），并逐段确认轨迹已启动（`0x6062` 或实际位置前进）；1 秒未启动按同一绝对目标补发（最多 2 次，处于 Halt 时绝不补发），失败记 `pp_not_started` 并全部轴 Halt。报告时如实写出 `pp_retriggers`。
+- **EtherCAT 多段位置与 `bit12`**：`pp_trigger` 与多段位置作业均等待 `bit12 == 0` 后拉高 `0x3F`，确认 `bit12 == 1` 后释放 `0x2F`，消除连发两段 PP 卡 `bit12`。另保留有限周期样本 `cyclic-run --mode csp|csv|cst`（专用 `after=disable`，详见 [ethercat/references/cyclic.md](ethercat/references/cyclic.md)）。
+- **环境与输出**：使用 `.venv` 并执行 `python -m pip install -r requirements.txt`；先跑 `selfcheck`，再 `detect`（GCAN-212 用 `gateway-check`）。终端 JSON 为纯 ASCII，PowerShell 用 `ConvertFrom-Json` 解析；优先按 `next_command`（Windows cmd 用 `next_command_text_cmd`）执行。EtherCAT 缺持续服务时先说明整链初始化影响并取得授权后再 `--allow-init connect`。
+- **安全与离线口径**：GCAN-212 默认只读，控制逐条加 `--gcan-allow-control`；运动/采集必填 `--after stop|preserve`；到位与停稳同时看位置与速度（EtherCAT 必填 `--stop-speed-window`，且明显小于运动速度）；CANopen 结果看 `stop.halt_sent` / `stop.stopped`，EtherCAT 看顶层 `halt_sent` / `stopped` / `final_error_count`。CANopen `--interface virtual` 每条命令为新上电模拟驱动，不跨命令共享状态。
 
-- `ready`：唯一连接地址已确定，沿用返回地址执行任务，不重复扫描。
-- `select_device`：多个地址或多条线路有响应，请用户指定控制对象。CANopen 与 EtherCAT 不凭型号猜测为同一台设备。
-- `ethercat_setup_required`：按返回 `requirements` 配置环境。Windows 缺少 Npcap 时提供 https://npcap.com/#download，提示启用 WinPcap 兼容模式；安装由用户确认。macOS 使用 BPF 权限，不安装 Npcap。
-- `can_setup_required`：处理适配器驱动/依赖（Windows GCAN 适配器需按 [GCAN 安装指引](../vendor/README_zh.md) 从官网下载对应位数 DLL）；SLCAN 串口候选由用户确认，不能把任意 USB 串口当作 CAN。
-- `no_device`：按本次接口错误、供电、布线、波特率排查。网口 Up 只表示链路连通，收到从站响应才确认 EtherCAT。
-
-## 操作入口
-
-| 路由 | 能力与资料 |
-|---|---|
-| `scripts/zeroerr.py canopen` | 共用量产 CANopen 字典（250 项）、官方 EDS V1.5、CiA402、SDO/PDO 采集；读 [README](README_zh.md#canopen) 和 [通讯参考](canopen/references/communication_zh.md) |
-| `scripts/zeroerr.py ethercat` | 官方 ESI V3.2.0、CoE、持续 PDO、运动与采集；读 [EtherCAT 说明](ethercat/README_zh.md) |
-
-一个适配器/网口只由一个接收者占用；发现阶段串行运行协议探测，运行时使用选定路由，不在控制过程中自动切协议。已有 EtherCAT 服务复用它，不重复连接。
-
-两种协议的对象字典、控制入口和采集参数各自独立。任务转换时依据对应字典及官方手册；采集结束动作按用户意图和各入口说明显式处理。CANopen 的 `--after stop|preserve` 必填。
-
-运行环境、接线与示例见 [README_zh.md](README_zh.md)。源码与资料范围见 [SOURCES_zh.md](SOURCES_zh.md)。保存参数须显式执行；故障复位走 CiA402 bit7，不调用固件 Reset。
+完整变更与历史案例见 [README_zh.md](README_zh.md)、[CHANGELOG_zh.md](CHANGELOG_zh.md)、[DIAGNOSTIC_zh.md](DIAGNOSTIC_zh.md)（原 `DIAGNOSTIC.md`）。

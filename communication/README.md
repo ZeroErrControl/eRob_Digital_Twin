@@ -4,12 +4,12 @@
 
 This public release provides two industrial standard protocol interfaces—**CANopen** and **EtherCAT**—targeting baseline production firmware `X5072917X`. Choose the interface that matches your module's firmware and bus wiring. Proprietary Custom-CAN protocol documentation, on-board Recorder tooling, and dedicated runtime libraries are not distributed in this public repository and may be requested separately from ZeroErr.
 
-## AI Standard-Protocol Hardware Control Toolkit
+## AI Standard-Protocol Hardware Control Toolkit (V2.1.0)
 
-This directory bundles the CLI and AI-agent hardware control toolkit [ai_control_toolkit/](ai_control_toolkit/README.md), sharing the same production firmware `X5072917X` standard-protocol dictionaries and device description files under `reference/` with the Python API ([device.py](device.py) and [fault_lookup.py](fault_lookup.py)) (`CANopen` 250 objects + EDS V1.5, `EtherCAT` 236 objects + ESI V3.2.0). It supports auto-discovery, device identification, parameter read/write, position/velocity/current motion control, and data capture:
+This directory bundles the CLI and AI-agent hardware control toolkit [ai_control_toolkit/](ai_control_toolkit/README.md) (**V2.1.0, 2026-11-09 official release**), sharing the same production firmware `X5072917X` standard-protocol dictionaries and device description files under `reference/` with the Python API ([device.py](device.py) and [fault_lookup.py](fault_lookup.py)) (`CANopen` 250 objects + EDS V1.5, `EtherCAT` 236 objects + ESI V3.2.0). It provides environment self-check (`selfcheck`), unit conversion (`units`), GCAN-212 Ethernet-CAN gateway checks (`gateway-check`), read-only discovery and full identity reads, multi-segment / multi-axis PP/PV/PT jobs (with immediate-update PP handshake `0x2F→0x3F→0x2F`, complete `bit12` verification, and CANopen `0x6062`/`Pos` trajectory start-check with bounded retrigger to eliminate consecutive-PP `bit12` stalls), finite EtherCAT cyclic runs (`cyclic-run` CSP/CSV/CST), temporary PDO capture with explicit restoration contracts, and offline `virtual` simulation:
 
 - **AI Agent Skill entry**: [ai_control_toolkit/SKILL.md](ai_control_toolkit/SKILL.md)
-- **Unified CLI entry**: `python communication/ai_control_toolkit/scripts/zeroerr.py detect` (routes to `canopen` / `ethercat`)
+- **Unified CLI entry**: `python communication/ai_control_toolkit/scripts/zeroerr.py detect` (routes to `canopen` / `ethercat` / `selfcheck` / `units` / `gateway-check`)
 
 ## Included Reference Files
 
