@@ -100,6 +100,23 @@ python examples/run_examples.py
 
 > 注：本公开版保留 CANopen / EtherCAT 标准协议、EDS/ESI 与驱动故障码字典；Windows 下使用 GCAN USB-CAN 适配器进行 CANopen 通信时，请按 [communication/vendor/README_zh.md](communication/vendor/README_zh.md) 从 GCAN 官网下载对应位数的运行库。Custom-CAN 专有协议资料与运行库不随公开仓库分发，可按客户申请另行提供。
 
+### 6. 参数标定标准流程与可复现台架示例
+
+仓库 [calibration/](calibration/README_zh.md) 提供独立完整的参数标定标准流程（[calibration/CALIBRATION_WORKFLOW_zh.md](calibration/CALIBRATION_WORKFLOW_zh.md)）及 **`eRob142-120 V4` 全 39 组实机台架可复现标定示例**（含 39 组归一化 CSV 数据、20 kHz 闭环拟合脚本、15 组冻结盲测验证结果与 8 张对比图）：
+
+```bash
+# 快速全 39 组盲测复验（约 1–2 分钟）
+python calibration/erob142_120_v4/calibrate_noload.py --verify-only
+python calibration/erob142_120_v4/calibrate_unified.py --verify-only
+```
+
+| `eRob142-120 V4` 冻结盲测（15 组未参与拟合工况） | 标定前先验 `v11` | 统一正式版 `v13` | 改善倍数 |
+|---|---:|---:|---:|
+| 空载未见稳态速度对 `I_odd` RMSE（`±5k / ±30k / ±80k`） | `2.060 A` | **`0.0459 A`** | **44.8×** |
+| 空载动态四换向+滑行 `ω_m` RMSE（`dyn_rev_h1`） | `8.46 rad/s` | **`1.11 rad/s`** | **7.6×** |
+| 带载 `133 N·m` 四象限满圈 `Iq` RMSE（1–3 阶包络） | `2.793 (2.763) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
+| 带载 `-133 N·m` 反向悬臂急停 `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.564 A` / `76.9 μrad` / `0.109 mrad`** | **5.3× / 1.55× / 1.82×** |
+
 ---
 
 ## 在 NVIDIA SimReady 与 Isaac Sim 中使用 eRob110I V6
@@ -139,6 +156,7 @@ python examples/run_examples.py
 | [mechanics/](mechanics/README_zh.md) | 18 个结构型号 36 组质量/重心/法兰惯量数据、原厂安装与总装图纸及[三维模型官网下载页](mechanics/cad_downloads.html) |
 | [communication/](communication/README_zh.md) | CANopen / EtherCAT 标准协议字典、官方 EDS/ESI、报错码字典、GCAN 官网安装指引，以及 [AI 标准协议实机控制工具包](communication/ai_control_toolkit/SKILL_zh.md) |
 | [examples/](examples/README_zh.md) | Newton 六轴整臂轨迹规划、闭环优化、离线回放与实机三通道验证（机甲含 720p 实机视频 / 海浪） |
+| [calibration/](calibration/README_zh.md) | 独立参数标定标准流程（`CALIBRATION_WORKFLOW_zh.md`）与 `eRob142-120 V4` 全 39 组实机数据、闭环拟合脚本与盲测结果 |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache-2.0 开源许可证与零差云控（ZeroErr）来源署名声明 |
 
 ---
@@ -146,7 +164,7 @@ python examples/run_examples.py
 ## 说明与边界
 
 - **效率口径**：`SimulationResult.efficiency` 按三相 dq 互易折算电功率输入 $P_{\text{in,elec}} = c_{3\text{ph}} v_{q,\text{delay}} i_q$ 与扣除模组自身输出端内摩擦后的对外有用机械功率 $P_{\text{out,mech}}$ 做区间能量积分计算；含绕组铜损与全部机械传动阻尼损耗，不含电机铁损与驱动器开关损耗。
-- **参数标定与更多型号**：当前产品包暂不包含参数辨识脚本；参数通用性与标定分级见 [knowledge/PARAMETER_CALIBRATION_TIERS_zh.md](knowledge/PARAMETER_CALIBRATION_TIERS_zh.md)，后续将持续标定并增量更新型号参数集；如需关节参数帮助，请联系零差技术支持。
+- **参数标定与更多型号**：仓库已随包开放完整参数标定标准流程与 `eRob142-120 V4` 全 39 组实机可复现标定示例（含归一化数据与 20 kHz 闭环拟合脚本），详见 [calibration/](calibration/README_zh.md)；参数通用性与标定分级见 [knowledge/PARAMETER_CALIBRATION_TIERS_zh.md](knowledge/PARAMETER_CALIBRATION_TIERS_zh.md)，后续将持续标定并增量更新更多型号参数集。
 - **量产多轴通信**：示例中提供的双图案用于离线轨迹规划与闭环仿真演示；量产模组实机多轴 CSP 请基于 CANopen 或 EtherCAT 同步周期构建主站通信，详见 [communication/README_zh.md](communication/README_zh.md)。
 
 ---

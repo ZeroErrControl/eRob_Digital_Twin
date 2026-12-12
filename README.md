@@ -118,6 +118,23 @@ python communication/ai_control_toolkit/scripts/zeroerr.py detect
 
 > **Note on third-party drivers & Custom-CAN:** No third-party proprietary DLLs are redistributed in this repository. Windows `CANopen` users with GCAN USB-CAN adapters should install official drivers following [communication/vendor/README.md](communication/vendor/README.md). Proprietary Custom-CAN documentation and runtime libraries are not included in this public repository and may be requested separately from ZeroErr.
 
+### 6. Actuator Parameter Calibration Workflow & Reproducible Example
+
+A standalone physics-based parameter identification guide ([calibration/CALIBRATION_WORKFLOW.md](calibration/CALIBRATION_WORKFLOW.md)) and a complete **39-case real bench calibration example (`eRob142-120 V4`)** with normalized measurement CSVs, runnable 20 kHz closed-loop fitting scripts, and 15 frozen blind-holdout benchmarks are included under [calibration/](calibration/README.md):
+
+```bash
+# Fast 39-case blind-holdout verification (~1–2 min)
+python calibration/erob142_120_v4/calibrate_noload.py --verify-only
+python calibration/erob142_120_v4/calibrate_unified.py --verify-only
+```
+
+| `eRob142-120 V4` Frozen Blind Holdout (15 Unseen Cases) | Uncalibrated Prior `v11` | Unified Final `v13` | Improvement |
+|---|---:|---:|---:|
+| No-load unseen speed pairs `I_odd` RMSE (`±5k / ±30k / ±80k`) | `2.060 A` | **`0.0459 A`** | **44.8×** |
+| No-load 4-reversal + coast-down `ω_m` RMSE (`dyn_rev_h1`) | `8.46 rad/s` | **`1.11 rad/s`** | **7.6×** |
+| Loaded `133 N·m` 4-quadrant steady `Iq` RMSE (1–3× envelope) | `2.793 (2.763) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
+| Loaded `-133 N·m` opposite-cantilever stop-go `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.564 A` / `76.9 μrad` / `0.109 mrad`** | **5.3× / 1.55× / 1.82×** |
+
 ---
 
 ## Using eRob110I V6 in NVIDIA SimReady & Isaac Sim
@@ -157,6 +174,7 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 | [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and [CAD portal](mechanics/cad_downloads.html) |
 | [communication/](communication/README.md) | `CANopen` / `EtherCAT` dictionaries, official EDS/ESI, fault codes, GCAN setup guide, and [AI control toolkit](communication/ai_control_toolkit/SKILL.md) |
 | [examples/](examples/README.md) | Six-axis Newton trajectory planning, optimization, offline replay, and real-hardware 3-channel validation (`pattern_1` + 720p video, `pattern_2`) |
+| [calibration/](calibration/README.md) | Standalone parameter calibration workflow (`CALIBRATION_WORKFLOW.md`) and reproducible 39-case `eRob142-120 V4` bench dataset, fitting scripts, and blind-holdout results |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | Apache License 2.0 and ZeroErr Control attribution notice |
 
 ---
@@ -164,7 +182,7 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 ## Scope & Modeling Notes
 
 - **Efficiency definition:** `SimulationResult.efficiency` integrates three-phase dq-equivalent electrical input power and net mechanical output power (after internal actuator friction) over the simulation interval. It accounts for winding copper loss and mechanical transmission damping/friction losses, and does not model motor iron loss or inverter switching loss.
-- **Parameter identification:** Identification scripts are not bundled in this release. See [knowledge/PARAMETER_CALIBRATION_TIERS.md](knowledge/PARAMETER_CALIBRATION_TIERS.md) for parameter generality tiers, or contact ZeroErr support for additional model calibrations.
+- **Parameter identification:** The full bench calibration workflow and a reproducible 39-case `eRob142-120 V4` calibration example (datasets + 20 kHz closed-loop fitting scripts + blind-holdout verification) are published under [calibration/](calibration/README.md); see [knowledge/PARAMETER_CALIBRATION_TIERS.md](knowledge/PARAMETER_CALIBRATION_TIERS.md) for parameter generality tiers, or contact ZeroErr support for additional model calibrations.
 - **Multi-axis hardware CSP:** The six-axis examples demonstrate offline planning and closed-loop simulation; production multi-axis hardware deployment should implement synchronized `CANopen` or `EtherCAT` CSP cycles on the host master (see [communication/README.md](communication/README.md)).
 
 ---

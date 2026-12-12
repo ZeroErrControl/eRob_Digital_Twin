@@ -1,0 +1,664 @@
+{
+  "schema": "erob_calibration_noload_dataset_v1",
+  "model": "eRob142-120 V4",
+  "gear_ratio_kinematic": 121,
+  "captured_at": "2026-12-08T16:15:24.892148+08:00",
+  "hardware_operation_s": 351.1,
+  "capture_active_s": 112.95,
+  "cases": [
+    {
+      "batch": "Jm_current_step_excitation",
+      "label": "js_t4000",
+      "role": "train",
+      "rec_length": 2000,
+      "rec_gap": 1,
+      "rows": 2000,
+      "sources": [
+        "MotorEncPos",
+        "SpdActual",
+        "MotorCurr",
+        "CurrRef"
+      ],
+      "normalized": "current_step/js_t4000.csv",
+      "current_step": {
+        "amplitude_mA": 4000,
+        "points": [
+          {
+            "at_s": 0.0,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.02,
+            "value_mA": 4000
+          },
+          {
+            "at_s": 0.028,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.052,
+            "value_mA": -4000
+          },
+          {
+            "at_s": 0.06,
+            "value_mA": 0
+          }
+        ]
+      },
+      "temperature_start_c": 24,
+      "temperature_end_c": 24
+    },
+    {
+      "batch": "Jm_current_step_excitation",
+      "label": "js_t6000",
+      "role": "train",
+      "rec_length": 2000,
+      "rec_gap": 1,
+      "rows": 2000,
+      "sources": [
+        "MotorEncPos",
+        "SpdActual",
+        "MotorCurr",
+        "CurrRef"
+      ],
+      "normalized": "current_step/js_t6000.csv",
+      "current_step": {
+        "amplitude_mA": 6000,
+        "points": [
+          {
+            "at_s": 0.0,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.02,
+            "value_mA": 6000
+          },
+          {
+            "at_s": 0.027,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.053,
+            "value_mA": -6000
+          },
+          {
+            "at_s": 0.06,
+            "value_mA": 0
+          }
+        ]
+      },
+      "temperature_start_c": 24,
+      "temperature_end_c": 24
+    },
+    {
+      "batch": "Jm_current_step_excitation",
+      "label": "js_t8000",
+      "role": "train",
+      "rec_length": 2000,
+      "rec_gap": 1,
+      "rows": 2000,
+      "sources": [
+        "MotorEncPos",
+        "SpdActual",
+        "MotorCurr",
+        "CurrRef"
+      ],
+      "normalized": "current_step/js_t8000.csv",
+      "current_step": {
+        "amplitude_mA": 8000,
+        "points": [
+          {
+            "at_s": 0.0,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.02,
+            "value_mA": 8000
+          },
+          {
+            "at_s": 0.026,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.054,
+            "value_mA": -8000
+          },
+          {
+            "at_s": 0.06,
+            "value_mA": 0
+          }
+        ]
+      },
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "Jm_current_step_excitation",
+      "label": "js_v10000",
+      "role": "holdout",
+      "rec_length": 2000,
+      "rec_gap": 1,
+      "rows": 2000,
+      "sources": [
+        "MotorEncPos",
+        "SpdActual",
+        "MotorCurr",
+        "CurrRef"
+      ],
+      "normalized": "current_step/js_v10000.csv",
+      "current_step": {
+        "amplitude_mA": 10000,
+        "points": [
+          {
+            "at_s": 0.0,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.02,
+            "value_mA": 10000
+          },
+          {
+            "at_s": 0.0255,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.0545,
+            "value_mA": -10000
+          },
+          {
+            "at_s": 0.06,
+            "value_mA": 0
+          }
+        ]
+      },
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "dynamic_reversal_holdout",
+      "label": "dyn_rev_h1",
+      "role": "holdout",
+      "rec_length": 2000,
+      "rec_gap": 10,
+      "rows": 2000,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "CurrRef"
+      ],
+      "normalized": "dynamic_holdout/dyn_rev_h1.csv",
+      "current_step": {
+        "amplitude_mA": 4500,
+        "points": [
+          {
+            "at_s": 0.0,
+            "value_mA": 0
+          },
+          {
+            "at_s": 0.05,
+            "value_mA": 4500
+          },
+          {
+            "at_s": 0.14,
+            "value_mA": -4500
+          },
+          {
+            "at_s": 0.3,
+            "value_mA": 4500
+          },
+          {
+            "at_s": 0.46,
+            "value_mA": -4500
+          },
+          {
+            "at_s": 0.54,
+            "value_mA": 0
+          }
+        ]
+      },
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p01000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 110,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p01000_r1.csv",
+      "pair_id": "train_01000_r1",
+      "direction": 1,
+      "speed_count_s": 1000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n01000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 110,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n01000_r1.csv",
+      "pair_id": "train_01000_r1",
+      "direction": -1,
+      "speed_count_s": -1000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p03000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 60,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p03000_r1.csv",
+      "pair_id": "train_03000_r1",
+      "direction": 1,
+      "speed_count_s": 3000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n03000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 60,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n03000_r1.csv",
+      "pair_id": "train_03000_r1",
+      "direction": -1,
+      "speed_count_s": -3000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_p05000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 45,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_p05000_r1.csv",
+      "pair_id": "holdout_05000_r1",
+      "direction": 1,
+      "speed_count_s": 5000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_n05000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 45,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_n05000_r1.csv",
+      "pair_id": "holdout_05000_r1",
+      "direction": -1,
+      "speed_count_s": -5000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p10000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p10000_r1.csv",
+      "pair_id": "train_10000_r1",
+      "direction": 1,
+      "speed_count_s": 10000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n10000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n10000_r1.csv",
+      "pair_id": "train_10000_r1",
+      "direction": -1,
+      "speed_count_s": -10000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p20000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p20000_r1.csv",
+      "pair_id": "train_20000_r1",
+      "direction": 1,
+      "speed_count_s": 20000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n20000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n20000_r1.csv",
+      "pair_id": "train_20000_r1",
+      "direction": -1,
+      "speed_count_s": -20000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_p30000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_p30000_r1.csv",
+      "pair_id": "holdout_30000_r1",
+      "direction": 1,
+      "speed_count_s": 30000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_n30000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_n30000_r1.csv",
+      "pair_id": "holdout_30000_r1",
+      "direction": -1,
+      "speed_count_s": -30000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p45000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 205,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p45000_r1.csv",
+      "pair_id": "train_45000_r1",
+      "direction": 1,
+      "speed_count_s": 45000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n45000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 205,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n45000_r1.csv",
+      "pair_id": "train_45000_r1",
+      "direction": -1,
+      "speed_count_s": -45000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p60000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 154,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p60000_r1.csv",
+      "pair_id": "train_60000_r1",
+      "direction": 1,
+      "speed_count_s": 60000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 25
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n60000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 154,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n60000_r1.csv",
+      "pair_id": "train_60000_r1",
+      "direction": -1,
+      "speed_count_s": -60000,
+      "temperature_start_c": 25,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_p80000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 116,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_p80000_r1.csv",
+      "pair_id": "holdout_80000_r1",
+      "direction": 1,
+      "speed_count_s": 80000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_n80000_r1",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 116,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_n80000_r1.csv",
+      "pair_id": "holdout_80000_r1",
+      "direction": -1,
+      "speed_count_s": -80000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_p120000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 78,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_p120000_r1.csv",
+      "pair_id": "train_120000_r1",
+      "direction": 1,
+      "speed_count_s": 120000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "train_n120000_r1",
+      "role": "train",
+      "rec_length": 1200,
+      "rec_gap": 78,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/train_n120000_r1.csv",
+      "pair_id": "train_120000_r1",
+      "direction": -1,
+      "speed_count_s": -120000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_p10000_r2",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_p10000_r2.csv",
+      "pair_id": "holdout_10000_r2",
+      "direction": 1,
+      "speed_count_s": 10000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    },
+    {
+      "batch": "friction_steady",
+      "label": "holdout_n10000_r2",
+      "role": "holdout",
+      "rec_length": 1200,
+      "rec_gap": 40,
+      "rows": 1200,
+      "sources": [
+        "MotorEncPos",
+        "LoadEncPos",
+        "MotorCurr",
+        "SpdActual"
+      ],
+      "normalized": "steady/holdout_n10000_r2.csv",
+      "pair_id": "holdout_10000_r2",
+      "direction": -1,
+      "speed_count_s": -10000,
+      "temperature_start_c": 26,
+      "temperature_end_c": 26
+    }
+  ]
+}

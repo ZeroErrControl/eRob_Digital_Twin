@@ -73,5 +73,16 @@
     "en",
     "ja"
   ],
+  "calibration": {
+    "guide": "calibration/README.md",
+    "guide_zh": "calibration/README_zh.md",
+    "workflow": "calibration/CALIBRATION_WORKFLOW.md",
+    "workflow_zh": "calibration/CALIBRATION_WORKFLOW_zh.md",
+    "worked_example_dir": "calibration/erob142_120_v4",
+    "worked_example_readme": "calibration/erob142_120_v4/README.md",
+    "worked_example_readme_zh": "calibration/erob142_120_v4/README_zh.md",
+    "noload_script": "calibration/erob142_120_v4/calibrate_noload.py",
+    "unified_script": "calibration/erob142_120_v4/calibrate_unified.py"
+  },
   "efficiency_module": "engine/runtime/efficiency.py"
 }
