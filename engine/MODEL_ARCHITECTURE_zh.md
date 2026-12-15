@@ -6,7 +6,7 @@
 
 本产品对所有 44 个模组型号与整臂装配采用同一套纯物理机理闭环仿真结构，不同型号与装机个体仅通过参数集区分；未标定或未启用的扩展项在参数集中显式置零或禁用（`"harmonic_mechanics": {"enable": false}`）。
 
-型号表位于 [parameters/models](../parameters/models)。按型号、速比和已知硬件版本建立唯一条目。44 个条目中，eRob110-120 V4、eRob70-100 V4、eRob110-120 V6、eRob90-100 V6、eRob80-100 V6、eRob142-120 共 6 款的必需数值齐全；其余条目可查已知参数，缺项保留为 null。载荷惯量和初始角度是运行工况，独立于型号固有参数。
+型号表位于 [parameters/models](../parameters/models)。按型号、速比和已知硬件版本建立唯一条目。44 份档案中，`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`、`eRob110-120 V4`、`eRob110-120 V6`、`eRob142-120` 和 `eRob170-120` 共 7 款具备完整的必需参数。其余 37 份保留已知参数，缺项以 `null` 表示，详见[型号缺项表](../knowledge/MODEL_PARAMETER_GAPS_zh.md)。载荷惯量和初始角度属于运行工况，独立于型号固有参数。
 
 位置、速度、电流给定进入同一个伺服模型。位置模式输入负载角度（rad），速度模式输入负载角速度（rad/s），电流模式输入电机 q 轴电流（A）。三种模式均通过电流闭环驱动电机，减速器动力学计算传给负载的扭矩。
 
@@ -29,7 +29,7 @@
 
 ### 换成自己的机械臂或重新标定
 
-先确定每根轴的拓扑顺序、外壳归属、正方向和编码器零位，录入质量、质心、惯量张量与工具 TCP，再按相同 JSON 结构填写或导入各轴参数（`assembly/installed_axes.json`）。当前产品包暂不包含参数辨识工具；参数通用性与获取标定/更多型号参数协助方式见 [参数通用性与标定分级指南](../knowledge/PARAMETER_CALIBRATION_TIERS_zh.md)。
+先确定每根轴的拓扑顺序、外壳归属、正方向和编码器零位，录入质量、质心、惯量张量与工具 TCP，再按相同 JSON 结构填写或导入各轴参数（`assembly/installed_axes.json`）。通过[标定分级指南](../knowledge/PARAMETER_CALIBRATION_TIERS_zh.md)判断哪些参数可在同型号间复用。[eRob142-120 V4 台架示例](../calibration/erob142_120_v4/README_zh.md)展示了怎样用实测数据拟合参数并验证。
 
 ## 如何读输出
 

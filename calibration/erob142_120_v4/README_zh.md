@@ -16,7 +16,7 @@
 从**仓库根目录**直接执行：
 
 ```bash
-# 快速全 39 组盲测复验并重绘全部 8 张图表（约 1–2 分钟）
+# 复验 39 组工况（24 组拟合，15 组盲测）并重绘 8 张图（约 1–2 分钟）
 python calibration/erob142_120_v4/calibrate_noload.py --verify-only
 python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 
@@ -155,7 +155,7 @@ python calibration/erob142_120_v4/calibrate_unified.py
 
 ![空载 Stage 4：独立盲测动态四换向 + 自由滑行全闭环对比](results/figures/04_noload_blind_dynamic_reversal.png)
 
-### 6.3 阶段 B 诊断对比图（带载与全 39 工况盲测总览）
+### 6.3 阶段 B 诊断对比图（带载与全部 39 组工况总览）
 
 ![带载 Stage L1 & L3：133 N·m 四象限满圈电流闭环对比](results/figures/05_loaded_four_quadrant_current.png)
 
@@ -163,4 +163,4 @@ python calibration/erob142_120_v4/calibrate_unified.py
 
 ![带载 Stage L4 & L5：+133 N·m 训练急停振铃与 -133 N·m 反向悬臂独立盲测](results/figures/07_loaded_dynamic_stopgo_train_and_blind.png)
 
-![全 39 工况（27 空载 + 12 带载）冻结盲测总览](results/figures/08_unified_39case_blind_scoreboard.png)
+![39 组工况复验结果（24 组拟合，15 组盲测）](results/figures/08_unified_39case_blind_scoreboard.png)

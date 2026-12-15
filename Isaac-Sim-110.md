@@ -11,7 +11,7 @@ For offline desktop curves or six-axis Newton trajectory examples, return to the
 
 ## 1. Find & Download Revision 1.0.2
 
-Search for `robot joint actuator` on **[NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central)** and verify the publisher **ZeroErr** and asset name **`erob110i_v6_brake_joint`** (you can also filter by vendor `ZeroErr`). While the registry update to 1.0.2 and catalog card/preview updates are in progress, Central entries may temporarily point to revision 1.0.1. To use the latest hardware-matched finish, connector-cover markings, and fixed-housing flange-check example directly, download pinned revision **1.0.2** from ZeroErr's Hugging Face repository:
+Search for `robot joint actuator` on **[NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central)** and verify the publisher **ZeroErr** and asset name **`erob110i_v6_brake_joint`** (you can also filter by vendor `ZeroErr`). Check the downloaded revision. The registry and the download link can update at different times. To use the latest hardware-matched finish, connector-cover markings, and fixed-housing flange-check example directly, download pinned revision **1.0.2** from ZeroErr's Hugging Face repository:
 
 - [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) · [ZeroErr 1.0.2 Files on Hugging Face](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) · [NVIDIA Registry List](https://github.com/NVIDIA-Omniverse/simready-central/blob/main/submissions/zeroerr/simready-erob)
 

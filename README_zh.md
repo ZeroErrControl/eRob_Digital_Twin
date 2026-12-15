@@ -105,7 +105,7 @@ python examples/run_examples.py
 仓库 [calibration/](calibration/README_zh.md) 提供独立完整的参数标定标准流程（[calibration/CALIBRATION_WORKFLOW_zh.md](calibration/CALIBRATION_WORKFLOW_zh.md)）及 **`eRob142-120 V4` 全 39 组实机台架可复现标定示例**（含 39 组归一化 CSV 数据、20 kHz 闭环拟合脚本、15 组冻结盲测验证结果与 8 张对比图）：
 
 ```bash
-# 快速全 39 组盲测复验（约 1–2 分钟）
+# 复验全部 39 组工况（24 组拟合，15 组盲测，约 1–2 分钟）
 python calibration/erob142_120_v4/calibrate_noload.py --verify-only
 python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 ```

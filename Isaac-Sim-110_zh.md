@@ -11,7 +11,7 @@
 
 ## 1. 在 NVIDIA 找到可动版，下载与本指南对应的文件
 
-在 SimReady Central 的搜索框输入 `robot joint actuator`。打开结果，核对详情中的发布者 **ZeroErr** 和资产名 **`erob110i_v6_brake_joint`**。也可以在左侧厂商筛选框查找 `ZeroErr`。中央目录指向 NVIDIA 已审核登记的修订；在 1.0.2 更新审核与网页卡片/预览修正完成前，中央目录条目可能仍指向旧版 1.0.1。要直接复现本页的新版顶盖外观与橙色指针示例，请使用下方固定的 **1.0.2** 修订及其 `examples` 目录。[打开 NVIDIA 搜索](https://huggingface.co/spaces/nvidia/simready-central) · [ZeroErr 1.0.2 完整文件](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) · [NVIDIA 登记版本](https://github.com/NVIDIA-Omniverse/simready-central/blob/main/submissions/zeroerr/simready-erob)
+在 SimReady Central 的搜索框输入 `robot joint actuator`。打开结果，核对详情中的发布者 **ZeroErr** 和资产名 **`erob110i_v6_brake_joint`**。也可以在左侧厂商筛选框查找 `ZeroErr`。目录登记和网页下载可能在不同时间更新。请核对下载版本。要直接复现本页的新版顶盖外观与橙色指针示例，请使用下方固定的 **1.0.2** 修订及其 `examples` 目录。[打开 NVIDIA 搜索](https://huggingface.co/spaces/nvidia/simready-central) · [ZeroErr 1.0.2 完整文件](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) · [NVIDIA 登记版本](https://github.com/NVIDIA-Omniverse/simready-central/blob/main/submissions/zeroerr/simready-erob)
 
 在装有 `huggingface_hub` 的 Python 环境运行以下代码，会把可动模型、材质和法兰试转场景保存到 `zeroerr-erob110`。保留子目录结构，以便示例加载模型与贴图。
 

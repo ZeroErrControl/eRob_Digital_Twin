@@ -16,7 +16,7 @@ This worked example walks step-by-step from an **uncalibrated prior (`v11_prior`
 Run from the **repository root**:
 
 ```bash
-# Fast 39-case blind-holdout verification & figure regeneration (~1–2 min)
+# Verify 39 cases (24 fitting, 15 held out) and regenerate 8 plots (~1–2 min)
 python calibration/erob142_120_v4/calibrate_noload.py --verify-only
 python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 
@@ -163,4 +163,4 @@ Excerpted directly from `data/noload/current_step/js_t8000.csv` and `data/loaded
 
 ![Stage B — High-Gravity Stop-Go Ringing & Opposite-Cantilever Blind Holdout](results/figures/07_loaded_dynamic_stopgo_train_and_blind.png)
 
-![Stage B — Unified 39-Case Frozen Blind Holdout Scoreboard](results/figures/08_unified_39case_blind_scoreboard.png)
+![Results across 39 cases (24 fitting, 15 held out)](results/figures/08_unified_39case_blind_scoreboard.png)

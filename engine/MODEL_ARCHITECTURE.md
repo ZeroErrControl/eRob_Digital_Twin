@@ -6,7 +6,7 @@
 
 This package applies one unified, purely physics-based closed-loop simulation architecture across all 44 actuator models and the full six-axis arm assembly. Different models and installed units are distinguished solely through their parameter sets; uncalibrated or disabled extension terms are explicitly zeroed or disabled in the parameter set (`"harmonic_mechanics": {"enable": false}`).
 
-The model catalog is located in [parameters/models](../parameters/models), with a unique entry per model series, reduction ratio, and known hardware revision. Among the 44 entries, 6 models — `eRob110-120 V4`, `eRob70-100 V4`, `eRob110-120 V6`, `eRob90-100 V6`, `eRob80-100 V6`, and `eRob142-120` — have complete required numerical parameters; the remaining entries expose known catalog fields with uncalibrated items left as `null`. External load inertia and initial joint angle are runtime operating conditions, separate from intrinsic actuator parameters.
+The model catalog is located in [parameters/models](../parameters/models), with a unique entry per model series, reduction ratio, and known hardware revision. Of the 44 profiles, 7 contain all required values. These cover `eRob70-100 V4`, `eRob80-100 V6`, `eRob90-100 V6`, `eRob110-120 V4`, `eRob110-120 V6`, `eRob142-120` and `eRob170-120`. The [other 37 profiles](../knowledge/MODEL_PARAMETER_GAPS.md) preserve known values and use `null` for missing inputs. Load inertia and initial joint angle are operating conditions, separate from intrinsic actuator parameters.
 
 Position, velocity, and current commands feed into the same servo model. Position mode takes load angle (`rad`), velocity mode takes load angular velocity (`rad/s`), and current mode takes motor q-axis current (`A`). All three modes drive the motor through the closed-loop current controller, while the reducer mechanics compute the torque transmitted to the load.
 
@@ -29,7 +29,7 @@ Unit-to-unit differences among installed actuators of the same model are bound i
 
 ### Replacing with Your Own Arm or Recalibrating
 
-First determine each axis's kinematic order, housing attachment, positive sign convention, and encoder zero offset; enter mass, center of mass, inertia tensor, and tool TCP; then populate or import per-axis parameters following the same JSON schema (`assembly/installed_axes.json`). The current release package does not include parameter identification tools; see the [Parameter Generality & Calibration Tiers Guide](../knowledge/PARAMETER_CALIBRATION_TIERS.md) for parameter transferability and how to contact the developers for calibration or additional model parameters.
+First determine each axis's kinematic order, housing attachment, positive sign convention, and encoder zero offset. Enter mass, center of mass, inertia tensor, and tool TCP. Then populate or import per-axis parameters following the same JSON schema (`assembly/installed_axes.json`). Use the [calibration tiers](../knowledge/PARAMETER_CALIBRATION_TIERS.md) to decide which values can transfer between units of the same model. The [eRob142-120 V4 bench example](../calibration/erob142_120_v4/README.md) shows how to fit and verify parameters using recorded measurements.
 
 ## Reading Simulation Outputs
 

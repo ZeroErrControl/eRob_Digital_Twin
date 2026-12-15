@@ -123,7 +123,7 @@ python communication/ai_control_toolkit/scripts/zeroerr.py detect
 A standalone physics-based parameter identification guide ([calibration/CALIBRATION_WORKFLOW.md](calibration/CALIBRATION_WORKFLOW.md)) and a complete **39-case real bench calibration example (`eRob142-120 V4`)** with normalized measurement CSVs, runnable 20 kHz closed-loop fitting scripts, and 15 frozen blind-holdout benchmarks are included under [calibration/](calibration/README.md):
 
 ```bash
-# Fast 39-case blind-holdout verification (~1–2 min)
+# Verify all 39 cases (24 fitting, 15 held out, ~1–2 min)
 python calibration/erob142_120_v4/calibrate_noload.py --verify-only
 python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 ```

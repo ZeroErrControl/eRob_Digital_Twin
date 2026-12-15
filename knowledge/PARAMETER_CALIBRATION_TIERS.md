@@ -60,7 +60,7 @@ These parameters are dominated by **random per-unit assembly zero-phase**, **oil
 
 ### Tier 3: Unit- / Installation-Specific · Requires Loaded Calibration (Unobservable Under No-Load)
 
-Under no-load conditions, transmitted reducer torque is only `1%–3%` of rated torque, which cannot excite the mid/high-torque elastic stiffening regime or loaded tooth-flank coupling. **For general control simulation, keep Tier 1 model-generic initial values; for sub-millimeter end-effector tracking or high-dynamic heavy-load reversals, complete per-unit or installed calibration using loaded recordings (the current package does not include identification scripts; see the end of this document for support)**:
+Under no-load conditions, transmitted reducer torque is only `1%–3%` of rated torque, which cannot excite the mid/high-torque elastic stiffening regime or loaded tooth-flank coupling. For general control simulation, use the Tier 1 values for the model. **Submillimeter tracking and highly dynamic reversals under heavy load require per-unit or installed calibration using loaded recordings.** See the [calibration workflow](../calibration/CALIBRATION_WORKFLOW.md).
 
 | Parameter Field | Physical Meaning & Units | Why Loaded Calibration Is Required |
 |---|---|---|
@@ -108,6 +108,6 @@ Under no-load conditions, transmitted reducer torque is only `1%–3%` of rated 
 
 ## 4. Actuator Parameter Support & Developer Contact
 
-The current release package does not include parameter identification algorithms or calibration scripts; it provides this parameter generality and calibration tier reference together with the calibrated model parameter library.
+The repository includes a [calibration workflow](../calibration/CALIBRATION_WORKFLOW.md) and an [eRob142-120 V4 bench example](../calibration/erob142_120_v4/README.md) with measurements, fitting scripts and held-out results. Check the hardware configuration, input data and operating conditions before adapting this example to another model.
 
 **If you need assistance with joint parameters, please contact the developers for parameter identification support or complete simulation parameter sets for additional actuator models.**

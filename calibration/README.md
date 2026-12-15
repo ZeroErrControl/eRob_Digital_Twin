@@ -23,7 +23,7 @@ This directory provides the **end-to-end physics-based parameter identification 
 
 Run from the **repository root** after `pip install -r requirements.txt`:
 
-### Fast 39-Case Verification (~1–2 min)
+### Verify all 39 cases (24 fitting, 15 held out, ~1–2 min)
 
 Replays all 39 real hardware recordings (27 no-load + 12 loaded @ `133.023 N·m`) head-to-head across `v11_prior`, `v12_noload`, and `v13_unified`, writing numerical JSON reports and regenerating all 8 plots:
 
