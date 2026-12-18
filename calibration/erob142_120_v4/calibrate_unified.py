@@ -74,6 +74,11 @@ FS = 20000.0
 KT_NOM = 0.22
 TAUG = 133.023
 J_EXT = 7.135767
+# Single-amplitude load (0 vs 133 N*m) cannot independently separate (mu_sym, preload_Nm)
+# (collinearity r ~ 0.975). Fix preload_Nm to a 25%-rated prior (40.0 N*m) by default so Stage L3
+# converges reproducibly across NumPy/SciPy versions; pass --free-preload for multi-load datasets.
+PRELOAD_NM_PRIOR = 40.0
+PRELOAD_NM_REG_SIGMA = 15.0
 
 TP_K_DIV = (TWO_PI / LCPR) * 1000.0 * 65536.0
 TP_H_MUL = (TWO_PI / LCPR) / 256.0
@@ -315,6 +320,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip optimization and verify saved results/erob142_120_v4_unified_v13.json across all 39 cases.",
     )
+    parser.add_argument(
+        "--free-preload",
+        action="store_true",
+        help=(
+            "Optimize mesh_quadrant_loss.preload_Nm jointly with a light prior around "
+            f"{PRELOAD_NM_PRIOR:.1f} N*m (for multi-load datasets). Default locks preload_Nm "
+            "at the prior to remove single-load (mu_sym, preload_Nm) collinearity."
+        ),
+    )
     args = parser.parse_args(argv)
 
     t0 = time.perf_counter()
@@ -461,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
         sg_speeds = [10000.0, 40000.0, 80000.0, 120000.0, 170000.0]
         sg_gains = [1.0, round(g40, 5), round(g80, 5), round(g120, 5), round(g170, 5)]
 
-        preload_init = 50.0
+        preload_init = PRELOAD_NM_PRIOR
         mu_sym_init = 0.095
         mu_quad_init = 0.0
         p_v13 = rescale_noload_for_kt_and_mesh(p_v12, s_kt_init, mu_sym_init, preload_init)
@@ -558,8 +572,7 @@ def main(argv: list[str] | None = None) -> int:
         l3_hi = np.array([0.85, 0.20, 0.04, 85.0], dtype=np.float64)
         l3_span = l3_hi - l3_lo
 
-        def res_l3_u(u: np.ndarray) -> np.ndarray:
-            x = l3_lo + u * l3_span
+        def res_l3_data(x: np.ndarray) -> np.ndarray:
             p_try = apply_l3(p_v13, x)
             chunks = []
             for it, B, env_r in zip(l3_cases, l3_basis, l3_real_env):
@@ -569,13 +582,43 @@ def main(argv: list[str] | None = None) -> int:
                 chunks.append((env_s[::10] - env_r[::10]) / math.sqrt(200.0))
             return np.concatenate(chunks)
 
-        x0_l3 = np.array([s_kt_init, mu_sym_init, 0.002, preload_init], dtype=np.float64)
-        u0_l3 = (x0_l3 - l3_lo) / l3_span
-        lsq_l3 = least_squares(res_l3_u, u0_l3, bounds=(np.zeros(4), np.ones(4)), diff_step=0.03, max_nfev=6, xtol=1e-4, ftol=1e-5)
-        x_l3_opt = l3_lo + lsq_l3.x * l3_span
+        if args.free_preload:
+            def res_l3_u(u: np.ndarray) -> np.ndarray:
+                x = l3_lo + u * l3_span
+                reg = np.array([(x[3] - PRELOAD_NM_PRIOR) / PRELOAD_NM_REG_SIGMA * 0.15], dtype=np.float64)
+                return np.concatenate([res_l3_data(x), reg])
+
+            x0_l3 = np.array([s_kt_init, mu_sym_init, 0.002, preload_init], dtype=np.float64)
+            u0_l3 = (x0_l3 - l3_lo) / l3_span
+            lsq_l3 = least_squares(
+                res_l3_u, u0_l3, bounds=(np.zeros(4), np.ones(4)),
+                diff_step=0.02, max_nfev=20, xtol=1e-4, ftol=1e-5, tr_solver="exact",
+            )
+            x_l3_opt = l3_lo + lsq_l3.x * l3_span
+            preload_policy = f"lightly_regularized_around_{PRELOAD_NM_PRIOR:.1f}Nm"
+        else:
+            l3_lo3, l3_hi3 = l3_lo[:3], l3_hi[:3]
+            l3_span3 = l3_hi3 - l3_lo3
+
+            def res_l3_u3(u3: np.ndarray) -> np.ndarray:
+                x = np.append(l3_lo3 + u3 * l3_span3, PRELOAD_NM_PRIOR)
+                return res_l3_data(x)
+
+            x0_l3 = np.array([s_kt_init, mu_sym_init, 0.002], dtype=np.float64)
+            u0_l3 = (x0_l3 - l3_lo3) / l3_span3
+            lsq_l3 = least_squares(
+                res_l3_u3, u0_l3, bounds=(np.zeros(3), np.ones(3)),
+                diff_step=0.02, max_nfev=16, xtol=1e-4, ftol=1e-5, tr_solver="exact",
+            )
+            x_l3_opt = np.append(l3_lo3 + lsq_l3.x * l3_span3, PRELOAD_NM_PRIOR)
+            preload_policy = f"single_load_fixed_prior_{PRELOAD_NM_PRIOR:.1f}Nm"
+
         s_kt_opt, mu_sym_opt, mu_quad_opt, preload_opt = [float(v) for v in x_l3_opt]
         p_v13 = apply_l3(p_v13, x_l3_opt)
-        print(f"  Stage L3: s_Kt={s_kt_opt:.5f}, mu_sym={mu_sym_opt:.5f}, mu_quad={mu_quad_opt:+.5f}, preload={preload_opt:.2f} Nm")
+        print(
+            f"  Stage L3 (status={lsq_l3.status}, nfev={lsq_l3.nfev}, {preload_policy}): "
+            f"s_Kt={s_kt_opt:.5f}, mu_sym={mu_sym_opt:.5f}, mu_quad={mu_quad_opt:+.5f}, preload={preload_opt:.2f} Nm"
+        )
 
         # STAGE L4A: Loaded O2 refinement
         print("\n=== STAGE L4A: Loaded O2 & 2x Stiffness Modulation (TRAIN) ===")
@@ -617,7 +660,10 @@ def main(argv: list[str] | None = None) -> int:
 
         x0_l4a = np.array([s_abs_0, c_abs_0, k_depth_0, k_phase_0], dtype=np.float64)
         u0_l4a = np.clip((x0_l4a - l4a_lo) / l4a_span, 0.01, 0.99)
-        lsq_l4a = least_squares(res_l4a_u, u0_l4a, bounds=(np.zeros(4), np.ones(4)), diff_step=0.04, max_nfev=4, xtol=1e-3, ftol=1e-4)
+        lsq_l4a = least_squares(
+            res_l4a_u, u0_l4a, bounds=(np.zeros(4), np.ones(4)),
+            diff_step=0.04, max_nfev=4, xtol=1e-3, ftol=1e-4, tr_solver="exact",
+        )
         x_l4a_opt = l4a_lo + lsq_l4a.x * l4a_span
         s_abs_opt, c_abs_opt, k_depth_opt, k_phase_opt = [float(v) for v in x_l4a_opt]
         p_v13 = apply_l4a(p_v13, x_l4a_opt)
@@ -673,7 +719,10 @@ def main(argv: list[str] | None = None) -> int:
 
         x0_l4 = np.array([480.0, 10.0, 1.6, 2000.0, 400.0, 6000.0, 0.25, 1.0], dtype=np.float64)
         u0_l4 = (x0_l4 - l4_lo) / l4_span
-        lsq_l4 = least_squares(res_l4_u, u0_l4, bounds=(np.zeros(8), np.ones(8)), diff_step=0.04, max_nfev=4, xtol=1e-3, ftol=1e-4)
+        lsq_l4 = least_squares(
+            res_l4_u, u0_l4, bounds=(np.zeros(8), np.ones(8)),
+            diff_step=0.04, max_nfev=4, xtol=1e-3, ftol=1e-4, tr_solver="exact",
+        )
         x_l4_opt = l4_lo + lsq_l4.x * l4_span
         p_v13 = apply_l4(p_v13, x_l4_opt)
         b_d, m_d, hms_w, k_rf, k_rs, k_cmp, z_cmp, s_k = [float(v) for v in x_l4_opt]
@@ -757,6 +806,7 @@ def main(argv: list[str] | None = None) -> int:
             "gravity_phase_theta_g0_rad": round(theta_g0, 6),
             "gravity_pos_peak_deg": round(math.degrees(q_pos_opt), 3),
             "stiffness_policy": "board_TP_4to2_prior_high_torque_k3_locked_low_torque_revised",
+            "preload_policy": preload_policy,
             "run_dir": "calibration/erob142_120_v4/data/loaded_133nm",
         }
         cand13_path.write_text(json.dumps(cand13, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

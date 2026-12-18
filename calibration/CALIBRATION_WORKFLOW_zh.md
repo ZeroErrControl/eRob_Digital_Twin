@@ -105,8 +105,9 @@ flowchart TD
    - 由 `±10k` 偶部扭角扣半隙，**严格锁定高扭矩斜率 `k3` 为板端基线**，仅在低/过渡扭矩段存在实测偏差时精修 `(k1, k2, h1, h2)`；
    - 按训练三速基波扭角比 $g(v) = \delta_{\mathrm{amp}}(10\text{k}) / \delta_{\mathrm{amp}}(v)$ 拟合 `speed_gain`，用盲测 `25k / 60k` 验证。
 3. **Stage L2B & L3（受载 `O2` 与四象限啮合损耗闭环精修）**：
-   - 在全部 6 组带载训练满圈上以归一化坐标 `[0, 1]^4` 运行 20 kHz 闭环 `least_squares`，同步精修 `[s_Kt, mu_sym, mu_quad, preload_Nm]`，最小化 1–3 阶四象限电流包络误差，并强制执行**空载总库仑严格守恒约束**：
+   - 在全部 6 组带载训练满圈上以归一化坐标运行 20 kHz 闭环 `least_squares`，同步精修 `[s_Kt, mu_sym, mu_quad]`（多档负载时联合优化 `preload_Nm`），最小化 1–3 阶四象限电流包络误差，并强制执行**空载总库仑严格守恒约束**：
      $$T_{c,m}^{\text{new}} = \frac{s_{K_t}\big(N_{\mathrm{kin}} T_{c,m}^{(v12)} + T_{c,l}^{(v12)}\big) - T_{c,l} - \tau_{\mathrm{preload}}\cdot \mu_{\mathrm{sym}}}{N_{\mathrm{kin}}}$$
+   - **单档负载共线边界（`mu_sym` 与 `preload_Nm`）**：在仅有空载与单一重力负载档位（`0` 与 `τ_G`）时，`mu_sym` 与 `preload_Nm` 强共线（`r ≈ +0.975`），数据只能唯一锁定两者合起来的损耗曲线而无法独立拆分。单档负载脚本默认将 `preload_Nm` 固定在额定力矩约 `25%` 的先验值并放宽 `max_nfev` 使优化器自然收敛；若需独立辨识 `preload_Nm`，需补充多档位负载数据并开启轻正则化联合优化（`--free-preload`）。
 4. **Stage L4A & L4B（受载 `O2` 与 8 维动态机理联合精修）**：在 `+τ_G` 急停振铃训练集与 `±40k` 共振带上，以归一化坐标联合优化 `bulk_damping`、`mesh_damping`、4 支路 `hms`、2 支路 Maxwell 松弛与动态柔顺模态（直接由实测 `PosRef(t)` 驱动闭环）。
 5. **Stage L5A & L5B（全 39 工况冻结盲测验收）**：无修改回放全部 12 组带载与 27 组空载工况，确认空载零退化、全部 15 组冻结盲测达标。
 

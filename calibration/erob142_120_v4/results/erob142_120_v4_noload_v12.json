@@ -18,7 +18,6 @@
     "phys": {
       "Vdc": 48,
       "Kt": 0.22,
-      "current_to_torque_gain_scale": 1.0,
       "Jm": 0.0012588235,
       "Jl": 0.0037764706,
       "Bm": 0.0010160899,
@@ -30,13 +29,10 @@
       "L": 0.0002166694,
       "R": 0.059,
       "pole_pairs": 5,
-      "psi_f": 0.021051813633309255
+      "psi_f": 0.021051813633309255,
+      "current_to_torque_gain_scale": 1.0
     },
     "trans": {
-      "relaxation": {
-        "tau_s": 0.0,
-        "stiffness_Nm_per_rad": 0.0
-      },
       "spring": {
         "type": "asym_pwl3",
         "k1_positive": 122026.26828845903,
@@ -235,51 +231,51 @@
     "order2_flex_series": {
       "enable": false,
       "incremental_about_quasistatic": true,
-      "inertance_kg_m2": 0.0,
-      "stiffness_neg_Nm_per_rad": 0.0,
-      "damping_neg_Nm_s_per_rad": 0.0,
-      "stiffness_pos_Nm_per_rad": 0.0,
-      "damping_pos_Nm_s_per_rad": 0.0,
-      "side_span_Nm": 0.0,
-      "source_neg_sin_rad_per_Nm": 0.0,
-      "source_neg_cos_rad_per_Nm": 0.0,
-      "source_pos_sin_rad_per_Nm": 0.0,
-      "source_pos_cos_rad_per_Nm": 0.0,
-      "alignment_power": 0.0,
-      "alignment_floor": 0.0,
+      "inertance_kg_m2": null,
+      "stiffness_neg_Nm_per_rad": null,
+      "damping_neg_Nm_s_per_rad": null,
+      "stiffness_pos_Nm_per_rad": null,
+      "damping_pos_Nm_s_per_rad": null,
+      "side_span_Nm": null,
+      "source_neg_sin_rad_per_Nm": null,
+      "source_neg_cos_rad_per_Nm": null,
+      "source_pos_sin_rad_per_Nm": null,
+      "source_pos_cos_rad_per_Nm": null,
+      "alignment_power": null,
+      "alignment_floor": null,
       "relative_mesh_phase": true,
-      "direction_speed_span_rad_s": 0.0,
-      "neutral_stiffness_multiplier": 0.0,
-      "low_load_frequency_gain": 0.0,
-      "low_load_torque_scale_Nm": 0.0,
-      "force_neg_sin_ratio": 0.0,
-      "force_neg_cos_ratio": 0.0,
-      "force_pos_sin_ratio": 0.0,
-      "force_pos_cos_ratio": 0.0,
-      "force_neg_sin_dir_ratio": 0.0,
-      "force_neg_cos_dir_ratio": 0.0,
-      "force_pos_sin_dir_ratio": 0.0,
-      "force_pos_cos_dir_ratio": 0.0,
-      "load_share_torque_Nm": 0.0,
-      "load_share_onset_Nm": 0.0,
-      "load_transition_onset_Nm": 0.0,
-      "load_transition_span_Nm": 0.0,
-      "force_neg_sin_load_ratio": 0.0,
-      "force_neg_cos_load_ratio": 0.0,
-      "force_pos_sin_load_ratio": 0.0,
-      "force_pos_cos_load_ratio": 0.0,
-      "force_neg_sin_dir_load_ratio": 0.0,
-      "force_neg_cos_dir_load_ratio": 0.0,
-      "force_pos_sin_dir_load_ratio": 0.0,
-      "force_pos_cos_dir_load_ratio": 0.0,
-      "envelope_recruitment_enable": false,
-      "envelope_force_floor": 0.0,
-      "envelope_onset_Nm": 0.0,
-      "envelope_span_Nm": 0.0,
-      "envelope_charge_tau_s": 0.0,
-      "envelope_release_tau_s": 0.0,
-      "envelope_low_sin_ratio": 0.0,
-      "envelope_low_cos_ratio": 0.0
+      "direction_speed_span_rad_s": null,
+      "neutral_stiffness_multiplier": null,
+      "low_load_frequency_gain": null,
+      "low_load_torque_scale_Nm": null,
+      "force_neg_sin_ratio": null,
+      "force_neg_cos_ratio": null,
+      "force_pos_sin_ratio": null,
+      "force_pos_cos_ratio": null,
+      "force_neg_sin_dir_ratio": null,
+      "force_neg_cos_dir_ratio": null,
+      "force_pos_sin_dir_ratio": null,
+      "force_pos_cos_dir_ratio": null,
+      "load_share_torque_Nm": null,
+      "load_share_onset_Nm": null,
+      "load_transition_onset_Nm": null,
+      "load_transition_span_Nm": null,
+      "force_neg_sin_load_ratio": null,
+      "force_neg_cos_load_ratio": null,
+      "force_pos_sin_load_ratio": null,
+      "force_pos_cos_load_ratio": null,
+      "force_neg_sin_dir_load_ratio": null,
+      "force_neg_cos_dir_load_ratio": null,
+      "force_pos_sin_dir_load_ratio": null,
+      "force_pos_cos_dir_load_ratio": null,
+      "envelope_recruitment_enable": true,
+      "envelope_force_floor": null,
+      "envelope_onset_Nm": null,
+      "envelope_span_Nm": null,
+      "envelope_charge_tau_s": null,
+      "envelope_release_tau_s": null,
+      "envelope_low_sin_ratio": null,
+      "envelope_low_cos_ratio": null
     },
     "order2_contact": {
       "enable": false,
@@ -316,19 +312,6 @@
       "enable": false,
       "a_time": 0.001,
       "b": 1
-    },
-    "harmonic_mechanics": {
-      "enable": false,
-      "relaxation_branches": [],
-      "compliance_modes": [],
-      "mesh_quadrant_loss": {
-        "mu_sym": 0.0,
-        "mu_quad": 0.0,
-        "preload_Nm": 25.0,
-        "speed_eps_rad_s": 0.3,
-        "power_scale_W": 15.0
-      },
-      "status": "not_identified_under_noload"
     },
     "MIT": {
       "predictor": {
@@ -454,6 +437,19 @@
         ]
       }
     },
+    "harmonic_mechanics": {
+      "enable": false,
+      "relaxation_branches": [],
+      "compliance_modes": [],
+      "mesh_quadrant_loss": {
+        "mu_sym": 0.0,
+        "mu_quad": 0.0,
+        "preload_Nm": 25.0,
+        "speed_eps_rad_s": 0.3,
+        "power_scale_W": 15.0
+      },
+      "status": "not_identified_under_noload"
+    },
     "thermal_compensation_candidate": {
       "status": "candidate",
       "enable": false,
@@ -463,13 +459,12 @@
     }
   },
   "parameter_policy": {
-    "rheology_damping": "谐波润滑脂阻尼按高速输入端（Bm / fric.m.low_speed_boost）与低速输出端（Bl / fric.l.low_speed_boost）双端建模。",
+    "load_damping": "user_fixed_zero_20261104",
     "backlash": "user_fixed_total_gap_5_arcsec_20261104"
   },
   "identification_noload_20261208": {
     "date": "2026-12-08",
-    "status": "candidate_pending_loaded_calibration_or_user_writeback",
-    "can_id": 1,
+    "status": "noload_stage_a_calibrated",
     "zeIdentity_4": 161029090,
     "vbus_measured_V": 47.601,
     "temperature_range_C": [
@@ -482,11 +477,10 @@
     "ic_mu_filt5_chip_scale_vs_nominal_fig34": 0.8119,
     "jm_over_kt_invariant": 0.00572193,
     "not_identified_under_noload": [
-      "phys.current_to_torque_gain_scale (retained 1.0; only Jm/Kt and tau_fric/Kt observable unloaded)",
-      "trans.spring asym_pwl3 k1/k2/k3/h1/h2 & speed_gain (seeded from board TPPosPWL/TPNegPWL ~120 kNm/rad prior; awaiting loaded calibration)",
-      "order2_mesh_energy rest_error_abs_sin/cos_rad_per_Nm & stiffness_mod_depth/phase_rad",
-      "trans.hms high-torque branches & harmonic_mechanics (relaxation_branches, compliance_modes, mesh_quadrant_loss)",
-      "independent separation of output_viscous Bl from iC-MU FILT5 chip delay scale under fixed FILT5/5"
+      "phys.current_to_torque_gain_scale (retained 1.0 until Stage B gravity load)",
+      "trans.spring asym_pwl3 k1/k2/k3/h1/h2 & speed_gain (seeded from board TP prior)",
+      "order2_mesh_energy load-dependent shift & 2x stiffness modulation",
+      "trans.hms high-torque branches & harmonic_mechanics (relaxation, compliance, mesh_quadrant_loss)"
     ]
   }
 }

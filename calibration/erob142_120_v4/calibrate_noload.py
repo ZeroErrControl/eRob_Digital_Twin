@@ -172,6 +172,20 @@ def make_runnable_prior_doc() -> dict[str, Any]:
         "menc_o2_enable": False, "menc_o2_sin_rad": 0.0, "menc_o2_cos_rad": 0.0,
         "load_o1_sin_rad": 0.0, "load_o1_cos_rad": 0.0,
     })
+    doc["parameters"]["order2_mesh_energy"].update({
+        "enable": False,
+        "rest_error_amp_rad": 0.0,
+        "rest_error_phase_rad": 0.0,
+        "rest_error_abs_sin_rad_per_Nm": 0.0,
+        "rest_error_abs_cos_rad_per_Nm": 0.0,
+        "stiffness_mod_depth": 0.0,
+        "stiffness_phase_rad": 0.0,
+        "damping_Nm_s_per_rad": 0.0,
+        "backbone_rest_error_enable": True,
+        "relative_mesh_phase": True,
+        "rest_error_o4_sin_rad": 0.0,
+        "rest_error_o4_cos_rad": 0.0,
+    })
     return doc
 
 

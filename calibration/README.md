@@ -50,14 +50,16 @@ All metrics below are computed exclusively on the **15 unseen holdout cases** ex
 | Blind Holdout Scenario | Key Metric | Uncalibrated Prior `v11` | No-Load Only `v12` | Unified Final `v13` | Improvement (`v11 → v13`) |
 |---|---|---:|---:|---:|---:|
 | **No-Load ±10 A Step** (`js_v10000`) | Rising/falling edge `Iq` RMSE | `2.212 A` | `0.318 A` | **`0.316 A`** | **7.0×** |
-| | Rotor acceleration gain error | `16.98%` | `2.62%` | **`2.51%`** | **6.8×** |
+| | Rotor acceleration gain error | `16.98%` | `2.62%` | **`2.63%`** | **6.5×** |
 | **No-Load 4-Reversal + Coast-Down** (`dyn_rev_h1`, `±4.5 A`) | Motor speed `ω_m` RMSE (post-breakaway) | `8.46 (8.39) rad/s` | `1.11 (0.74) rad/s` | **`1.11 (0.73) rad/s`** | **7.6× (11.4×)** |
 | | Output displacement `θ_l` RMSE | `14.96 mrad` | `2.44 mrad` | **`2.46 mrad`** | **6.1×** |
-| **No-Load Unseen Speed Pairs** (`±5k / ±30k / ±80k`) | Steady odd-part `I_odd` RMSE | `2.060 A` | `0.0460 A` | **`0.0459 A`** | **44.8×** |
-| **Loaded 133 N·m 4-Quadrant Full-Rev** (`±25k / ±60k`) | Full-waveform `Iq` RMSE (1–3× envelope) | `2.793 (2.763) A` | `1.377 (1.275) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
-| | Dual-encoder twist `δ` RMSE | `121.3 μrad` | `143.3 μrad` | **`97.9 μrad`** | **1.24×** |
-| **Loaded `-133 N·m` Opposite-Cantilever Stop-Go** (`dyn_stopgo_neg_ho`) | Phase current `Iq` RMSE | `3.017 A` | `2.144 A` | **`0.564 A`** | **5.3×** |
-| | Dual-encoder twist `δ` RMSE | `118.8 μrad` | `167.0 μrad` | **`76.9 μrad`** | **1.55×** |
+| **No-Load Unseen Speed Pairs** (`±5k / ±30k / ±80k`) | Steady odd-part `I_odd` RMSE | `2.060 A` | `0.0460 A` | **`0.0458 A`** | **45.0×** |
+| **Loaded 133 N·m 4-Quadrant Full-Rev** (`±25k / ±60k`) | Full-waveform `Iq` RMSE (1–3× envelope) | `2.793 (2.763) A` | `1.377 (1.275) A` | **`0.460 (0.150) A`** | **6.1× (18.4×)** |
+| | Dual-encoder twist `δ` RMSE | `121.3 μrad` | `143.3 μrad` | **`98.0 μrad`** | **1.24×** |
+| **Loaded `-133 N·m` Opposite-Cantilever Stop-Go** (`dyn_stopgo_neg_ho`) | Phase current `Iq` RMSE | `3.017 A` | `2.144 A` | **`0.563 A`** | **5.4×** |
+| | Dual-encoder twist `δ` RMSE | `118.8 μrad` | `167.0 μrad` | **`76.8 μrad`** | **1.55×** |
 | | Output tracking error `θ_l` RMSE | `0.198 mrad` | `0.165 mrad` | **`0.109 mrad`** | **1.82×** |
+
+> **Single-load observability note:** Under one gravity-load amplitude (`0` vs. `133 N·m`), `mu_sym` and `preload_Nm` in `mesh_quadrant_loss` are strongly collinear (`r ≈ +0.975`). `calibrate_unified.py` therefore locks `preload_Nm = 40.0 N·m` (`25%` rated) by default for cross-environment reproducibility; pass `--free-preload` when fitting multi-load-level datasets.
 
 For the full calibration methodology, read **[CALIBRATION_WORKFLOW.md](CALIBRATION_WORKFLOW.md)**; for the step-by-step `eRob142-120 V4` walkthrough and all 8 figures, read **[erob142_120_v4/README.md](erob142_120_v4/README.md)**.

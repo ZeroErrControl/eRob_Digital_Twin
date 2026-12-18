@@ -5,7 +5,7 @@
 > **Actuator:** `eRob142-120 V4` (`N = 120`, exact kinematic ratio `Nkin = 121`, `PolePrs = 5`, standard `iC-MU FILT 5`)  
 > **Dataset:** 27 no-load cases ([data/noload/manifest.json](data/noload/manifest.json), `5.9 min`) + 12 gravity-loaded cases ([data/loaded_133nm/manifest.json](data/loaded_133nm/manifest.json), `TauG = 133.023 N·m` = `83.1%` rated, `6.5 min`) — **12.4 min total bench capture**  
 > **Workflow Reference:** [../CALIBRATION_WORKFLOW.md](../CALIBRATION_WORKFLOW.md)  
-> **Promoted Parameter File:** [../../parameters/models/erob142_120.json](../../parameters/models/erob142_120.json) (identical to [results/erob142_120_v4_unified_v13.json](results/erob142_120_v4_unified_v13.json))
+> **Promoted Parameter File:** [../../parameters/models/erob142_120.json](../../parameters/models/erob142_120.json) (promoted baseline from the same 39-case dataset; [results/erob142_120_v4_unified_v13.json](results/erob142_120_v4_unified_v13.json) is the reproducible output with Stage L3 `preload_Nm` anchored at the `40.0 N·m` single-load prior — `< 0.6%` torque-loss difference across `0–133 N·m`)
 
 This worked example walks step-by-step from an **uncalibrated prior (`v11_prior`)** → **no-load calibrated (`v12`)** → **unified no-load + loaded (`v13`)** using strictly frozen train/holdout splits (**24 train + 15 blind holdout**) and full **20 kHz / 40 kHz closed-loop simulation**.
 
@@ -23,6 +23,9 @@ python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 # Full end-to-end parameter fitting from uncalibrated prior_v11.json
 python calibration/erob142_120_v4/calibrate_noload.py
 python calibration/erob142_120_v4/calibrate_unified.py
+
+# Optional (for multi-load datasets): jointly optimize preload_Nm with light prior regularization
+python calibration/erob142_120_v4/calibrate_unified.py --free-preload
 ```
 
 ---
@@ -110,24 +113,27 @@ Excerpted directly from `data/noload/current_step/js_t8000.csv` and `data/loaded
 |---|---|---:|---:|---:|---|
 | `phys.R` / nominal `Kt` | `Ω` / `N·m/A` | `0.059` / `0.22` | `0.059` / `0.22` | `0.059` / `0.22` | Stage 0 fixed datasheet |
 | `phys.L` | `mH` | `0.5000` | **`0.21667`** | **`0.21667`** | Stage 0 & 3 (invariant in Stage B) |
-| `phys.current_to_torque_gain_scale` (`s_Kt`) | — | `1.0000` | `1.0000` | **`0.71810`** (`Kt_eff=0.1580`) | Stage L1 & L3 anchored by `133.023 N·m` |
-| `phys.Jm` / `phys.Jl` (unloaded) | `10⁻³ kg·m²` | `1.2733 / 3.8199` | `1.2588 / 3.7765` | **`0.9040 / 2.7119`** | Stage 3 (`Jm/Kt`) → Stage L3 true physical unit |
-| `phys.Bm` / `phys.Bl` | `N·m·s/rad` | `0.00050 / 0.0` | `0.001016 / 0.5396` | **`0.000730 / 0.3875`** | Stage 1 + Stage L3 physical scaling |
-| `fric.m.Tc` / `Ts` | `N·m` | `0.150 / 0.180` | `0.2067 / 0.2480` | **`0.1157 / 0.1388`** | Stage 1 + Stage L3 Coulomb-conserving deduction |
-| `fric.m.low_speed_boost` / `w_eps` | `N·m` / `rad/s` | `0.0 / 40.0` | `0.4894 / 48.11` | **`0.3515 / 48.11`** | Input-side grease shear-thinning |
-| `fric.l.Tc` / `low_speed_boost` / `w_eps` | `N·m` / `N·m` / `rad/s` | `1.50 / 0.0 / 0.40` | `2.164 / 2.148 / 0.398` | **`2.164 / 1.542 / 0.398`** | Output bearing/seal friction |
+| `phys.current_to_torque_gain_scale` (`s_Kt`) | — | `1.0000` | `1.0000` | **`0.71836`** (`Kt_eff=0.1580`) | Stage L1 & L3 anchored by `133.023 N·m` |
+| `phys.Jm` / `phys.Jl` (unloaded) | `10⁻³ kg·m²` | `1.2733 / 3.8199` | `1.2588 / 3.7765` | **`0.9043 / 2.7129`** | Stage 3 (`Jm/Kt`) → Stage L3 true physical unit |
+| `phys.Bm` / `phys.Bl` | `N·m·s/rad` | `0.00050 / 0.0` | `0.001016 / 0.5396` | **`0.000730 / 0.3876`** | Stage 1 + Stage L3 physical scaling |
+| `fric.m.Tc` / `Ts` | `N·m` | `0.150 / 0.180` | `0.2067 / 0.2480` | **`0.1145 / 0.1374`** | Stage 1 + Stage L3 Coulomb-conserving deduction |
+| `fric.m.low_speed_boost` / `w_eps` | `N·m` / `rad/s` | `0.0 / 40.0` | `0.4894 / 48.11` | **`0.3516 / 48.11`** | Input-side grease shear-thinning |
+| `fric.l.Tc` / `low_speed_boost` / `w_eps` | `N·m` / `N·m` / `rad/s` | `1.50 / 0.0 / 0.40` | `2.164 / 2.148 / 0.398` | **`2.164 / 1.543 / 0.398`** | Output bearing/seal friction |
 | `order2_mesh_energy` O2 amp / phase | `μrad` / `rad` | `0.0 / 0.0` | **`80.42 / +2.952`** | **`80.42 / +2.952`** | Stage 2 unloaded 2× kinematics |
 | `order2_mesh_energy` O4 `sin / cos` | `μrad` | `0.0 / 0.0` | **`+12.16 / -9.64`** | **`+12.16 / -9.64`** | Stage 2 unloaded 4× kinematics (`15.5 μrad`) |
 | `obs.current_sampling` (`5×θ_m`) | `A` | disabled | **`-0.0266 / +0.0431`** | **`-0.0266 / +0.0431`** | Stage 2 electrical-1× sampling offset (`menc_o2=false`) |
-| `trans.spring` POS `k1 / k2 / k3` | `kN·m/rad` | `122.0 / 122.0 / 122.0` | board prior | **`159.3 / 114.1 / 125.9`** | Stage L2 `k3` locked + low-torque revision (`h=[0.101, 0.615] mrad`) |
-| `trans.spring` NEG `k1 / k2 / k3` | `kN·m/rad` | `117.9 / 125.5 / 125.5` | board prior | **`175.4 / 110.7 / 123.5`** | Stage L2 `k3` locked + low-torque revision (`h=[0.113, 0.697] mrad`) |
+| `trans.spring` POS `k1 / k2 / k3` | `kN·m/rad` | `122.0 / 122.0 / 122.0` | board prior | **`159.7 / 114.4 / 126.3`** | Stage L2 `k3` locked + low-torque revision (`h=[0.101, 0.615] mrad`) |
+| `trans.spring` NEG `k1 / k2 / k3` | `kN·m/rad` | `117.9 / 125.5 / 125.5` | board prior | **`175.9 / 111.0 / 123.8`** | Stage L2 `k3` locked + low-torque revision (`h=[0.113, 0.697] mrad`) |
 | `trans.spring.speed_gain` (`10k→80k→170k`) | ratio | `1.000→1.024→1.066` | same | **`1.000 → 1.140 → 1.174`** | Stage L2 (blind `25k/60k` errors `-0.64% / -0.15%`) |
-| `mesh_quadrant_loss` (`mu_sym / mu_quad / preload`) | — / — / `N·m` | disabled | `not_identified` | **`0.0866 / -0.0333 / 38.64`** | Stage L3 4-quadrant meshing loss |
-| `order2_mesh_energy` loaded `abs` & `k_mod` | `μrad/N·m` / — | `0` / `0` | `0` / `0` | **`+0.441/-0.110` & `4.60%`** | Stage L2B & L4A load-dependent O2 & stiffness mod |
-| `bulk_damping` / `mesh_damping` | `N·m·s/rad` | `0` / `0` | `0` / `0` | **`664.4 / 9.78`** | Stage L4B decoupled structural vs. mesh damping |
-| `trans.hms` 4-branch `∑W` | `N·m` | disabled | disabled | **`3.788`** (`4/18/80/320″`) | Stage L4B pre-sliding hysteresis |
-| `relaxation_branches` (`τ=0.04 / 0.40 s`) | `N·m/rad` | disabled | disabled | **`1820.5 / 380.9`** | Stage L4B generalized Maxwell creep |
-| `compliance_modes` (`11.5 Hz`) | `N·m/rad` / — | disabled | disabled | **`k=5640.9`, `ζ=0.212`** | Stage L4B dynamic compliance mode |
+| `mesh_quadrant_loss` (`mu_sym / mu_quad / preload`) | — / — / `N·m` | disabled | `not_identified` | **`0.0875 / -0.0330 / 40.00`** | Stage L3 4-quadrant meshing loss (`preload_Nm` anchored at 25%-rated prior) |
+| `order2_mesh_energy` loaded `abs` & `k_mod` | `μrad/N·m` / — | `0` / `0` | `0` / `0` | **`+0.444/-0.106` & `4.62%`** | Stage L2B & L4A load-dependent O2 & stiffness mod |
+| `bulk_damping` / `mesh_damping` | `N·m·s/rad` | `0` / `0` | `0` / `0` | **`698.4 / 11.78`** | Stage L4B decoupled structural vs. mesh damping |
+| `trans.hms` 4-branch `∑W` | `N·m` | disabled | disabled | **`3.887`** (`4/18/80/320″`) | Stage L4B pre-sliding hysteresis |
+| `relaxation_branches` (`τ=0.04 / 0.40 s`) | `N·m/rad` | disabled | disabled | **`1249.4 / 355.7`** | Stage L4B generalized Maxwell creep |
+| `compliance_modes` (`11.5 Hz`) | `N·m/rad` / — | disabled | disabled | **`k=5488.3`, `ζ=0.265`** | Stage L4B dynamic compliance mode |
+
+> **Observability & Cross-Environment Reproducibility Note (`mu_sym` vs. `preload_Nm`):**  
+> With only no-load (`0 N·m`) and a single gravity-load amplitude (`133.023 N·m`), `mesh_quadrant_loss.mu_sym` and `preload_Nm` are strongly collinear (`r ≈ +0.975`): moving both together along the ridge changes the load-dependent loss curve by `< 0.6%` across `0–133 N·m` (`< 0.9%` up to `250 N·m`), so free 4-parameter fitting can stop at different points along the ridge across NumPy/SciPy versions. To guarantee reproducible cross-environment convergence (`cond ≈ 7.6`, natural `xtol` convergence in `nfev = 13` with `max_nfev = 16` and `tr_solver="exact"`), `calibrate_unified.py` locks `preload_Nm = 40.0 N·m` (`25%` of `160 N·m` rated torque) by default. Independently separating the low-load transition knee `preload_Nm` from `mu_sym` requires bench captures at multiple load levels (e.g., `25% / 60% / 100%` rated torque); pass `--free-preload` when extending this script to multi-load datasets.
 
 ---
 
@@ -137,13 +143,13 @@ Excerpted directly from `data/noload/current_step/js_t8000.csv` and `data/loaded
 
 | Unseen Holdout Group | Specific Cases | Metric | Prior `v11` | No-Load `v12` | Unified `v13` | Gain (`v11 → v13`) |
 |---|---|---|---:|---:|---:|---:|
-| **No-Load Current Step** | `js_v10000` (`±10 A`) | Edge `Iq` RMSE / Gain err | `2.212 A` / `16.98%` | `0.318 A` / `2.62%` | **`0.316 A` / `2.51%`** | **7.0× / 6.8×** |
+| **No-Load Current Step** | `js_v10000` (`±10 A`) | Edge `Iq` RMSE / Gain err | `2.212 A` / `16.98%` | `0.318 A` / `2.62%` | **`0.316 A` / `2.63%`** | **7.0× / 6.5×** |
 | **No-Load 4-Reversal** | `dyn_rev_h1` (`±4.5 A`) | `ω_m` RMSE (post-bk) / `θ_l` RMSE | `8.46 (8.39) rad/s` / `14.96 mrad` | `1.11 (0.74) rad/s` / `2.44 mrad` | **`1.11 (0.73) rad/s` / `2.46 mrad`** | **7.6× (11.4×) / 6.1×** |
-| **No-Load Steady Pairs** | `±5k`, `±30k`, `±80k` (3 pairs) | `I_odd` RMSE | `2.060 A` | `0.0460 A` | **`0.0459 A`** | **44.8×** |
-| | Incl. thermal repeat `±10k_r2` (4 pairs) | `I_odd` RMSE / Twist AC RMSE | `1.839 A` / `76.3 μrad` | `0.0629 A` / `44.5 μrad` | **`0.0623 A` / `44.9 μrad`** | **29.5× / 1.7×** |
-| **Loaded 4Q Steady** | `±25k`, `±60k` @ `133 N·m` (4 cases) | `Iq` RMSE (1–3× env) | `2.793 (2.763) A` | `1.377 (1.275) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
-| | | Twist `δ` RMSE (zero-mean AC) | `121.3 (113.6) μrad` | `143.3 (128.0) μrad` | **`97.9 (77.5) μrad`** | **1.24× (1.47×)** |
-| **Loaded Stop-Go Blind** | `dyn_stopgo_neg_ho` (`-133 N·m`) | `Iq` RMSE / Twist `δ` / Track `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | `2.144 A` / `167.0 μrad` / `0.165 mrad` | **`0.564 A` / `76.9 μrad` / `0.109 mrad`** | **5.3× / 1.55× / 1.82×** |
+| **No-Load Steady Pairs** | `±5k`, `±30k`, `±80k` (3 pairs) | `I_odd` RMSE | `2.060 A` | `0.0460 A` | **`0.0458 A`** | **45.0×** |
+| | Incl. thermal repeat `±10k_r2` (4 pairs) | `I_odd` RMSE / Twist AC RMSE | `1.839 A` / `76.3 μrad` | `0.0629 A` / `44.5 μrad` | **`0.0622 A` / `44.9 μrad`** | **29.6× / 1.7×** |
+| **Loaded 4Q Steady** | `±25k`, `±60k` @ `133 N·m` (4 cases) | `Iq` RMSE (1–3× env) | `2.793 (2.763) A` | `1.377 (1.275) A` | **`0.460 (0.150) A`** | **6.1× (18.4×)** |
+| | | Twist `δ` RMSE (zero-mean AC) | `121.3 (113.6) μrad` | `143.3 (128.0) μrad` | **`98.0 (77.6) μrad`** | **1.24× (1.46×)** |
+| **Loaded Stop-Go Blind** | `dyn_stopgo_neg_ho` (`-133 N·m`) | `Iq` RMSE / Twist `δ` / Track `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | `2.144 A` / `167.0 μrad` / `0.165 mrad` | **`0.563 A` / `76.8 μrad` / `0.109 mrad`** | **5.4× / 1.55× / 1.82×** |
 
 ### 6.2 Stage A Diagnostic Figures (No-Load)
 
