@@ -1,11 +1,11 @@
 {
   "schema_version": 2,
-  "parameter_set_version": 11,
+  "parameter_set_version": 13,
   "output_contract_version": 2,
   "default_output_profile": "standard",
   "model_id": "erob80_100",
-  "display_name": "eRob80-100",
-  "configuration_id": null,
+  "display_name": "eRob80-100 V5",
+  "configuration_id": "erob80_100",
   "runtime_id": "two_inertia_hms_v1",
   "controller": {
     "current_kp": 180,
@@ -18,16 +18,16 @@
     "phys": {
       "Vdc": 48,
       "Kt": 0.124,
-      "current_to_torque_gain_scale": 1.0,
-      "Jm": 7.0637e-05,
-      "Jl": 0.000211911,
-      "Bm": null,
+      "current_to_torque_gain_scale": 0.89466,
+      "Jm": 6.3878e-05,
+      "Jl": 0.000191633,
+      "Bm": 0.0005771424,
       "Bl": 0.0,
       "N": 100,
       "Nkin": 101,
       "TauG": 0,
       "theta_l0": 0,
-      "L": null,
+      "L": 0.0006480481,
       "R": 0.74,
       "pole_pairs": 8,
       "psi_f": 0.007309657511565714
@@ -39,60 +39,63 @@
       },
       "spring": {
         "type": "asym_pwl3",
-        "k1_positive": null,
-        "k1_negative": null,
-        "k2_positive": null,
-        "k2_negative": null,
-        "k3_positive": null,
-        "k3_negative": null,
-        "h1_positive": null,
-        "h2_positive": null,
-        "h1_negative": null,
-        "h2_negative": null,
-        "h1": null,
-        "h2": null,
-        "k1": null,
-        "k0": null,
-        "h0": null,
+        "k1_positive": 14599.8921,
+        "k1_negative": 14901.6658,
+        "k2_positive": 16592.8152,
+        "k2_negative": 17794.2704,
+        "k3_positive": 19325.6667,
+        "k3_negative": 20285.0,
+        "h1_positive": 0.00093417,
+        "h2_positive": 0.00157767,
+        "h1_negative": 0.00088572,
+        "h2_negative": 0.00153823,
+        "h1": 0.00090995,
+        "h2": 0.00155795,
+        "k1": 14750.7789,
+        "k0": 19805.3334,
+        "h0": 0.00155795,
         "speed_gain": {
           "enable": true,
           "encoder_counts_per_rev": 524288,
           "speed_count_s": [
             10000.0,
-            30000.0,
-            50000.0,
-            70000.0,
-            100000.0,
-            110000.0,
-            120000.0,
-            130000.0,
-            140000.0,
-            150000.0,
-            160000.0,
-            170000.0
+            15000.0,
+            35000.0,
+            65000.0,
+            95000.0,
+            150000.0
           ],
           "gain": [
             1.0,
-            1.00561,
-            1.01485,
-            1.02144,
-            1.02994,
-            1.04056,
-            1.04843,
-            1.05367,
-            1.05747,
-            1.06046,
-            1.06576,
-            1.06555
+            1.0,
+            1.07416,
+            1.13292,
+            1.16332,
+            1.17396
           ],
           "source": "dual_encoder_speed_gain"
         }
       },
       "hms": {
-        "enable": false,
-        "j": null,
-        "W": null,
-        "r": null
+        "enable": true,
+        "j": [
+          4125.2961,
+          2521.0143,
+          412.5296,
+          51.5662
+        ],
+        "W": [
+          0.08,
+          0.22,
+          0.16,
+          0.08
+        ],
+        "r": [
+          1.93925e-05,
+          8.72665e-05,
+          0.0003878509,
+          0.0015514038
+        ]
       },
       "backlash": {
         "enable": true,
@@ -102,26 +105,26 @@
     },
     "fric": {
       "m": {
-        "Tc": null,
-        "Ts": null,
-        "ws": 1,
+        "Tc": 0.04042027,
+        "Ts": 0.04850432,
+        "ws": 1.0,
         "p": 1.5,
         "w_eps": 0.1,
-        "low_speed_boost": null,
-        "low_speed_ws": 0.035,
-        "low_speed_p": 2,
-        "low_speed_w_eps": 0.01
+        "low_speed_boost": 0.03265166,
+        "low_speed_ws": 1000000000000.0,
+        "low_speed_p": 1.0,
+        "low_speed_w_eps": 38.6056
       },
       "l": {
-        "Tc": null,
-        "Ts": null,
-        "ws": 0.5,
+        "Tc": 0.01368218,
+        "Ts": 0.44961676,
+        "ws": 0.216772,
         "p": 1.5,
-        "w_eps": 0.1,
-        "low_speed_boost": null,
-        "low_speed_ws": 0.035,
-        "low_speed_p": 2,
-        "low_speed_w_eps": 0.01
+        "w_eps": 0.015,
+        "low_speed_boost": 0.0,
+        "low_speed_ws": 1000000000000.0,
+        "low_speed_p": 1.0,
+        "low_speed_w_eps": 0.35
       }
     },
     "sim": {
@@ -140,7 +143,21 @@
       "zeta_out_pct": 80,
       "fc_ff": 300,
       "zeta_ff_pct": 60,
-      "FF_pct": 100
+      "FF_pct": 100,
+      "velocity_feedback_q16": [
+        887,
+        1774,
+        887,
+        -110580,
+        48593
+      ],
+      "velocity_pi_output_q16": [
+        501,
+        1003,
+        501,
+        -112020,
+        48492
+      ]
     },
     "ffcur": {
       "enable": true,
@@ -161,7 +178,13 @@
       "rep_arcsec_m": 10,
       "rep_arcsec_l": 2,
       "rho_rep_m": 0.99,
-      "rho_rep_l": 0.99
+      "rho_rep_l": 0.99,
+      "encoder_filter": {
+        "motor_filt": 5,
+        "load_filt": 5,
+        "motor_mpc": 32,
+        "load_mpc": 32
+      }
     },
     "obs": {
       "menc_o1_enable": false,
@@ -178,7 +201,18 @@
       "menc_o16_load_abs_gain_rad": null,
       "menc_o16_load_signed_gain_rad": null,
       "menc_o16_load_state_decay_count_s": null,
-      "menc_o16_load_torque_scale_Nm": null
+      "menc_o16_load_torque_scale_Nm": null,
+      "current_sampling": {
+        "enable": false,
+        "error_sin_A": 0.0,
+        "error_cos_A": 0.0,
+        "electrical_zero_rad": 0.0
+      },
+      "menc_o2_enable": false,
+      "menc_o2_sin_rad": 0.0,
+      "menc_o2_cos_rad": 0.0,
+      "load_o1_sin_rad": 0.0,
+      "load_o1_cos_rad": 0.0
     },
     "load_o16": {
       "enable": false,
@@ -188,18 +222,20 @@
       "source": "tau_load_abs"
     },
     "order2_mesh_energy": {
-      "enable": false,
-      "rest_error_amp_rad": 0.0,
+      "enable": true,
+      "rest_error_amp_rad": 2.67856e-05,
       "rest_error_phase_rad": 0.0,
       "rest_error_abs_sin_rad_per_Nm": 0.0,
       "rest_error_abs_cos_rad_per_Nm": 0.0,
       "stiffness_mod_depth": 0.0,
       "stiffness_phase_rad": 0.0,
-      "damping_Nm_s_per_rad": 0.0,
-      "backbone_rest_error_enable": false,
+      "damping_Nm_s_per_rad": 88.6418,
+      "backbone_rest_error_enable": true,
       "relative_mesh_phase": true,
       "rest_error_o4_sin_rad": 0.0,
-      "rest_error_o4_cos_rad": 0.0
+      "rest_error_o4_cos_rad": 0.0,
+      "bulk_damping_Nm_s_per_rad": 116.5785,
+      "rest_error_gravity_weight": 1.0
     },
     "order2_flex_series": {
       "enable": false,
@@ -287,7 +323,75 @@
       "b": 1
     },
     "harmonic_mechanics": {
-      "enable": false
+      "enable": true,
+      "relaxation_branches": [],
+      "compliance_modes": [],
+      "mesh_quadrant_loss": {
+        "mu_sym": 0.082468,
+        "mu_quad": 0.015,
+        "preload_Nm": 1.25,
+        "speed_eps_rad_s": 3.0,
+        "power_scale_W": 4.0
+      }
+    },
+    "thermal_compensation_candidate": {
+      "status": "candidate",
+      "enable": false,
+      "t_ref_C": 25.0,
+      "gamma_eta_per_K": 0.022,
+      "alpha_kt_per_K": -0.0011
     }
+  },
+  "identification": {
+    "updated_at": "2026-12-18",
+    "hardware_version": "V5",
+    "sample_size_units": 3,
+    "calibration_condition": "Closed-loop multi-speed and dynamic identification on 3 installed eRob80T-100 V5 units with onboard O2 vibration cancellation disabled. Model-level reference aggregates the 3-unit mean for electrical, rheology, stiffness, and damping parameters, and the 2 gravity-loaded units (8.4-24.0 N*m peak) for speed_gain and mesh_quadrant_loss.",
+    "resistance_baseline_ohm": 0.74,
+    "effective_kt_Nm_per_A": 0.110938,
+    "holdout_validation_summary": {
+      "speeds_count_s": [
+        25000,
+        50000
+      ],
+      "iq_rmse_A_before_to_after": {
+        "unit_1_unloaded": [
+          0.2906,
+          0.0507
+        ],
+        "unit_2_loaded_24Nm": [
+          0.3518,
+          0.1392
+        ],
+        "unit_3_loaded_8p4Nm": [
+          0.2629,
+          0.0526
+        ]
+      },
+      "twist_delta_rmse_urad_before_to_after": {
+        "unit_1_unloaded": [
+          37.3,
+          29.1
+        ],
+        "unit_2_loaded_24Nm": [
+          328.8,
+          70.0
+        ],
+        "unit_3_loaded_8p4Nm": [
+          122.2,
+          44.9
+        ]
+      }
+    },
+    "unit_specific_fields_zeroed": [
+      "order2_mesh_energy.rest_error_phase_rad (random per-unit assembly phase; typical O2 amplitude 26.8 urad retained)",
+      "order2_mesh_energy.rest_error_o4_sin_rad / rest_error_o4_cos_rad (random per-unit phase; typical O4 magnitude ~5.7 urad)",
+      "obs.current_sampling (random per-unit electrical-1x phase; typical amplitude 12-16 mA)"
+    ],
+    "not_identified": [
+      "order2_mesh_energy.rest_error_abs_sin_rad_per_Nm / rest_error_abs_cos_rad_per_Nm and stiffness_mod_depth (zeroed by parsimony under 8-24 N*m gravity load)",
+      "harmonic_mechanics.relaxation_branches and compliance_modes (high-load bench stop-go ringing above 50% rated torque not yet recorded for V5)",
+      "thermal_compensation_candidate coefficients (kept disabled; calibration performed at room temperature)"
+    ]
   }
 }

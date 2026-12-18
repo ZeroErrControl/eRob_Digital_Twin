@@ -6,7 +6,7 @@
 
 所有型号与六轴整臂共用同一套闭环仿真架构：**20 kHz 伺服电流环 + 40 kHz 耦合机械 / 34-DOF 柔性 Newton 动力学**，包含波发生器 O2/O4 连续齿廓运动学、单边齿隙接触、多支路 HMS 预滑移滞回、广义 Maxwell 黏弹性松弛、内部动态柔度、高速输入端/低速输出端双端润滑脂剪切稀化流变以及四象限载荷相关啮合摩擦。支持量产模组的**位置（1）、速度（2）、电流（3）**三种闭环控制模式，并在仿真结果中自动计算区间能量积分**机电效率（电压电流输入 → 对外有用机械功输出）**。
 
-**适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **7 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、`eRob80-100 V6`、`eRob90-100 V6`（带载标定 `v15`）、`eRob110-120 V4`、`eRob110-120 V6`（带载标定 `v16`）、`eRob142-120`（带载标定 `v13`）、新增 **`eRob170-120`**（带载标定 `v13`））；其余 37 份待补齐基础物理参数（详见 [knowledge/MODEL_PARAMETER_GAPS_zh.md](knowledge/MODEL_PARAMETER_GAPS_zh.md) 与 [CAPABILITIES_zh.md](CAPABILITIES_zh.md)）。
+**适用范围与型号覆盖**：对参数完整并完成实机标定的模组，可预测其在不同位置、速度或电流指令与负载下的位置、速度、电流和输出扭矩响应。当前参数库共收录 44 份型号，其中 **8 款已具备完整参数并可直接运行完整动态仿真**（`eRob70-100 V4`、新增 **`eRob80-100 V5`**（3 台装机参考标定 `v13`）、`eRob80-100 V6`、`eRob90-100 V6`（带载标定 `v15`）、`eRob110-120 V4`、`eRob110-120 V6`（带载标定 `v16`）、`eRob142-120`（带载标定 `v13`）、`eRob170-120`（带载标定 `v13`））；其余 36 份待补齐基础物理参数（详见 [knowledge/MODEL_PARAMETER_GAPS_zh.md](knowledge/MODEL_PARAMETER_GAPS_zh.md) 与 [CAPABILITIES_zh.md](CAPABILITIES_zh.md)）。
 
 > 想在 **NVIDIA Isaac Sim** 中装配或做高保真带载仿真 **eRob110I V6**？请参阅完整直通指南：[在 Isaac Sim 中使用 eRob110I V6](Isaac-Sim-110_zh.md)（含 **路径 A**：[Hugging Face SimReady 1.0.2 3D 试装](https://huggingface.co/datasets/zeroerr/simready-erob) + **路径 B**：[开源 Isaac Sim 20 kHz 闭环插件](isaac_sim_extension/README_zh.md)，已通过 `100 N·m` 实机 `R² = 0.9963` 验证）
 
@@ -112,10 +112,10 @@ python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 
 | `eRob142-120 V4` 冻结盲测（15 组未参与拟合工况） | 标定前先验 `v11` | 统一正式版 `v13` | 改善倍数 |
 |---|---:|---:|---:|
-| 空载未见稳态速度对 `I_odd` RMSE（`±5k / ±30k / ±80k`） | `2.060 A` | **`0.0459 A`** | **44.8×** |
+| 空载未见稳态速度对 `I_odd` RMSE（`±5k / ±30k / ±80k`） | `2.060 A` | **`0.0458 A`** | **45.0×** |
 | 空载动态四换向+滑行 `ω_m` RMSE（`dyn_rev_h1`） | `8.46 rad/s` | **`1.11 rad/s`** | **7.6×** |
-| 带载 `133 N·m` 四象限满圈 `Iq` RMSE（1–3 阶包络） | `2.793 (2.763) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
-| 带载 `-133 N·m` 反向悬臂急停 `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.564 A` / `76.9 μrad` / `0.109 mrad`** | **5.3× / 1.55× / 1.82×** |
+| 带载 `133 N·m` 四象限满圈 `Iq` RMSE（1–3 阶包络） | `2.793 (2.763) A` | **`0.460 (0.150) A`** | **6.1× (18.4×)** |
+| 带载 `-133 N·m` 反向悬臂急停 `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.563 A` / `76.8 μrad` / `0.109 mrad`** | **5.4× / 1.55× / 1.82×** |
 
 ---
 
@@ -150,7 +150,7 @@ python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 | [isaac_sim_extension/](isaac_sim_extension/README_zh.md) | 开源 NVIDIA Isaac Sim 插件（`zeroerr.erob.twin`）：直连 HF `1.0.2` 模型与 20 kHz 求解器，附 `100 N·m` 实机对照图 |
 | [joint_workbench.pyw](joint_workbench.pyw) | 单关节闭环仿真与参数调优工程台 GUI（支持中 / 英 / 日三语 `Language` 按钮切换） |
 | [engine/](engine/MODEL_ARCHITECTURE_zh.md) | 20 kHz / 40 kHz 单关节闭环内核（`joint.py`）、机电效率汇总（`runtime/efficiency.py`）与 34-DOF 柔性 Newton 六轴求解器（`arm.py`） |
-| [parameters/](parameters/models) | 44 份型号参数库（7 款完整就绪，37 份待补）与装机参数映射层 |
+| [parameters/](parameters/models) | 44 份型号参数库（8 款完整就绪，36 份待补）与装机参数映射层 |
 | [assembly/](assembly/robot.json) | 六轴示例机械臂装配定义（`robot.json`）、示例标定轴参数（`installed_axes.json`）与编码器坐标映射 |
 | [knowledge/](knowledge/PARAMETER_CALIBRATION_TIERS_zh.md) | 型号索引（`models.json`）、参数通用性与标定分级说明、使用诊断指南与待补参数清单 |
 | [mechanics/](mechanics/README_zh.md) | 18 个结构型号 36 组质量/重心/法兰惯量数据、原厂安装与总装图纸及[三维模型官网下载页](mechanics/cad_downloads.html) |

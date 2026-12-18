@@ -2,11 +2,11 @@
 
 **English** | **[简体中文](MODEL_PARAMETER_GAPS_zh.md)**
 
-Of 44 profiles, 7 have the parameters needed for position, velocity and current control. These cover `eRob70-100 V4`, `eRob80-100 V6`, `eRob90-100 V6`, `eRob110-120 V4`, `eRob110-120 V6`, `eRob142-120` and `eRob170-120`. The table groups the remaining 37 profiles by the number of independent inputs still needed. See the [model index](models.json) for individual fields.
+Of 44 profiles, 8 have the parameters needed for position, velocity and current control. These cover `eRob70-100 V4`, `eRob80-100 V5`, `eRob80-100 V6`, `eRob90-100 V6`, `eRob110-120 V4`, `eRob110-120 V6`, `eRob142-120` and `eRob170-120`. The table groups the remaining 36 profiles by the number of independent inputs still needed. See the [model index](models.json) for individual fields.
 
 | Model Group | Profile Count | Independent Missing Parameters in Enabled Equations |
 |---|---:|---|
-| All pending series except eRob170 | 34 | 18 per profile |
+| All pending series except eRob170 | 33 | 18 per profile |
 | eRob170-50, eRob170-80, eRob170-100 | 3 | 14 per profile |
 
 ## Missing independent parameters
@@ -30,7 +30,7 @@ The table lists nominal ratios. Entries without a version suffix retain the orig
 |---|---|
 | `eRob70` | No suffix (50, 80); V5 (50, 80, 100) |
 | `eRob70F` | No suffix (50, 80, 100); V4 (50, 80, 100) |
-| `eRob80` | No suffix (50, 80, 100); V6 (50, 80, 120) |
+| `eRob80` | No suffix (50, 80); V6 (50, 80, 120) |
 | `eRob80F` | 100 |
 | `eRob90` | No suffix (50, 80, 100); V6 (50, 80, 120) |
 | `eRob110` | No suffix (50, 80, 100); V6 (50, 80, 100, 160) |
@@ -41,6 +41,7 @@ Some models use `Ts = 1.2 × Tc` or fix motor-side low-speed friction boost at z
 
 ## Loaded calibration for selected models
 
+- **`eRob80-100 V5`** (`erob80_100`, `v13`): nominal ratio `100` (kinematic reduction ratio `101`), `R = 0.74 Ω`, closed-loop equivalent inductance `L = 0.6480 mH`, `Kt = 0.124 N·m/A` (`current_to_torque_gain_scale = 0.8947`, effective `0.1109 N·m/A`); model-level reference aggregated across 3 installed `eRob80T-100 V5` units (`2` gravity-loaded units for `speed_gain` and `mesh_quadrant_loss`), with per-unit assembly phases and electrical current-sampling offsets zeroed. See [erob80_100.json](../parameters/models/erob80_100.json).
 - **`eRob90-100 V6`** (`v15`): nominal ratio `100` (kinematic reduction ratio `101`), `R = 0.28 Ω`, closed-loop equivalent inductance `L = 0.3585 mH`; upgraded to full loaded pure-physics calibration (enabling dual-side rheological friction, O2/O4 geometric meshing completion, and `harmonic_mechanics` viscoelastic relaxation / internal dynamic compliance / four-quadrant meshing loss).
 - **`eRob110-120 V6`** (`v16`): nominal ratio `120`, `R = 0.128 Ω`, `L = 0.1633 mH`; upgraded to full loaded pure-physics calibration (including dual-encoder `FILT5` filtering, current-sampling error compensation, and the complete `harmonic_mechanics` branch).
 - **`eRob142-120`** (`v13`): nominal ratio `120`, `R = 0.059 Ω`, `L = 0.2167 mH`, `Kt = 0.22 N·m/A`; full loaded pure-physics calibration completed, now supporting full closed-loop dynamic simulation in position, velocity, and current modes.
@@ -58,6 +59,6 @@ The `eRob80-100 V6` current loop uses `R = 0.83 Ω` and integrator clamp `uImax 
 
 ## Default States of Optional Branches
 
-Three of the 44 profiles enable `order2_flex_series` (`eRob110-120 V4`, `eRob110-120 V6` and `eRob70-100 V4`). The other 41 disable it. Six profiles enable both `order2_mesh_energy` and `harmonic_mechanics`. These are the same three plus `eRob90-100 V6`, `eRob142-120` and `eRob170-120`. The other 38 disable both branches. HMS and base torsional stiffness are configured via `trans.hms` and `trans.spring`, respectively.
+Three of the 44 profiles enable `order2_flex_series` (`eRob110-120 V4`, `eRob110-120 V6` and `eRob70-100 V4`). The other 41 disable it. Seven profiles enable both `order2_mesh_energy` and `harmonic_mechanics`. These are the same three plus `eRob80-100 V5`, `eRob90-100 V6`, `eRob142-120` and `eRob170-120`. The other 37 disable both branches. HMS and base torsional stiffness are configured via `trans.hms` and `trans.spring`, respectively.
 
 See [Model Registry](../parameters/registry.py), [3-Segment Spring & Current Equations](../engine/runtime/two_inertia.py), [Friction Equations](../engine/runtime/friction.py), and [Coaxial Mechanics Conditions](../engine/runtime/coaxial.py).

@@ -8,16 +8,17 @@ Physics-based closed-loop digital twin, model parameter library, six-axis Newton
 
 All single-joint models and six-axis arm examples share one unified physics architecture: **20 kHz servo current loop + 40 kHz coupled flexible mechanics / 34-DOF Newton spatial dynamics**, modeling wave-generator O2/O4 kinematics, unilateral backlash contact, multi-branch HMS pre-sliding hysteresis, generalized Maxwell viscoelastic relaxation, internal dynamic compliance, dual-side shear-thinning grease rheology, and four-quadrant load-dependent meshing loss. The solver supports production **position (`1`), velocity (`2`), and current (`3`)** closed-loop control modes and computes interval-integrated **electromechanical efficiency** automatically.
 
-**Model coverage:** The repository includes **44 actuator parameter files**, of which **7 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
+**Model coverage:** The repository includes **44 actuator parameter files**, of which **8 models have complete calibrated parameters and run full closed-loop dynamic simulation out of the box**:
 - `eRob70-100 V4` (`erob70_100`)
+- `eRob80-100 V5` (`erob80_100`, newly calibrated 3-unit reference `v13`)
 - `eRob80-100 V6` (`erob80_100_v6`)
 - `eRob90-100 V6` (`erob90_100_v6`, updated loaded calibration `v15`)
 - `eRob110-120 V4` (`erob110_120`)
 - `eRob110-120 V6` (`erob110_120_v6`, updated loaded calibration `v16`)
 - `eRob142-120` (`erob142_120`, loaded calibration `v13`)
-- `eRob170-120` (`erob170_120`, newly calibrated loaded model `v13`)
+- `eRob170-120` (`erob170_120`, loaded calibration `v13`)
 
-The remaining 37 parameter files have pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
+The remaining 36 parameter files have pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
 
 > Looking to assemble and simulate **eRob110I V6** in **NVIDIA Isaac Sim**? Follow **[Isaac-Sim-110.md](Isaac-Sim-110.md)** for **Path A** (3D assembly & clearance check via **[Hugging Face SimReady 1.0.2](https://huggingface.co/datasets/zeroerr/simready-erob)**) and **Path B** (**[Open-Source Isaac Sim 20 kHz Closed-Loop Extension](isaac_sim_extension/README.md)**, verified on `100 N·m` real hardware to `R² = 0.9963`).
 
@@ -130,10 +131,10 @@ python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 
 | `eRob142-120 V4` Frozen Blind Holdout (15 Unseen Cases) | Uncalibrated Prior `v11` | Unified Final `v13` | Improvement |
 |---|---:|---:|---:|
-| No-load unseen speed pairs `I_odd` RMSE (`±5k / ±30k / ±80k`) | `2.060 A` | **`0.0459 A`** | **44.8×** |
+| No-load unseen speed pairs `I_odd` RMSE (`±5k / ±30k / ±80k`) | `2.060 A` | **`0.0458 A`** | **45.0×** |
 | No-load 4-reversal + coast-down `ω_m` RMSE (`dyn_rev_h1`) | `8.46 rad/s` | **`1.11 rad/s`** | **7.6×** |
-| Loaded `133 N·m` 4-quadrant steady `Iq` RMSE (1–3× envelope) | `2.793 (2.763) A` | **`0.464 (0.150) A`** | **6.0× (18.4×)** |
-| Loaded `-133 N·m` opposite-cantilever stop-go `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.564 A` / `76.9 μrad` / `0.109 mrad`** | **5.3× / 1.55× / 1.82×** |
+| Loaded `133 N·m` 4-quadrant steady `Iq` RMSE (1–3× envelope) | `2.793 (2.763) A` | **`0.460 (0.150) A`** | **6.1× (18.4×)** |
+| Loaded `-133 N·m` opposite-cantilever stop-go `Iq` / `δ` / `θ_l` | `3.017 A` / `118.8 μrad` / `0.198 mrad` | **`0.563 A` / `76.8 μrad` / `0.109 mrad`** | **5.4× / 1.55× / 1.82×** |
 
 ---
 
@@ -168,7 +169,7 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 | [isaac_sim_extension/](isaac_sim_extension/README.md) | Open-source NVIDIA Isaac Sim extension (`zeroerr.erob.twin`) coupling HF `1.0.2` USD to the 20 kHz solver + `100 N·m` validation chart |
 | [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI (ZH / EN / JA `Language` switch) |
 | [engine/](engine/MODEL_ARCHITECTURE.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
-| [parameters/](parameters/models) | 44 actuator model parameter files (7 calibrated & runnable, 37 pending) and installed-axis mapping layer |
+| [parameters/](parameters/models) | 44 actuator model parameter files (8 calibrated & runnable, 36 pending) and installed-axis mapping layer |
 | [assembly/](assembly/robot.json) | Six-axis example arm definition (`robot.json`), calibrated axis parameters (`installed_axes.json`), and encoder mapping |
 | [knowledge/](knowledge/PARAMETER_CALIBRATION_TIERS.md) | Model index (`models.json`), calibration tiers, usage/diagnostics guide, and pending parameter list |
 | [mechanics/](mechanics/README.md) | Mass, CoM, and flange-origin inertia tables for 18 mechanical variants (36 brake/non-brake sets), drawings, and [CAD portal](mechanics/cad_downloads.html) |
