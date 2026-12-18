@@ -177,7 +177,7 @@ def advance_ticks(
                 peak_torque[k, j] = peak
                 iq[k, j] = current
                 iq_sampled[k, j] = ports[j, 44]
-                iq_command[k, j] = np.minimum(limits[j], np.maximum(-limits[j], ports[j, 45]))
+                iq_command[k, j] = ports[j, 45]
                 current_clipped[k, j] = abs(ports[j, 45]) > limits[j]
                 voltage_clipped[k, j] = saturated[j]
                 motor_encoder[k, j] = ports[j, 46]
@@ -1638,7 +1638,7 @@ def advance_ticks_fast(
                 iq_sampled[k, j] = ports[j, 44]
                 p45 = ports[j, 45]
                 lim_j = limits[j]
-                iq_command[k, j] = lim_j if p45 > lim_j else (-lim_j if p45 < -lim_j else p45)
+                iq_command[k, j] = p45
                 current_clipped[k, j] = abs(p45) > lim_j
                 voltage_clipped[k, j] = saturated[j]
                 motor_encoder[k, j] = ports[j, 46]
@@ -3150,7 +3150,7 @@ def advance_ticks_v4_fast(
                 iq_sampled[k, j] = ports[j, 44]
                 p45 = ports[j, 45]
                 lim_j = limits[j]
-                iq_command[k, j] = lim_j if p45 > lim_j else (-lim_j if p45 < -lim_j else p45)
+                iq_command[k, j] = p45
                 current_clipped[k, j] = abs(p45) > lim_j
                 voltage_clipped[k, j] = saturated[j]
                 motor_encoder[k, j] = ports[j, 46]
@@ -3209,13 +3209,32 @@ def advance_ticks_v4_fast(
     return end_tick, end_tick == stop
 
 
+def _solver_state_views(scratch):
+    """Only the Newton warm start, friction cache and factor survive a spatial refresh."""
+    shafts = scratch[0]
+    return {
+        "warm_inc": shafts[3],
+        "inv_diag": shafts[11],
+        "stribeck": shafts[12],
+        "factor": scratch[4][1],
+        "valid": scratch[13],
+    }
+
+
 def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, boundaries,
            intervals, flex_q, flex_v, flex_force, steps, work, peaks, events,
            hold_peak, hold_speed, residual_max, servo_threads=1, online=None, board_velocity_ff=None,
            checkpoint_stride_ticks=0, checkpoints=None, resume_from=None, stop_tick=None, noise_override=None,
            *, bias_extrap_alpha=None, guard_q=None, guard_vm=None, guard_vl=None,
            guard_flex_q=None, guard_flex_v=None, check_residual_all=None):
+    """Record signed pre-limit demand in iq_command (port 45). The servo applies port 55.
+
+    Checkpoints precede a spatial refresh. Resume with the same input prefix,
+    timing, solver settings and any externally provided noise array.
+    """
     full_total = hold + len(demand)
+    save_checkpoints = checkpoint_stride_ticks > 0 and checkpoints is not None
+    noise_origin = None
     hm_state = np.zeros((6, HARMONIC_MECH_STATE_DIM), dtype=np.float64)
     hm_out = np.zeros((6, 2), dtype=np.float64)
     if resume_from is not None:
@@ -3229,12 +3248,18 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
         flex_q[:] = resume_from["flex_q"]
         flex_v[:] = resume_from["flex_v"]
         hm_state[:] = resume_from["hm_state"]
+        if "hold_peak" in resume_from:
+            hold_peak[:] = resume_from["hold_peak"]
+            hold_speed[:] = resume_from["hold_speed"]
+            residual_max[:] = resume_from["residual_max"]
         if noise_override is not None:
             noise = np.ascontiguousarray(noise_override[s0:s1])
         else:
-            noise = np.ascontiguousarray(
-                np.random.default_rng(bank._seed).standard_normal((full_total, 6, 2))[s0:s1]
-            )
+            noise_origin = resume_from.get("noise_origin")
+            if noise_origin is None:
+                noise_origin = np.random.default_rng(bank._seed).bit_generator.state
+            bank.rng.bit_generator.state = noise_origin
+            noise = bank.rng.standard_normal((full_total, 6, 2))[s0:s1]
         targets = np.zeros((n_seg, 6 if board_velocity_ff is None else 12))
         targets[:, :6] = demand[k0:k1]
         if board_velocity_ff is not None:
@@ -3249,6 +3274,8 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
         if noise_override is not None:
             noise = np.ascontiguousarray(noise_override[:end_eff])
         else:
+            if save_checkpoints:
+                noise_origin = bank.rng.bit_generator.state
             noise = bank.rng.standard_normal((full_total, 6, 2))
         targets = np.zeros((end_eff, 6 if board_velocity_ff is None else 12))
         targets[:hold, :6] = prehold
@@ -3272,7 +3299,7 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
     memory = bank.transmission_memory if np.any(bank.transmission_memory[:, 0]) else None
     damping_time = float(getattr(arm, "damping_time_s", 0.0))
     use_hm, hm_params = bank.harmonic_mechanics
-    next_ckpt = hold_eff if (checkpoint_stride_ticks > 0 and checkpoints is not None) else -1
+    next_ckpt = hold_eff if save_checkpoints else -1
 
     use_fast = (parallel_servo is None) and (getattr(bank, "_fast_pack", None) is not None)
     use_v4_fast = (
@@ -3301,12 +3328,16 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
         gfq = ADAPTIVE_GUARD_FLEX_Q if guard_flex_q is None else float(guard_flex_q)
         gfv = ADAPTIVE_GUARD_FLEX_V if guard_flex_v is None else float(guard_flex_v)
         chk_res = (stride == 1) if check_residual_all is None else bool(check_residual_all)
-        prev_spatial_tick = -1
+        # Use the full replay clock for FOH. A relative offset of -1 is a valid interval.
+        prev_spatial_tick = None
+        if resume_from is not None and "solver" in resume_from:
+            for name, view in _solver_state_views(compact_scratch).items():
+                view[:] = resume_from["solver"][name]
         if resume_from is not None and "spatial_prev" in resume_from:
             sp_prev = resume_from["spatial_prev"]
             bias_prev[:] = sp_prev["bias_prev"]
             grav_prev[:] = sp_prev["grav_prev"]
-            prev_spatial_tick = int(sp_prev["tick_offset"])
+            prev_spatial_tick = s_base + int(sp_prev["tick_offset"])
         if use_v4_fast:
             v4_p, hm_fast = _pack_v4_fast_tables(bank._fast_pack, hm_params, bank.ratios)
             fp = bank._fast_pack
@@ -3325,20 +3356,29 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
 
     try:
         while first < end_eff:
+            tick = s_base + first
             if next_ckpt >= 0 and first >= next_ckpt:
                 ckpt = {
                     "k": int(k_base + first - hold_eff),
-                    "sample": int(s_base + first),
+                    "sample": int(tick),
                     "bank": bank.snapshot_state(),
                     "flex_q": flex_q.copy(),
                     "flex_v": flex_v.copy(),
                     "hm_state": hm_state.copy(),
+                    "hold_peak": hold_peak.copy(),
+                    "hold_speed": hold_speed.copy(),
+                    "residual_max": residual_max.copy(),
+                    "noise_origin": noise_origin,
                 }
-                if use_fast and prev_spatial_tick >= 0:
+                if use_fast:
+                    ckpt["solver"] = {
+                        name: view.copy() for name, view in _solver_state_views(compact_scratch).items()
+                    }
+                if use_fast and prev_spatial_tick is not None:
                     ckpt["spatial_prev"] = {
                         "bias_prev": bias_prev.copy(),
                         "grav_prev": grav_prev.copy(),
-                        "tick_offset": int(prev_spatial_tick - first),
+                        "tick_offset": int(prev_spatial_tick - tick),
                     }
                 checkpoints.append(ckpt)
                 next_ckpt = first + checkpoint_stride_ticks
@@ -3349,12 +3389,12 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
                 spatial_vecs[2] = gravity
                 has_slope = (
                     extrap_alpha != 0.0
-                    and prev_spatial_tick != -1
-                    and first > prev_spatial_tick
-                    and not (prev_spatial_tick < hold_eff <= first)
+                    and prev_spatial_tick is not None
+                    and tick > prev_spatial_tick
+                    and not (prev_spatial_tick < hold <= tick)
                 )
                 if has_slope:
-                    inv_span = 1.0 / float(first - prev_spatial_tick)
+                    inv_span = 1.0 / float(tick - prev_spatial_tick)
                     spatial_vecs[1] = (spatial_vecs[0] - bias_prev) * inv_span
                     spatial_vecs[3] = (spatial_vecs[2] - grav_prev) * inv_span
                 else:
@@ -3363,13 +3403,14 @@ def replay(terms, arm, bank, prehold, demand, hold, fs, substeps, stride, bounda
                 bias_prev[:] = spatial_vecs[0]
                 grav_prev[:] = spatial_vecs[2]
                 spatial_origin = first
-                prev_spatial_tick = first
+                prev_spatial_tick = tick
                 _condense_into_extrap(
                     mass, spatial_vecs[0], spatial_vecs[1], 12, arm.stiffness, base_h, damping_time,
                     compact_scratch[7], compact_scratch[8], compact_scratch[9], compact_scratch[10],
                     compact_scratch[2], compact_scratch[11], compact_scratch[12], has_slope,
                 )
-                adaptive_flag = stop - first > 1
+                # Truncating the output must keep the full replay's per-tick tolerance.
+                adaptive_flag = stride > 1 and tick + 1 < full_total
                 if adaptive_flag:
                     ref_ax[0] = bank.beta
                     ref_ax[1] = bank.vm
