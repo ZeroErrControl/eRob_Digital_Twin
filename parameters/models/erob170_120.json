@@ -71,7 +71,7 @@
             1.06851,
             1.07168
           ],
-          "source": "erob170_120_v3_loaded244Nm_20261211_train_10k_40k_80k"
+          "source": "dual_encoder_speed_gain"
         }
       },
       "hms": {
@@ -347,130 +347,6 @@
         "power_scale_W": 25.0
       }
     },
-    "MIT": {
-      "predictor": {
-        "TPCfg": [
-          1,
-          0,
-          24,
-          102
-        ],
-        "TPPosPWL": [
-          158066767,
-          179982973,
-          179982973,
-          24098,
-          25266,
-          0,
-          149522127,
-          165197146,
-          192169130,
-          17138,
-          22860,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "TPNegPWL": [
-          148878139,
-          179330183,
-          179330183,
-          21253,
-          26073,
-          0,
-          155850082,
-          155850082,
-          156661383,
-          3451,
-          13632,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "TPVelNode": [
-          -139809,
-          -122333,
-          -104857,
-          -87381,
-          -69904,
-          -52428,
-          -34952,
-          -20971,
-          -10486,
-          -5243,
-          -2621,
-          -524,
-          524,
-          2621,
-          5243,
-          10486,
-          20971,
-          34952,
-          52428,
-          69904,
-          87381,
-          104857,
-          122333,
-          139809
-        ],
-        "TPBaseQ8": [
-          -54623,
-          -51692,
-          -48632,
-          -44362,
-          -38797,
-          -32830,
-          -22779,
-          -13605,
-          -6654,
-          -3454,
-          -1549,
-          -284,
-          154,
-          1444,
-          2959,
-          6565,
-          13357,
-          22520,
-          32918,
-          38931,
-          44572,
-          48930,
-          51989,
-          54712
-        ],
-        "TPKGainQ16": [
-          75016,
-          75016,
-          75016,
-          74410,
-          73182,
-          71501,
-          69367,
-          67334,
-          65619,
-          64701,
-          64226,
-          63839,
-          63983,
-          64337,
-          64772,
-          65612,
-          67182,
-          69042,
-          70995,
-          72533,
-          73657,
-          74211,
-          74211,
-          74211
-        ]
-      }
-    },
     "thermal_compensation_candidate": {
       "status": "candidate",
       "enable": false,
@@ -478,56 +354,5 @@
       "gamma_eta_per_K": 0.022,
       "alpha_kt_per_K": -0.0011
     }
-  },
-  "parameter_policy": {
-    "rheology_damping": "谐波润滑脂阻尼按高速输入端（Bm / fric.m.low_speed_boost）与低速输出端（Bl / fric.l.low_speed_boost）双端建模。",
-    "backlash": "user_fixed_total_gap_5_arcsec_20261104"
-  },
-  "identification_noload_20261210": {
-    "date": "2026-12-10",
-    "status": "superseded_by_unified_v13_20261211",
-    "hardware_version": "V3",
-    "can_id": 1,
-    "zeIdentity_4": 161029090,
-    "vbus_measured_V": 47.534,
-    "temperature_range_C": [
-      26.0,
-      27.0
-    ],
-    "run_dir": "06_experiments/runs/erob170_120_v3_noload_20261210",
-    "delta_zero_fullrev_assembly_bias_rad": -3.54383086,
-    "delta_zero_1k_rad": -3.54383212,
-    "speed_deformation_total_s": 0.0018731,
-    "ic_mu_filt6_chip_scale_vs_nominal_fig34": 0.9617,
-    "jm_over_kt_invariant": 0.00761364,
-    "stiffness_policy": "board_TP_4to2_avg_initial_prior_20261210",
-    "not_identified_under_noload": [
-      "phys.current_to_torque_gain_scale (retained 1.0; only Jm/Kt and tau_fric/Kt observable unloaded)",
-      "trans.spring asym_pwl3 low-torque check & speed_gain (seeded from live board TPPosPWL/TPNegPWL 4->2 avg; awaiting loaded calibration)",
-      "order2_mesh_energy rest_error_abs_sin/cos_rad_per_Nm & stiffness_mod_depth/phase_rad",
-      "trans.hms high-torque branches & harmonic_mechanics (relaxation_branches, compliance_modes, mesh_quadrant_loss)",
-      "independent separation of output_viscous Bl from iC-MU FILT6 chip delay scale under fixed FILT6/6"
-    ]
-  },
-  "identification_loaded_20261211": {
-    "date": "2026-12-11",
-    "status": "formal_unified_v13_synced_20261211",
-    "load_reference_cad": {
-      "TauG_Nm": 243.626,
-      "J_ext_kg_m2": 14.626945,
-      "mass_kg": 45.4802,
-      "com_radius_m": 0.546236,
-      "outer_rod_radius_m": 0.605817
-    },
-    "delta_zero_fullrev_noload_rad": -3.54383086,
-    "gravity_phase_theta_g0_rad": 5.099733,
-    "gravity_pos_peak_deg": 22.193,
-    "stiffness_policy": "board_TP_4to2_prior_high_torque_k3_locked_low_torque_revised_20261211",
-    "run_dir": "06_experiments/runs/erob170_120_v3_loaded244Nm_20261211",
-    "not_identified": [
-      "independent separation of output_viscous Bl from iC-MU FILT6 chip scale under fixed FILT6/6",
-      "independent separation of cantilever test-fixture bending compliance from internal flexspline compliance_modes",
-      "thermal drift coefficients (data collected in narrow 25-32 C window; thermal_compensation_candidate kept disabled)"
-    ]
   }
 }

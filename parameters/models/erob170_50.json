@@ -85,7 +85,7 @@
             1.06576,
             1.06555
           ],
-          "source": "110-120V6_20260924_100Nm_gravity_positive_dual_encoder_torque_span"
+          "source": "dual_encoder_speed_gain"
         }
       },
       "hms": {
@@ -295,61 +295,5 @@
     "harmonic_mechanics": {
       "enable": false
     }
-  },
-  "parameter_policy": {
-    "rheology_damping": "谐波润滑脂阻尼按高速输入端（Bm / fric.m.low_speed_boost）与低速输出端（Bl / fric.l.low_speed_boost）双端建模。",
-    "backlash": "user_fixed_total_gap_5_arcsec_20261104"
-  },
-  "cross_ratio_base_transfer": {
-    "date": "2026-12-11",
-    "status": "base_motor_and_output_bearing_transferred_pending_ratio_specific_calibration",
-    "source_model_id": "erob170_120",
-    "source_parameter_set_version": 13,
-    "ratio_placeholder_fixed": {
-      "from": [
-        120,
-        121
-      ],
-      "to": [
-        50,
-        51
-      ]
-    },
-    "transferred_fields": [
-      "parameters.phys.R",
-      "parameters.phys.L",
-      "parameters.phys.current_to_torque_gain_scale",
-      "parameters.phys.Jm",
-      "parameters.phys.Jl",
-      "parameters.phys.Bl",
-      "parameters.fric.l.Tc",
-      "parameters.fric.l.Ts",
-      "parameters.fric.l.w_eps",
-      "parameters.fric.l.low_speed_boost",
-      "parameters.fric.l.low_speed_ws",
-      "parameters.fric.l.low_speed_p",
-      "parameters.fric.l.low_speed_w_eps",
-      "parameters.enc.encoder_filter"
-    ],
-    "pending_ratio_specific_fields": [
-      "parameters.phys.Bm",
-      "parameters.fric.m.Tc",
-      "parameters.fric.m.Ts",
-      "parameters.fric.m.low_speed_boost",
-      "parameters.trans.spring.k1_positive",
-      "parameters.trans.spring.k1_negative",
-      "parameters.trans.spring.k2_positive",
-      "parameters.trans.spring.k2_negative",
-      "parameters.trans.spring.k3_positive",
-      "parameters.trans.spring.k3_negative",
-      "parameters.trans.spring.h1_positive",
-      "parameters.trans.spring.h2_positive",
-      "parameters.trans.spring.h1_negative",
-      "parameters.trans.spring.h2_negative",
-      "parameters.trans.spring.speed_gain (ratio-specific)",
-      "parameters.harmonic_mechanics (mesh_quadrant_loss / relaxation / compliance)",
-      "parameters.trans.hms (ratio-specific)",
-      "parameters.order2_mesh_energy (unit/ratio-specific)"
-    ]
   }
 }
