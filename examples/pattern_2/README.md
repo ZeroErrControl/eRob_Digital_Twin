@@ -4,7 +4,7 @@ Continuous line-art version composed of 35 strokes covering approximately `144.0
 
 ![Target vs. Digital Twin Prediction](preview.png)
 
-Planned from [target.npz](target.npz) at 800 Hz (`22,401` synchronous six-axis groups in [command.npz](command.npz)). This example demonstrates offline trajectory planning, optimization, and closed-loop replay; production hardware deployment should use synchronized `CANopen` or `EtherCAT` CSP cycles ([Multi-Axis CSP Guide](../../communication/README.md#multi-axis-csp-for-production-modules)). Tick-by-tick 20 kHz simulation ink RMS is `0.0553 mm` planar / `0.1047 mm` normal (`0.0556 / 0.1047 mm` at 800 Hz command groups; max peak torque utilization on J3 at `97.4%`). Run `python examples/run_examples.py` from the repository root ([Full Example Guide](../README.md)).
+Planned from [target.npz](target.npz) at 800 Hz (`22,401` synchronous six-axis groups in [command.npz](command.npz)). This example demonstrates offline trajectory planning, optimization, and closed-loop replay; production hardware deployment should use synchronized `CANopen` or `EtherCAT` CSP cycles ([Multi-Axis CSP Guide](../../communication/README.md#multi-axis-csp-on-production-modules)). Tick-by-tick 20 kHz simulation ink RMS is `0.0553 mm` planar / `0.1047 mm` normal (`0.0556 / 0.1047 mm` at 800 Hz command groups; max peak torque utilization on J3 at `97.4%`). Run `python examples/run_examples.py` from the repository root ([Full Example Guide](../README.md)).
 
 ## On-Paper Real-Hardware 3-Channel Validation (2026-12-08)
 

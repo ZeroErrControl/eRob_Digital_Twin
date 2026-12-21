@@ -1,11 +1,9 @@
 # ZeroErr eRob Digital Twin — NVIDIA Isaac Sim Extension (`zeroerr.erob.twin`)
 
-[中文说明](README_zh.md)
-
 This extension couples the open-source **20 kHz closed-loop `eRob110-120 V6` digital twin solver** (`engine/` + `parameters/` in this repository) directly to the unmodified public **SimReady OpenUSD 3D asset** (`1.0.2_00`) hosted on Hugging Face ([`zeroerr/simready-erob`](https://huggingface.co/datasets/zeroerr/simready-erob)) inside **NVIDIA Isaac Sim** (verified on Isaac Sim 5.1 & 6.1).
 
 > **Coming from NVIDIA SimReady Central?**
-> - If you already downloaded `erob110i_v6_brake_joint` from [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) / Hugging Face, jump straight to Step 2 with `--model-dir <your-downloaded-folder>`.
+> - If you already downloaded `erob110i_v6_brake_joint` from [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) / Hugging Face, prepare the solver in Step 1, then use Step 2 with `--model-dir <your-downloaded-folder>`.
 > - Starting fresh from GitHub? Run `python setup_runtime.py --fetch-hf-model` in Step 2 to anonymously pull and SHA-256 verify the exact `1.0.2_00` USD asset automatically. For basic 3D assembly & clearance checks (Path A), see [../Isaac-Sim-110.md](../Isaac-Sim-110.md).
 
 ## Key Features
@@ -29,9 +27,9 @@ Before releasing this extension, we validated the unmodified open-source `erob11
 
 | Bench Run (500 Hz EtherCAT) | Position RMS (HW vs Plugin) | Velocity RMS | Full-Run `Iq` `R²` (`r`) | Moving `Iq` `R²` / MAE | Peak `Iq` (HW vs Plugin) |
 |---|---:|---:|---:|---:|---:|
-| **Run 1**: `10°/s · 10°/s²`, full `180°` 4-quadrant (`±100 N·m`) | `0.0075°` | `0.21°/s` | **`0.9963`** (`0.9982`) | **`0.9981`** / `0.21 A` | `11.53 A` vs `11.35 A` (`1.5%`) |
-| **Run 2**: `20°/s · 30°/s²`, `±60°` dynamic swing through `0°` | `0.0121°` | `0.36°/s` | **`0.9963`** (`0.9982`) | **`0.9962`** / `0.25 A` | `9.72 A` vs `10.00 A` (`2.9%`) |
-| **Run 3**: `30°/s · 60°/s²`, `±45°` inertial accel/decel | `0.0191°` | `0.35°/s` | **`0.9916`** (`0.9962`) | **`0.9943`** / `0.25 A` | `8.18 A` vs `8.25 A` (`0.9%`) |
+| **Run 1**: `10°/s · 10°/s²`, full `180°` 4-quadrant (`±100 N·m`) | `0.0075°` | `0.21°/s` | **`0.9963`** (`0.9982`) | **`0.9981`** / `0.21 A` | `11.525 A` vs `11.35 A` (`1.5%`) |
+| **Run 2**: `20°/s · 30°/s²`, `±60°` dynamic swing through `0°` | `0.0121°` | `0.36°/s` | **`0.9963`** (`0.9982`) | **`0.9962`** / `0.25 A` | `9.725 A` vs `10.00 A` (`2.9%`) |
+| **Run 3**: `30°/s · 60°/s²`, `±45°` inertial accel/decel | `0.0191°` | `0.35°/s` | **`0.9916`** (`0.9962`) | **`0.9943`** / `0.25 A` | `8.175 A` vs `8.25 A` (`0.9%`) |
 
 **Reproduce locally from raw 500 Hz hardware measurements** (pure hardware arrays, `558 KB`, zero simulated arrays):
 - Pure measurement dataset: [`validation/real_100nm_bench_500hz.npz`](validation/real_100nm_bench_500hz.npz)
@@ -43,20 +41,20 @@ Before releasing this extension, we validated the unmodified open-source `erob11
 
 ---
 
+Recorded peaks above are shown to three decimal places. The replay script rounds the stored floating-point samples to two places (11.52, 9.73 and 8.18 A). All three tests use the same actuator profile and fixture.
+
 ## Quick Start (3 Steps)
 
 ### 1. Prepare a Python environment for the 20 kHz solver
 
 From the repository root (`eRob_Digital_Twin`):
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
+On Linux, use `source .venv/bin/activate` in place of the PowerShell activation command.
 
-pip install numpy scipy numba
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install numpy scipy numba
 ```
 
 ### 2. Fetch the public Hugging Face `1.0.2_00` USD model & run the 19-case parity self-test
@@ -67,13 +65,12 @@ python setup_runtime.py --fetch-hf-model
 ```
 
 - **No Hugging Face login required**: anonymously downloads `erob110i_v6_brake_joint.usdc` and the 6 PBR textures (`12.7 MB` total) from [`zeroerr/simready-erob`](https://huggingface.co/datasets/zeroerr/simready-erob) (`1e4a71df...`) and verifies every file's SHA-256 checksum.
-- **Behind a mirror / mainland China**: pass `--hf-endpoint https://hf-mirror.com` (or set `HF_ENDPOINT`).
 - **Offline / already downloaded**: pass `--model-dir /path/to/erob110i_v6_brake_joint` instead of `--fetch-hf-model`.
-- Writes `runtime_config.json` and runs `runtime/worker.py --self-test` across **19 parity cases** (Position / Velocity / Current × static, sinusoidal gravity, added inertia + `100 N·m` smooth ramp) — expecting `"ok": true` and `0.0` parity error.
+- Writes `runtime_config.json` and runs `runtime/worker.py --self-test` across **19 parity cases** (Position / Velocity / Current × static, sinusoidal gravity, added inertia + `100 N·m` smooth ramp) — expecting `"ok": true` with errors within the self-test tolerance.
 
 ### 3. Launch in NVIDIA Isaac Sim
 
-Use **Isaac Sim's own Python launcher** (`python.bat` / `python.sh` from a standalone install, or the `python` executable inside your pip-installed Isaac Sim 5.1 / 6.1 environment):
+Open a separate terminal in `eRob_Digital_Twin/isaac_sim_extension`. Use **Isaac Sim's own Python launcher** (`python.bat` / `python.sh` from a standalone install, or the `python` executable inside your pip-installed Isaac Sim 5.1 / 6.1 environment):
 
 ```bash
 # Horizontal bench with gravity counterweight scene (recommended)
@@ -86,7 +83,7 @@ python open_in_isaac.py
 python open_in_isaac.py --flange
 ```
 
-> **Tip for pip-installed Isaac Sim (5.1 / 6.1)**: On first launch, set `OMNI_KIT_ACCEPT_EULA=YES` in your environment so Kit does not block waiting for interactive EULA input (PowerShell: `$env:OMNI_KIT_ACCEPT_EULA = "YES"`).
+> Run the Isaac Sim launcher from its own environment. Review the NVIDIA license terms on first use and follow the prompts if you accept them.
 
 Inside Isaac Sim:
 1. Wait for the **ZeroErr eRob Digital Twin** panel status to change to `Ready. Press Play to run ZeroErr eRob Digital Twin.` (the first run compiles Numba kernels once and caches them in `.cache/numba`).
@@ -99,7 +96,7 @@ Inside Isaac Sim:
 
 ```text
 isaac_sim_extension/
-├── setup_runtime.py                  # Fetches & SHA-256 verifies HF 1.0.2 USD, writes runtime_config.json, runs self-test
+├── setup_runtime.py                  # Fetches & SHA-256 verifies HF 1.0.2_00 USD, writes runtime_config.json, runs self-test
 ├── open_in_isaac.py                  # Launches Isaac Sim with --ext-folder and opens a demo stage
 ├── runtime/
 │   └── worker.py                     # 20 kHz out-of-process closed-loop TwinModel solver & 19-case parity self-test
@@ -111,7 +108,7 @@ isaac_sim_extension/
 │       ├── model_clock.py            # Timeline-to-20 kHz deterministic step scheduler
 │       └── worker_client.py          # Non-blocking JSON-stdio subprocess client
 ├── model/
-│   ├── eRob110I_V6.usda              # Non-destructive USD wrapper around HF 1.0.2 erob110i_v6_brake_joint.usdc
+│   ├── eRob110I_V6.usda              # Non-destructive USD wrapper around HF 1.0.2_00 erob110i_v6_brake_joint.usdc
 │   └── studio.usda                   # Stage lighting
 ├── examples/
 │   ├── horizontal_payload.usda       # Horizontal shaft + gravity pendulum payload demo

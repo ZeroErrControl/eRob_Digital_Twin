@@ -19,7 +19,7 @@ All single-joint models and six-axis arm examples share one unified physics arch
 
 The remaining 35 parameter files have pending physical parameters (see [knowledge/MODEL_PARAMETER_GAPS.md](knowledge/MODEL_PARAMETER_GAPS.md) and [CAPABILITIES.md](CAPABILITIES.md)) and will be populated incrementally as calibration progresses.
 
-> Looking to assemble and simulate **eRob110I V6** in **NVIDIA Isaac Sim**? Follow **[Isaac-Sim-110.md](Isaac-Sim-110.md)** for **Path A** (3D assembly & clearance check via **[Hugging Face SimReady 1.0.2](https://huggingface.co/datasets/zeroerr/simready-erob)**) and **Path B** (**[Open-Source Isaac Sim 20 kHz Closed-Loop Extension](isaac_sim_extension/README.md)**, verified on `100 N·m` real hardware to `R² = 0.9963`).
+> **Using an eRob110I V6 in Isaac Sim?** [Choose an OpenUSD asset on Hugging Face](https://huggingface.co/datasets/zeroerr/simready-erob) to check fit or rotate the flange. For a loaded simulation, follow the [Isaac Sim guide](Isaac-Sim-110.md) and install the [20 kHz extension](isaac_sim_extension/README.md).
 
 ---
 
@@ -139,20 +139,10 @@ python calibration/erob142_120_v4/calibrate_unified.py --verify-only
 
 ## Using eRob110I V6 in NVIDIA SimReady & Isaac Sim
 
-Customers integrating ZeroErr actuators into **NVIDIA Isaac Sim** can follow a seamless two-path workflow starting directly from **NVIDIA SimReady Central**:
+1. **Path A · Fit and motion.** Open [ZeroErr in SimReady Central](https://nvidia-simready-central.hf.space/?lib=zeroerr) or search for `robot joint actuator`. For flange motion, choose **`erob110i_v6_brake_joint.usdc`** with **1 moving part**. Fix `housing` to the base and attach the load to `output`. Use the rigid version for a single-body assembly. [Download both assets and the separate fixed-base example](https://huggingface.co/datasets/zeroerr/simready-erob) · [Asset tests](https://huggingface.co/datasets/zeroerr/simready-erob/blob/main/TEST_RESULTS.md).
+2. **Path B · Loaded simulation.** Follow the [Isaac Sim guide](Isaac-Sim-110.md) to connect the same articulated `1.0.2_00` asset to the 20 kHz `erob110_120_v6` solver. Enter the mass, center of mass and added inertia of your fixture. The extension estimates shaft motion, current, torque and efficiency.
 
-1. **Path A — Free Public OpenUSD SimReady Assets (3D Assembly & Clearance Check, CC BY 4.0):**
-   - Search `robot joint actuator` on [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) and look for **ZeroErr**, or download revision **1.0.2** directly from [ZeroErr Hugging Face (`zeroerr/simready-erob`)](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) (includes both rigid and articulated USD models, hardware-matched finish/markings, and `examples/flange_check.usda`).
-   - Both assets pass Isaac Sim 6.1 PhysX and Newton benchmarks. See **[Isaac-Sim-110.md](Isaac-Sim-110.md)** and **[1.0.2 Test Results](https://huggingface.co/datasets/zeroerr/simready-erob/blob/1e4a71dfe69e616565cc35d309d5a5657013d998/TEST_RESULTS.md)**.
-2. **Path B — Open-Source Isaac Sim 20 kHz Closed-Loop Extension ([`isaac_sim_extension/`](isaac_sim_extension/README.md), Apache-2.0):**
-   - Couples this repository's 20 kHz closed-loop `eRob110-120 V6` solver (`Position / Velocity / Current`, nonlinear harmonic friction, gravity torque, rigid payload inertia, and live `Iq` / torque / `Avg Eff` telemetry) directly to the unmodified Hugging Face `1.0.2_00` USD asset.
-   - **3-command setup** (anonymous HF download or `--model-dir` pointing to an already-downloaded SimReady Central folder):
-     ```bash
-     python -m venv .venv && pip install numpy scipy numba
-     cd isaac_sim_extension && python setup_runtime.py --fetch-hf-model
-     python open_in_isaac.py --payload   # using Isaac Sim's Python launcher
-     ```
-   - **Real-hardware `100 N·m` loaded validation (zero tuning, 500 Hz EtherCAT, `5×4 kg` CAD `J = 4.4923 kg·m²`):** across `10°/s` full `180°` 4-quadrant, `20°/s ±60°`, and `30°/s · 60°/s² ±45°` bench runs, achieved **position RMS `0.0075°–0.0191°`**, **moving `Iq` `R² = 0.9943–0.9981` (`MAE = 0.21–0.25 A`)**, and **peak current error `0.9%–2.9%`**. See **[isaac_sim_extension/README.md](isaac_sim_extension/README.md)** and **[Isaac-Sim-110.md](Isaac-Sim-110.md#4-path-b--high-fidelity-20-khz-closed-loop-simulation-in-isaac-sim)**. [Contact ZeroErr for custom payload evaluation or sample inquiries](https://zeroerr.cn/inquiry/)
+The 3D appearance follows the `eRob110H120I-BHS-18ET`. The [published 100 N·m bench comparison](isaac_sim_extension/README.md) covers an `eRob110H120I-BHM-18ET`, three specific trajectories and a fixture with five 4 kg plates. Replaying the 500 Hz EtherCAT recordings gives position RMS errors of **0.0075° to 0.0191°** and moving-current R² values of **0.9943 to 0.9981**. These results describe that fixture and solver. The standalone USD uses a generic drive.
 
 ---
 
@@ -164,8 +154,8 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 |---|---|
 | [README.md](README.md) | Main repository guide |
 | [CAPABILITIES.md](CAPABILITIES.md) | Feature scope, model coverage, and pending items |
-| [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | End-to-end NVIDIA SimReady Central → Isaac Sim guides (Path A assembly & Path B closed-loop plugin) |
-| [isaac_sim_extension/](isaac_sim_extension/README.md) | Open-source NVIDIA Isaac Sim extension (`zeroerr.erob.twin`) coupling HF `1.0.2` USD to the 20 kHz solver + `100 N·m` validation chart |
+| [Isaac-Sim-110.md](Isaac-Sim-110.md) | End-to-end NVIDIA SimReady Central → Isaac Sim guides (Path A assembly & Path B closed-loop plugin) |
+| [isaac_sim_extension/](isaac_sim_extension/README.md) | Open-source NVIDIA Isaac Sim extension (`zeroerr.erob.twin`) coupling HF `1.0.2_00` USD to the 20 kHz solver + `100 N·m` validation chart |
 | [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI |
 | [engine/](engine/MODEL_ARCHITECTURE.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
 | [parameters/](parameters/models) | 44 actuator model parameter files (9 calibrated & runnable, 35 pending) and installed-axis mapping layer |

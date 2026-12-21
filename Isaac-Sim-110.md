@@ -1,21 +1,24 @@
 # Using ZeroErr eRob110I V6 in NVIDIA Isaac Sim
 
-**English** | **[简体中文](Isaac-Sim-110_zh.md)**
+Choose the workflow that matches your experiment.
 
-If you are designing a robot wrist or arm assembly in **NVIDIA Isaac Sim**, this guide takes you seamlessly from **NVIDIA SimReady Central** through two paths:
+- **Path A · Fit and motion.** Use the OpenUSD model to check mounting space and rotate the output flange. Sections 1–3 use the generic joint drive.
+- **Path B · Loaded response.** [Section 4](#4-path-b--high-fidelity-20-khz-closed-loop-simulation-in-isaac-sim) connects the same articulated asset to the [20 kHz extension](isaac_sim_extension/README.md) for gravity, inertia, friction, current and efficiency estimates.
 
-- **Path A (Sections 1–3):** Download the public **SimReady OpenUSD asset (revision `1.0.2`)** for the 120:1 `eRob110I V6` brake actuator to verify 3D mounting, cable clearances, and basic flange rotation.
-- **Path B (Section 4):** Couple that exact unmodified `1.0.2` USD asset to our open-source **20 kHz closed-loop `eRob110-120 V6` Isaac Sim extension** ([`isaac_sim_extension/`](isaac_sim_extension/README.md)) to simulate real payload gravity, rigid inertia, nonlinear harmonic friction, `Iq` current, and electromechanical efficiency (`Avg Eff`).
+For the offline workbench or six-axis Newton examples, see the [project home](README.md).
 
-For offline desktop curves or six-axis Newton trajectory examples, return to the **[Repository Home](README.md)**.
+## 1. Find & Download Revision 1.0.2_00
 
-## 1. Find & Download Revision 1.0.2
+Open [ZeroErr in NVIDIA SimReady Central](https://nvidia-simready-central.hf.space/?lib=zeroerr). You can also search for `erob110i` or `robot joint actuator` and filter by **ZeroErr**. Both entries represent the same 120:1 actuator with a brake.
 
-Search for `robot joint actuator` on **[NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central)** and verify the publisher **ZeroErr** and asset name **`erob110i_v6_brake_joint`** (you can also filter by vendor `ZeroErr`). Check the downloaded revision. The registry and the download link can update at different times. To use the latest hardware-matched finish, connector-cover markings, and fixed-housing flange-check example directly, download pinned revision **1.0.2** from ZeroErr's Hugging Face repository:
+| Choose | Filename | Central details |
+|---|---|---|
+| [Articulated](https://huggingface.co/datasets/zeroerr/simready-erob/tree/main/erob110i_v6_brake_joint) for flange rotation and Path B | `erob110i_v6_brake_joint.usdc` | 1 moving part, 2 rigid bodies |
+| [Rigid](https://huggingface.co/datasets/zeroerr/simready-erob/tree/main/erob110i_v6_brake) for a single rigid body or an assembly with its own joint | `erob110i_v6_brake.usdc` | 0 joints, 1 rigid body |
 
-- [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) · [ZeroErr 1.0.2 Files on Hugging Face](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998) · [NVIDIA Registry List](https://github.com/NVIDIA-Omniverse/simready-central/blob/main/submissions/zeroerr/simready-erob)
+Use **Download** and extract the entire ZIP. Keep the texture folders next to the USD entry file. Check that `com.nvidia.simready.packaging.json` identifies **`1.0.2_00`**.
 
-With Python and `huggingface_hub` installed, run the following snippet to keep the folder and texture structure intact:
+**For the fixed-base example in Section 2**, download both the articulated asset and its companion scene. The scene is separate from the single-asset ZIP. Run `python -m pip install huggingface_hub` and then use this Python snippet for the [ZeroErr dataset](https://huggingface.co/datasets/zeroerr/simready-erob).
 
 ```python
 from huggingface_hub import snapshot_download
@@ -32,26 +35,24 @@ snapshot_download(
 )
 ```
 
-The articulated asset supports both clearance checks and flange rotation. If your robot model already defines the joint separately and you only need a single rigid body, ZeroErr also provides the **[Rigid Asset (`erob110i_v6_brake`)](https://huggingface.co/datasets/zeroerr/simready-erob/tree/1e4a71dfe69e616565cc35d309d5a5657013d998/erob110i_v6_brake)**.
-
 ## 2. Verify Forward & Reverse Flange Rotation
 
 In **Isaac Sim 6.1** with the **PhysX** backend, open `examples/flange_check.usda` from the downloaded folder and press **Play**. Watch the orange pointer on the output flange rotate from the blue zero mark to **+15°**. In the **Stage** panel, select `/World/Actuator/joints/revolute_joint` and change the angular drive **Target Position** to `-5` deg—the pointer rotates past zero in the opposite direction while the connector housing remains fixed.
 
 In Linux Isaac Sim 6.1 (PhysX, unloaded), this check measured **+14.961°** and **−4.985°** with a stationary housing. If running your own experiments with the **Newton** backend in Isaac Sim 6.1, press **Stop** before editing the target angle in the property panel (then press **Play**), or command the joint via the runtime API.
 
-- [1.0.2 Test Conditions & Results](https://huggingface.co/datasets/zeroerr/simready-erob/blob/1e4a71dfe69e616565cc35d309d5a5657013d998/TEST_RESULTS.md) · [NVIDIA Isaac Sim 6.1 Newton Physics Docs](https://docs.isaacsim.omniverse.nvidia.com/6.1.0/physics/newton_physics.html)
+- [1.0.2_00 Test Conditions & Results](https://huggingface.co/datasets/zeroerr/simready-erob/blob/main/TEST_RESULTS.md) · [NVIDIA Isaac Sim 6.1 Newton Physics Docs](https://docs.isaacsim.omniverse.nvidia.com/6.1.0/physics/newton_physics.html)
 
 ## 3. Mount into Your Robot Assembly
 
 1. Open your Isaac Sim stage and add a **USD Reference** to `erob110i_v6_brake_joint/simready_usd/erob110i_v6_brake_joint.usdc`. The reference origin sits at the center of the output-flange face, with local `+Z` pointing into the housing. Align mounting faces and axes against the mechanical drawing.
-2. Check clearances around the housing, connectors, and adjacent links. The visual center bore is preserved, while the simplified collision hull fills the center hole. Refer to official CAD/drawings for bolt fit, cable routing, and machining tolerances: [ZeroErr 2D/3D Drawings](https://zeroerr.cn/download/eRob.html).
+2. Check clearances around the housing, connectors, and adjacent links. The visual center bore is preserved, while the simplified collision hull fills the center hole. Refer to official CAD/drawings for bolt fit, cable routing, and machining tolerances: [ZeroErr 2D/3D Drawings](https://www.zeroerr.com/support/download).
 3. Fix `housing` to your test base (for single-axis tests) or to the parent robot link (for arm assemblies). Attach your massed payload or child link rigidly to `output`. If checking rotation direction visually, attach a lightweight visual marker under `output`.
 4. Confirm the root variant `brake` is set to default `released`. Under PhysX, command `joints/revolute_joint` to `5` deg and then `-5` deg. Looking straight at the output flange face, positive angles rotate counter-clockwise while the housing remains fixed relative to its parent link.
 
 ## 4. Path B — High-Fidelity 20 kHz Closed-Loop Simulation in Isaac Sim
 
-The public articulated USD asset (**1.0.2**) uses a generic OpenUSD position drive (with speed/torque caps and an approximate static-hold brake) and does not simulate the motor current loop, gearbox friction, backlash, or efficiency losses.
+The public articulated USD asset (**1.0.2_00**) uses a generic OpenUSD position drive (with speed/torque caps and an approximate static-hold brake) and does not simulate the motor current loop, gearbox friction, backlash, or efficiency losses.
 
 To unlock full **Position / Velocity / Current** closed-loop physics inside NVIDIA Isaac Sim using this repository's 20 kHz solver (`erob110_120_v6`), use our open-source extension **[`isaac_sim_extension/`](isaac_sim_extension/README.md)** (`zeroerr.erob.twin`, verified on Isaac Sim 5.1 & 6.1):
 
@@ -63,34 +64,35 @@ To unlock full **Position / Velocity / Current** closed-loop physics inside NVID
    cd eRob_Digital_Twin
    ```
 2. **Create a clean Python environment for the 20 kHz solver**:
-   ```bash
+   On Linux, replace the PowerShell activation command below with `source .venv/bin/activate`.
+   ```powershell
    python -m venv .venv
-   # Windows PowerShell: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
-   pip install numpy scipy numba
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install numpy scipy numba
    ```
-3. **Link the `1.0.2` USD model and run the 19-case parity self-test**:
+3. **Link the `1.0.2_00` USD model and run the 19-case parity self-test**:
    ```bash
    cd isaac_sim_extension
-   # Option 1 — Already downloaded erob110i_v6_brake_joint from SimReady Central / Section 1:
+   # Replace this example path with your extracted articulated asset directory.
    python setup_runtime.py --model-dir /path/to/zeroerr-erob110/erob110i_v6_brake_joint
-
-   # Option 2 — Or let setup_runtime.py anonymously fetch & SHA-256 verify 1.0.2 from Hugging Face:
-   python setup_runtime.py --fetch-hf-model
-   # (Mainland China mirror: add --hf-endpoint https://hf-mirror.com)
    ```
-   Wait for `"ok": true` across all 19 parity checks (`0.0` error across Position, Velocity, Current, and `100 N·m` smooth ramp).
-4. **Launch Isaac Sim with the extension enabled** (using Isaac Sim's own Python launcher; for pip-installed Isaac Sim 5.1/6.1 on first run, set `OMNI_KIT_ACCEPT_EULA=YES`):
+   Alternatively, let the script fetch the files from Hugging Face and verify their hashes. Run this from `isaac_sim_extension` in place of the `--model-dir` command.
+   ```bash
+   python setup_runtime.py --fetch-hf-model
+   ```
+   Check that the self-test reports `"ok": true` and all 19 cases pass within the numerical tolerance. This compares two solver paths, independent of hardware measurements.
+4. **Launch Isaac Sim with the extension enabled** in a new terminal opened in `eRob_Digital_Twin/isaac_sim_extension`. Use `python` from your Isaac Sim environment, or replace it with the path to Isaac Sim’s `python.bat` (Windows) or `python.sh` (Linux). Review the NVIDIA license terms before first use. If you accept them, follow the prompts in Isaac Sim.
    ```bash
    python open_in_isaac.py --payload
    ```
-5. **Run interactive loaded simulation**: Wait for the **ZeroErr eRob Digital Twin** panel to show `Ready`, choose **Control mode** (`Position / Velocity / Current`) and **Added inertia (`kg·m²`)** while stopped, press **Play**, and tune target commands, external resisting torque, or payload mass/COM live while reading real-time shaft/encoder angles, gravity torque, transmitted torque, `Iq`, and `Avg Eff`.
+5. **Run interactive loaded simulation**: Wait for the **ZeroErr eRob Digital Twin** panel to show `Ready`, choose **Control mode** (`Position / Velocity / Current`) and **Added inertia** (`kg·m²`) while stopped, press **Play**, and tune target commands, external resisting torque, or payload mass/COM live while reading real-time shaft/encoder angles, gravity torque, transmitted torque, `Iq`, and `Avg Eff`.
 
 ### Verified Accuracy Against Real `100 N·m` Bench Hardware (Zero Tuning)
 
 Directly inputting CAD mass/COM/inertia of a `5×4 kg` counterweight fixture (`J_add = 4.4923 kg·m²`, `99.90 N·m` horizontal gravity torque) into the unmodified `erob110_120_v6` solver matched live **500 Hz EtherCAT** recordings (`eRob110H120I-BHM-18ET`, `48.3 V`, `40–48 °C`) with:
 
 - **10°/s full 180° 4-quadrant sweep (`±100 N·m`):** Position RMS **`0.0075°`**, moving `Iq` **`R² = 0.9981`** (`MAE = 0.21 A`), peak error **`1.5%`**
-- **20°/s · 30°/s² (`±60°` continuous zero-crossing):** Position RMS **`0.0121°`**, `Iq` **`R² = 0.9963`** (`MAE = 0.25 A`), peak error **`2.9%`**
+- **20°/s · 30°/s² (`±60°` continuous zero-crossing):** Position RMS **`0.0121°`**, moving `Iq` **`R² = 0.9962`** (`MAE = 0.25 A`), peak error **`2.9%`**
 - **30°/s · 60°/s² (`±45°` inertial accel/decel):** Position RMS **`0.0191°`**, moving `Iq` **`R² = 0.9943`** (`MAE = 0.25 A`), peak error **`0.9%`**
 
-See full 6-panel validation curves, pure 500 Hz measurement dataset ([`real_100nm_bench_500hz.npz`](isaac_sim_extension/validation/real_100nm_bench_500hz.npz)), and one-command replay script ([`replay_100nm_validation.py`](isaac_sim_extension/validation/replay_100nm_validation.py)) in **[isaac_sim_extension/README.md](isaac_sim_extension/README.md)**. For offline multi-model curves (`eRob70`–`eRob142`), use `joint_workbench.pyw` on the [Repository Home](README.md), or contact ZeroErr for custom payload evaluation or samples: [Contact ZeroErr Support](https://zeroerr.cn/inquiry/).
+See full 6-panel validation curves, pure 500 Hz measurement dataset ([`real_100nm_bench_500hz.npz`](isaac_sim_extension/validation/real_100nm_bench_500hz.npz)), and one-command replay script ([`replay_100nm_validation.py`](isaac_sim_extension/validation/replay_100nm_validation.py)) in **[isaac_sim_extension/README.md](isaac_sim_extension/README.md)**. For offline multi-model curves (`eRob70`–`eRob170`), use `joint_workbench.pyw` on the [Repository Home](README.md), or visit [ZeroErr product support](https://www.zeroerr.com/rotary_actuators/erob110i).
