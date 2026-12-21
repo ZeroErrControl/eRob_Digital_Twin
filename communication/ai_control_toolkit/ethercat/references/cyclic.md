@@ -1,69 +1,69 @@
-# EtherCAT 有限周期样本：cyclic-run
+# EtherCAT Finite Cyclic Samples: `cyclic-run`
 
-适用版本：2026-10-30 cyclic 工程候选。这个入口在已有 EtherCAT owner 内逐帧更新单个从站，使用 CSP=8、CSV=9、CST=10。它不生成运动曲线；调用 AI 根据客户原提示词、已知设备单位和工况生成有限样本。SDK 不内置某台关节、测试幅度、次数或动作答案。
+Applies to: 2026-10-30 cyclic engineering candidate. This entry updates a single slave frame-by-frame inside an existing EtherCAT owner service using `CSP=8`, `CSV=9`, or `CST=10`. It does not generate motion trajectories; the calling agent generates finite sample arrays from the user's request, known device units, and scenario parameters. The SDK embeds no hardcoded joint parameters, test amplitudes, repeat counts, or motion presets.
 
-已有 `motion position/velocity/current` 仍是 PP1/PV3/PT4；已有 CANopen 程序不变。新入口不把 PP 当 CSP，也不把模式可设置当作设备已支持或精度已验收。原测试仍按同一对话、一项一条原提示词执行并记录。
+Existing `motion position/velocity/current` commands remain PP1 / PV3 / PT4, and existing CANopen scripts are untouched. This entry never treats PP as CSP, nor treats a settable mode as proof of hardware support or accuracy acceptance.
 
-## 输入
+## Inputs
 
 ```text
-python ethercat/scripts/zeroerr_ethercat.py --port <现有服务端口> --slave <从站>
-  cyclic-run --mode <csp|csv|cst> --trajectory <样本JSON文件> --after disable
-  --limit-count <相对起点的行程边界count> --max-step <外部样本相邻步长上限>
-  --stop-window <停稳位置极差count> --stop-speed-window <停稳实际速度count/s>
-  [--position-window <CSP终点误差count>] [--max-target <CSV或CST目标幅值上限>]
-  [--stop-seconds <连续停稳时间>] [--stop-timeout <停稳确认时限>]
-  [--max-cycle-ms <最大发送间隔>] [--total-timeout <整个作业最长时间>]
-  [--record-output <逐帧CSV>] [--output <结果JSON>]
+python ethercat/scripts/zeroerr_ethercat.py --port <existing_service_port> --slave <slave_index>
+  cyclic-run --mode <csp|csv|cst> --trajectory <samples.json> --after disable
+  --limit-count <travel_limit_from_start_count> --max-step <max_adjacent_sample_delta>
+  --stop-window <standstill_position_span_count> --stop-speed-window <standstill_speed_count_s>
+  [--position-window <csp_endpoint_error_count>] [--max-target <csv_or_cst_magnitude_cap>]
+  [--stop-seconds <continuous_standstill_s>] [--stop-timeout <standstill_timeout_s>]
+  [--max-cycle-ms <max_send_interval_ms>] [--total-timeout <max_total_job_s>]
+  [--record-output <per_frame.csv>] [--output <result.json>]
 ```
 
-以上换行只是展示；执行时组成一个命令。参数由 AI 从提示词及已知条件填写，客户无需逐项手填。缺少可验证的角度尺度时，不用默认每圈计数补成读数；明确保留未知，不能把 count 运行冒称原角度任务完成。
+Line breaks above are for readability only; execute as a single command. The agent populates parameters from the user prompt and verified conditions without asking the user to fill flags manually. When a verifiable angular scale is missing, never substitute a default counts-per-rev value; report the scale as unknown and do not pass off raw-count runs as completed angular tasks.
 
-JSON 对象结构是 `{"period_ms": 周期毫秒数, "samples": 有限数值数组}`。CSP 可另写 `"reference":"q0"`，省略也按 q0；本版不接受绝对 CSP 样本。
+The JSON trajectory object has the schema `{"period_ms": <period_in_ms>, "samples": [<finite_numbers>]}`. CSP may additionally include `"reference": "q0"` (defaulting to `q0` if omitted); absolute CSP samples are not accepted in this version.
 
-| 模式 | samples 单位与首末要求 | 必要边界 |
+| Mode | Sample Units & Endpoint Requirements | Required Limits |
 |---|---|---|
-| CSP8 | 有符号整数 count 偏移，首样本0；基准为启动时实际反馈位置 | limit_count、max_step、position_window |
-| CSV9 | 有符号整数 count/s，首末均0 | limit_count、max_step、max_target |
-| CST10 | 有限 mA，可有小数，首末均0 | limit_count、max_step、max_target |
+| `CSP8` | Signed integer `count` offset, first sample `0`; referenced to actual feedback position at startup | `limit_count`, `max_step`, `position_window` |
+| `CSV9` | Signed integer `count/s`, first and last samples `0` | `limit_count`, `max_step`, `max_target` |
+| `CST10` | Finite `mA` (decimals allowed), first and last samples `0` | `limit_count`, `max_step`, `max_target` |
 
-`max_step`、`max_target` 使用表内外部单位，`limit_count` 始终为相对起点的实际位置行程。CST 启动前实读正的 RatedCurrent，按 `round(mA*1000/RatedCurrent)` 换为0x6071的 int16 目标；结果及CSV保留请求值、编码值和量化后有效值。无有效额定电流、编码溢出或量化后超过明确幅值时拒绝。CSP/CSV 检查 int32，q0 相加也检查溢出。
+`max_step` and `max_target` use the external units in the table above; `limit_count` is always the actual position excursion relative to the starting position. Before starting CST, the service reads a live positive `RatedCurrent` and converts each sample to an `int16` `0x6071` target via `round(mA * 1000 / RatedCurrent)`; both the JSON result and CSV retain the requested, encoded, and quantized effective values. Missing/invalid rated current, encoding overflow, or quantized values exceeding the explicit magnitude cap are rejected. CSP and CSV check `int32` bounds, including `q0 + sample` overflow checks.
 
-最多50,000样本；样本数×周期不超过600秒；整个作业的 `total_timeout` 默认600秒且不能超过600秒，含启动与收尾，临近截止会预留去使能确认时间。长轨迹须留足启动/停稳预算。CLI样本文件最多8MiB。这些是SDK资源边界，不是电机额定能力。
+Resource bounds: maximum 50,000 samples; `len(samples) × period` ≤ 600 s; `total_timeout` defaults to 600 s and cannot exceed 600 s (covering startup and shutdown, reserving disable-confirmation margin near the deadline — long trajectories must budget for startup and standstill); CLI trajectory files ≤ 8 MiB. These are SDK resource bounds, not motor ratings.
 
-样本周期必须匹配当前 owner（比较秒值的绝对容差1e-12），不重新配置周期、sync 或0x60C2。`max_cycle_ms` 默认 `max(5*period_ms,100ms)`，调用方显式覆盖不能小于 owner 周期。每个实际发送帧最多消费一个样本；正常 Windows 时序波动会记录，超出明确间隔才失败，不追赶补发。没有默认或必填的运行期跟随误差切断；最大跟随差仅作诊断。
+Sample period must match the current owner's cycle period (comparing seconds within absolute tolerance `1e-12`) without reconfiguring cycle period, sync mode, or `0x60C2`. `max_cycle_ms` defaults to `max(5 * period_ms, 100 ms)`, and explicit overrides cannot be smaller than the owner period. Each actual transmit frame consumes at most one sample; normal Windows timing jitter is logged, failing only when an interval exceeds the explicit cap without issuing catch-up bursts. There is no default or mandatory runtime following-error trip; maximum following error is logged as diagnostic data only.
 
-## 启动与结束
+## Startup & Shutdown
 
-启动前检查0x6502对应支持位、适用的前馈偏移为零、所有样本及输出路径。CSP/CSV均要求0x60B1速度偏移和0x60B2力矩偏移为零；CST要求0x60B2为零，拒绝隐式叠加。该检查会读取SDO，故拒绝其他运动作业、现有采集或其他仍使能轴；原从站输出不被修改。作业运行期间仅接受快照/结果查询及停止、去使能、取消、关闭，避免阻塞SDO打断周期。
+Pre-start validation checks the corresponding support bit in `0x6502`, verifies applicable feedforward offsets are zero, and validates all samples and output paths. Both CSP and CSV require velocity offset `0x60B1 == 0` and torque offset `0x60B2 == 0`; CST requires `0x60B2 == 0` to prevent implicit offset superposition. Because these checks issue SDO reads, `cyclic-run` rejects concurrent motion jobs, active captures, or other still-enabled axes without altering other slaves' outputs. While running, only snapshot/result queries and stop, disable, cancel, or close requests are accepted so blocking SDOs cannot disrupt the cycle.
 
-目标轴先撤销使能并以新鲜PDO确认停稳，再以实际Pos预置目标。q0与发送使能前的安全种子来自同一有效反馈帧，保留帧号；不用遗留TargetPosition。沿6→7→15和既有等待时序启动；首样本前再核对当前Pos/实际速度位于明确静止窗口。即便已处于同一模式，也不跳过这些步骤。
+The target axis is first disabled and confirmed stationary via fresh PDO feedback, then pre-seeded with its actual `Pos`. `q0` and the pre-enable safety seed come from the same valid feedback frame (preserving the frame counter) — legacy `TargetPosition` is never reused. Startup follows `6 → 7 → 15` with existing wait timings; before consuming sample 0, current `Pos` and actual velocity are re-verified inside the explicit standstill window. None of these steps are skipped even if the slave is already in the target mode.
 
-正常末段：CSP保持末位置并检查终点误差；CSV保持零速度；CST保持零电流。三者均以连续位置极差和每帧实际速度确认停稳，再发送控制字0并核对新鲜去使能状态，随后再观察停稳窗口。CST零电流不保证制动；持续滑动则失败，不把卸载、去使能或抱紧混为一谈。
+Normal termination: CSP holds the final position and checks endpoint error; CSV holds zero velocity; CST holds zero current. All three confirm standstill using continuous position span and per-frame actual velocity, then send Controlword `0`, confirm fresh disabled status, and observe the standstill window again. Note that zero current in CST does not guarantee mechanical braking; continued coasting fails the run — unloading, disabling, and holding are never conflated.
 
-首个无效/截短PDO、模式错配、故障、超时、行程越界或取消都会停止消费样本、清速度/力矩目标并发送控制字0，有界确认去使能和停稳。不依赖PP握手或Halt。`job-cancel`、`stop`、`disable`、`close`、请求遗弃与owner退出均封住后续样本。停止失败仍保持撤销输出，不自动重新使能。无法通信时只报告发送尝试与未确认状态。
+The first invalid or truncated PDO, mode mismatch, fault, timeout, travel-limit exceedance, or cancellation stops sample consumption, clears velocity/torque targets, sends Controlword `0`, and performs bounded confirmation of disable and standstill without relying on PP handshakes or Halt. `job-cancel`, `stop`, `disable`, `close`, request abandonment, and owner exit all seal off subsequent samples. Even if stop confirmation fails, output remains revoked and the drive is never auto-re-enabled. On communication loss, only send attempts and unconfirmed status are reported.
 
-## Python 与记录
+## Python API & Recording
 
 ```python
 from ethercat_runtime import Client
 
-# trajectory、limits 由调用程序根据已确认任务和单位准备；与CLI使用同一校验。
+# Prepare trajectory and limits from verified task requirements and units; same validation as CLI.
 result = Client(port=existing_port).run_job(
     "cyclic-run", slave=slave, mode=mode, after="disable",
     trajectory=trajectory, record_output=csv_path, **limits)
 ```
 
-仍使用 `job-result`、`job-cancel` 与 `Client.run_job` 的轮询/中断机制。启动应答给出 `max_duration_s`；启动应答丢失、还不知道job_id时，客户端向明确从站发送 `disable`，不把Halt当作周期模式的可靠停止。
+Uses the existing `job-result`, `job-cancel`, and `Client.run_job` polling/interrupt mechanisms. The launch reply includes `max_duration_s`; if the launch reply is lost before `job_id` is known, the client sends `disable` to the specified slave instead of relying on Halt for cyclic modes.
 
-结果中的 `samples_sent` 只计 `send_processdata` 实际返回后的样本；`samples_valid` 是这些发送帧对应收到完整有效反馈的数量，不证明驱动已经执行目标。`frames_valid` 还包括准备和收尾帧。录制固定逐帧，保留全部原始PDO字段和输出，另有 `cyclic_sample_index`、`target_input`、`target_encoded`、`target_effective`、`feedback_valid` 和发送时间，样本行数可与结果对账。
+In results, `samples_sent` counts only samples for which `send_processdata` actually returned; `samples_valid` counts how many of those transmit frames received complete, valid feedback (which does not prove the drive executed the target). `frames_valid` additionally includes preparation and shutdown frames. Recording is strictly per-frame, retaining all raw PDO fields and outputs plus `cyclic_sample_index`, `target_input`, `target_encoded`, `target_effective`, `feedback_valid`, and transmit timestamps so sample rows reconcile directly against the summary.
 
-每帧在发送前冻结输出副本。`output_sent=true` 表示本机发送调用已成功返回；之后接收失败或为下一帧清零，不改变这帧记录的目标与控制字。发送调用本身失败时 `output_sent=false`，这帧的发送目标字段为空；这表示未获发送成功确认，不能据此保证总线上没有任何输出。
+Each frame freezes a copy of its output before transmission. `output_sent=true` indicates the local transmit call returned successfully; subsequent receive failures or zeroing for the next frame never alter that frame's recorded target or controlword. If the transmit call itself fails, `output_sent=false` and that frame's transmitted target fields are blank — indicating transmit success was unconfirmed, not guaranteeing zero output appeared on the wire.
 
-`disable_sent` 表示主机实际发送过控制字0；`disable_confirmed` 表示有新鲜设备状态确认，`stopped` 是去使能后的连续位置/速度判据。无新鲜反馈用null或未确认；此前确认快照另存 `disable_confirmation`，不会冒充当前反馈。`halt_sent` 对新作业固定null。原失败不会因后续成功去使能而变成ok=true；CSV保存失败也使新作业失败。
+`disable_sent` indicates the host actually transmitted Controlword `0`; `disable_confirmed` indicates fresh device-status confirmation; `stopped` reports post-disable continuous position/velocity confirmation. Missing fresh feedback yields `null` or unconfirmed status; prior confirmation snapshots are stored separately under `disable_confirmation` so they never masquerade as live feedback. `halt_sent` is fixed to `null` for `cyclic-run`. An original failure is never overwritten to `ok=true` by a subsequent successful disable, and CSV save failure also marks the job failed.
 
-`disable`、`disable-all`、`close` 的 `ok` 根据最终去使能确认及所涉及周期作业的停稳结果计算，必要确认缺失时为false。`control_cleanup_confirmed` 单列控制收尾是否完整；`close` 的 `service_close_requested=true` 只说明服务关闭已请求，即使控制收尾未确认也会关闭，不表示关节已停稳。
+For `disable`, `disable-all`, and `close`, `ok` reflects both final disable confirmation and standstill results of any involved cyclic jobs (`false` if any required confirmation is missing). `control_cleanup_confirmed` separately reports whether control cleanup completed; on `close`, `service_close_requested=true` indicates only that service shutdown was requested (shutdown proceeds even when control cleanup is unconfirmed) and does not imply the joint has come to a stop.
 
-## 验证边界
+## Verification Boundaries
 
-离线测试检查三模式真实PDO字节、能力位/模式反馈、非零位置种子、失效反馈/长周期、取消及公共退出路径、客户端启动与轮询故障、录制和旧PP/PV/PT回归。虚拟CSP直接消费位置，CSV直接消费速度而不套PV轮廓；CST是无阻尼惯性积分，刻意保留零电流后滑动。虚拟去使能仍使用理想化模型；离线通过不证明实物支持、物理制动、硬实时、同步精度或机械安全。
+Offline tests validate real PDO byte layout for all three modes, capability-bit and mode feedback checks, non-zero position seeding, invalid feedback / long-cycle handling, cancellation and shared exit paths, client startup and polling faults, per-frame recording, and legacy PP/PV/PT regressions. Virtual CSP consumes positions directly; virtual CSV consumes velocities directly without applying a PV profile; virtual CST performs undamped inertial integration, deliberately preserving coasting under zero current. Virtual disable remains idealized; passing offline tests does not prove hardware support, physical braking, hard real-time behavior, synchronization accuracy, or mechanical safety.

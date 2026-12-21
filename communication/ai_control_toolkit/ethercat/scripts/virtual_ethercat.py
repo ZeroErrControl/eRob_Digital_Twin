@@ -1,74 +1,84 @@
-"""离线模拟 EtherCAT 后端：不接网卡、不装 pysoem 的流程演练（J11 无设备、M07 节点丢失与恢复）与回归测试用。
+"""Offline simulated EtherCAT backend for hardware-free drills (J11 no-device, M07 node loss/recovery) and regression tests without pysoem or a NIC.
 
-zeroerr_ethercat / ethercat_runtime 在 ``--interface virtual:...`` 时用 :func:`backend` 代替 pysoem。本模块只
-实现工具包用到的 pysoem 成员；不打开任何网卡、驱动或 DLL，不启动线程：模拟时间在调用 send_processdata、
-sdo_read、sdo_write、read_state、write_state、state_check 等方法时按 time.perf_counter 推进（按调用推进），
-close() 之后不留任何资源。每次 open() 都是一组新上电的模拟从站，进程之间不共享状态。
+zeroerr_ethercat / ethercat_runtime uses :func:`backend` instead of pysoem when ``--interface virtual:...`` is given.
+This module implements only the pysoem members used by the toolkit; it opens no NIC, driver, or DLL and starts no threads.
+Simulated time advances via time.perf_counter on calls to send_processdata, sdo_read, sdo_write, read_state, write_state,
+and state_check, leaving no resources behind after close(). Every open() starts a freshly powered set of simulated slaves
+with no cross-process shared state.
 
-接口语法（--interface）
-  virtual:empty            链上没有从站：config_init() 返回 0（“没有发现设备”）。
-  virtual:N                N 台模拟从站，拓扑序号 1..N（N 为 1–64，模拟器上限）。
-  之后用分号追加选项，同类多条用逗号或重复键，例如 "virtual:3;lost=2@4-9;fault=1:0x2310"：
-  lost=K@t1[-t2]           从站 K 自 open 后 t1 秒起失联（PDO、SDO、状态读取都不应答，WKC 变小）；给了 t2
-                           则在 t2 秒恢复应答。t1 须大于 0（上电就不在链上请直接减少 N）。
-  fault=K:0x2310[:persist] 从站 K 上电即处于 Fault，0x603F=该码；persist 表示故障原因持续，fault-reset 清不掉。
-  trip=K:0x2310@秒         从站 K 在 open 后该秒数报故障（只触发一次，不论当时是否使能）。注意：CANopen
-                           模拟器的 trip 按“运行使能累计时间”计，这里按 open 后的时间计。
-  pos=K:初值               从站 K 的初始位置 0x6064（count）。
-  ackdelay=K:秒            从站 K 在控制字 bit4 回 0 后延迟该秒数才把状态字 bit12 回 0（模拟应答慢的从站，
-                           用于检查 PP 新设定点握手）；默认 0，即在处理 bit4=0 的那一帧就回 0。
-  所有时间都以 open() 之后的单调时钟（time.perf_counter）计。
+Interface syntax (--interface):
+  virtual:empty            No slaves on the chain: config_init() returns 0 ("no device found").
+  virtual:N                N simulated slaves with topology indices 1..N (N in 1..64, simulator upper bound).
+  Append options with semicolons; repeat keys or comma-separate values, e.g. "virtual:3;lost=2@4-9;fault=1:0x2310":
+  lost=K@t1[-t2]           Slave K stops responding at t1 s after open (no PDO/SDO/state replies, reduced WKC);
+                           if t2 is given, resumes responding at t2 s. t1 must be > 0 (reduce N for absent-at-power-on).
+  fault=K:0x2310[:persist] Slave K boots in Fault with 0x603F=code; persist keeps the fault active across fault-reset.
+  trip=K:0x2310@sec        Slave K triggers a one-shot fault at sec after open (regardless of enable state). Note: the
+                           CANopen simulator measures trip time by accumulated enabled time, whereas here it is since open().
+  pos=K:init               Initial position 0x6064 (count) of slave K.
+  ackdelay=K:sec           Delay in seconds after Controlword bit4 returns to 0 before Statusword bit12 clears (simulates
+                           a slow-acknowledging slave for PP new-setpoint handshake checks); default 0 (clears in the same frame).
+  All timestamps use the monotonic clock (time.perf_counter) relative to open().
 
-模拟值，非实物参数
-  - 身份：0x1008 DeviceName 与 slave.name 为 "VIRTUAL eRob (simulated)"；0x1009 "SIMH"、0x100A "SIMS"；
-    0x1018:2 ProductCode 与 slave.id 为 0x56495254（ASCII "VIRT"）；0x1018:3 与 slave.rev 为 0x53494D31
-    （"SIM1"）；0x2422 FirmwareVersion 为 0x53494D31；0x1018:4 SerialNumber 为 0x53494D00 + 拓扑序号
-    （"SIM" + 序号）。0x1018:1 VendorId 与 slave.man 取 ESI 的 <Vendor><Id>（零差），使发现流程按零差设备识别；
-    ESI 对象 0x1018:1 的 DefaultData（0xE0000002）与 <Vendor><Id> 不一致，模拟器取后者。
-  - 其余初值：ESI 有 DefaultData 的对象取 ESI（如 0x1000、0x1C32/0x1C33）；0x6060 取手册默认 8（V1.10
-    8.2.75）；手册默认为 0 的 0x6083/0x6084/0x6085 改用模拟值 524288 count/s²，否则轮廓运动无法进行
-    （实机取已保存参数）；0x6075 额定电流 1000 mA、0x6079 母线电压 48000 mV 为模拟值；没有出处的其余对象为 0。
-  - 0x6502 报告模拟器实际实现的模式 0x0D（PP/PV/PT，位定义见手册 8.2.137），不是实机值。
-  - 0x6064、0x2240、0x20A0 都等于模拟位置；0x2241、0x60FD 恒为 0。0x6077/0x6078（‰）按简化模型：力矩模式为
-    力矩指令；其它模式为 (速度 + 0.2 s × 加速度) / 100，与 CANopen 模拟器同一系数（模拟值）。
-  - 力矩模式：速度按一阶模型趋向 力矩‰ × 100 count/s，时间常数 0.2 s（模拟值）。积分步长 1 ms。
-  - 参数保存：写 0x1010:1="save" 后读回 1，0.1 s 后读回 2（模拟耗时），不真正持久化。
+Simulated values (not physical hardware parameters):
+  - Identity: 0x1008 DeviceName and slave.name = "VIRTUAL eRob (simulated)"; 0x1009 "SIMH", 0x100A "SIMS";
+    0x1018:2 ProductCode and slave.id = 0x56495254 (ASCII "VIRT"); 0x1018:3 and slave.rev = 0x53494D31 ("SIM1");
+    0x2422 FirmwareVersion = 0x53494D31; 0x1018:4 SerialNumber = 0x53494D00 + topology index ("SIM" + index).
+    0x1018:1 VendorId and slave.man come from the ESI <Vendor><Id> (ZeroErr) so discovery recognizes ZeroErr devices;
+    the ESI 0x1018:1 DefaultData (0xE0000002) differs from <Vendor><Id>, and the simulator uses the latter.
+  - Other defaults: objects with ESI DefaultData use the ESI value (e.g. 0x1000, 0x1C32/0x1C33); 0x6060 uses manual
+    default 8 (V1.10 8.2.75); 0x6083/0x6084/0x6085 (manual default 0) use simulated 524288 count/s^2 so profile motion
+    can run (real hardware uses saved parameters); 0x6075 rated current = 1000 mA and 0x6079 bus voltage = 48000 mV
+    are simulated values; all other unspecified objects default to 0.
+  - 0x6502 reports the modes implemented by the simulator (see SIM_SUPPORTED_MODES, bit layout in manual 8.2.137), not real hardware.
+  - 0x6064, 0x2240, and 0x20A0 all equal the simulated position; 0x2241 and 0x60FD are always 0. 0x6077/0x6078 (per-mille)
+    follow a simplified model: torque command in torque mode, and (velocity + 0.2 s * acceleration) / 100 in other modes,
+    matching the CANopen simulator coefficient (simulated value).
+  - Torque mode: velocity approaches torque_per_mille * 100 count/s with a first-order 0.2 s time constant (simulated value).
+    Integration step is 1 ms.
+  - Parameter store: writing 0x1010:1="save" reads back 1 immediately and 2 after 0.1 s (simulated delay); not persisted.
 
-协议行为（简化实现）
-  - ESM：INIT→PRE-OP→SAFE-OP→OP 逐级上行，任意下行；越级请求置错误位（AL 0x0011），带 ACK（0x10）的请求
-    才清错误位。config_init() 置 PRE-OP，config_map() 调 setup_func(从站) 后按 0x1C12/0x1C13 的 PDO 分配
-    建立映射并置 SAFE-OP。PDO 分配只能在 PRE-OP 改，且只接受 ESI 中同方向的 PDO；PDO 条目与数据类型全部从
-    ESI 读取。没写过分配时用 ESI 默认分配（带 Sm 属性的 0x1600/0x1A00）。
-  - 过程数据：每次 send_processdata() 相当于一帧 LRW 经过各从站：先取输入（反映到上一帧为止已处理的输出），
-    再交付本帧输出，所以控制字的效果在下一帧的状态字里体现。SAFE-OP（含 ERROR 位）与 OP 都回输入（WKC+1）、
-    收输出（WKC+2），但只有 OP 才把输出交给驱动。依据：ESI 中 0x1008 的 DefaultData 为
-    "EL9800 | 2Axis CiA402 Sample_V5i11"，固件源自 Beckhoff 从站协议栈样例，该协议栈在 SAFE-OP 已启用输出
-    SM，SOEM 示例也在请求 OP 前先发一帧输出；这一点未在实机核对。失联从站 WKC 为 0、输入映像保持上一帧。
-    receive_processdata() 返回该帧 WKC，没有未取的帧时返回 -1。
-  - SDO：PRE-OP/SAFE-OP/OP 可用；对象/子索引不存在、只读、长度不符、保存签名错误、状态不允许分别返回
-    CiA 301 标准 abort code（SdoError）；失联或 INIT 状态抛 WkcError。修改 PDO 映射内容（0x16xx/0x1Axx）
-    模拟器不支持，返回 0x06010000。
-  - CiA402：控制字 6/7/15 依次转换，bit1=0 回 Switch on disabled 并立即停止；bit2=0 快速停止按 0x6085 减速
-    后回 Switch on disabled（0x605A 手册默认 2）；Fault：bit3 与 0x603F，略去 fault reaction 过渡、立即停止；
-    bit7 上升沿复位（persist 除外）。Halt（bit8）按 0x6084 减速停止并保持使能（0x605D 手册默认 1，8.2.73），
-    撤销 Halt 后继续原指令（手册未写，与 CANopen 模拟器一致的模拟选择）。
-  - PP（模式 1）新设定点握手按手册 §5.6.1（V1.10 PDF 第 71 页）：bit4 上升沿时 bit12 为 0 才接收 0x607A，接收后
-    bit12=1；bit4 回 0 后 bit12 回 0（见 ackdelay）。bit6（相对）手册写明不支持，模拟器忽略 bit6、一律按绝对
-    处理；bit5=0（非立即）未模拟，按立即生效处理。按 0x6081/0x6083/0x6084 梯形曲线积分，bit10 为到位。
-  - PV（模式 3）按 0x6083/0x6084 斜坡趋向 0x60FF，bit10 为 |速度-0x60FF| ≤ 0x606D，bit12 为速度为 0；
-    PT（模式 4）为上面的简化模型。CSP8直接跟随每帧位置；CSV9直接使用每帧速度，不套PV轮廓；
-    CST10采用无阻尼惯性积分的简化模型，零电流后仍可滑动。均只检验通信与软件流程，不代表实机动力学。
+Protocol behavior (simplified):
+  - ESM: upward transitions follow INIT -> PRE-OP -> SAFE-OP -> OP step by step; downward transitions are unrestricted;
+    invalid jumps set the error bit (AL 0x0011) and require ACK (0x10) to clear. config_init() moves to PRE-OP;
+    config_map() invokes setup_func(slave), maps PDOs from 0x1C12/0x1C13, and enters SAFE-OP. PDO assignment can only
+    be changed in PRE-OP and accepts only matching-direction PDOs from the ESI; PDO entries and types come from the ESI.
+    Default ESI assignments (0x1600/0x1A00 with Sm attributes) apply if none were written.
+  - Process data: each send_processdata() acts like an LRW frame traversing all slaves: inputs are captured first
+    (reflecting outputs processed up to the previous frame), then this frame's outputs are delivered, so Controlword
+    effects appear in the next frame's Statusword. SAFE-OP (including ERROR) and OP both return inputs (WKC+1) and
+    accept outputs (WKC+2), but only OP applies outputs to the drive. Basis: ESI 0x1008 DefaultData is
+    "EL9800 | 2Axis CiA402 Sample_V5i11" (Beckhoff SSC sample stack, which enables the output SM in SAFE-OP, and SOEM
+    examples send one output frame before requesting OP; not verified on physical hardware). Lost slaves contribute WKC 0
+    and keep their previous input image. receive_processdata() returns the frame WKC, or -1 if no frame is pending.
+  - SDO: available in PRE-OP/SAFE-OP/OP; missing object/subindex, read-only, length mismatch, bad save signature, and
+    invalid state return standard CiA 301 abort codes (SdoError); lost slaves or INIT state raise WkcError.
+    Modifying PDO mapping contents (0x16xx/0x1Axx) is unsupported and returns 0x06010000.
+  - CiA402: Controlword 6/7/15 transitions sequentially; bit1=0 returns to Switch on disabled and stops immediately;
+    bit2=0 triggers Quick Stop decelerating at 0x6085 then Switch on disabled (0x605A manual default 2); Fault sets
+    bit3 and 0x603F and stops immediately (skipping fault-reaction transition); bit7 rising edge resets Fault (unless
+    persist). Halt (bit8) decelerates at 0x6084 while staying enabled (0x605D manual default 1, 8.2.73), and clearing
+    Halt resumes the previous command (undocumented in manual; simulated to match the CANopen simulator).
+  - PP (mode 1) new-setpoint handshake per manual §5.6.1 (V1.10 PDF p.71): rising edge of bit4 latches 0x607A only
+    when bit12 is 0, then sets bit12=1; after bit4 returns to 0, bit12 clears (subject to ackdelay). Bit6 (relative) is
+    documented unsupported and ignored (always treated as absolute); bit5=0 (non-immediate) is not simulated and treated
+    as immediate. Integrated along a trapezoidal profile using 0x6081/0x6083/0x6084; bit10 indicates target reached.
+  - PV (mode 3) ramps toward 0x60FF using 0x6083/0x6084; bit10 is |vel - 0x60FF| <= 0x606D and bit12 is zero velocity;
+    PT (mode 4) uses the simplified torque model above. CSP(8) follows per-frame position directly; CSV(9) applies
+    per-frame velocity directly without a PV profile; CST(10) uses simplified undamped inertial integration so coasting
+    continues at zero current. All modes verify communication and software flow only, not physical drive dynamics.
 
-失联与恢复
-  - 失联期间从站对 PDO、SDO、状态读取都不应答：read_state() 后该从站 state=0（NONE）、al_status=0；其余从站
-    照常应答、照常执行输出（帧仍可经过失联从站到达下游；真实线型拓扑断线或掉电会使下游一同失联，本模拟未覆盖，
-    需要时用 lost=2@4,3@4 组合）。
-  - 失联时若该从站处于 OP，ESC 落到 SAFE-OP+ERROR，AL 状态码 0x001B（SM watchdog）；若驱动处于使能，按手册
-    7.2.27 进入 Fault 0xA000（EtherCAT 通信中断）。离开 OP 时驱动仍使能，同样报 0xA000。
-  - 恢复后该从站在 SAFE-OP+ERROR 应答：WKC 回到 expected_wkc，但输出不交给驱动，只看 WKC 发现不了；
-    read_state() 可见 state=0x14、al_status=0x001B。主站须先对该从站写 SAFEOP_STATE|STATE_ACK
-    （slave.state=...; slave.write_state()），再请求 OP；不带 ACK 的广播请求被拒绝。驱动状态保持
-    （Fault 0xA000 需 fault-reset，之后仍需 6/7/15 才使能），不会因恢复而自动使能或续跑。
+Loss and recovery:
+  - While lost, a slave does not answer PDO, SDO, or state reads: read_state() yields state=0 (NONE), al_status=0;
+    other slaves continue answering and executing outputs normally (frames still pass downstream; a real daisy-chain
+    cable break or power loss drops downstream nodes too, which can be simulated by combining e.g. lost=2@4,3@4).
+  - When lost while in OP, the ESC drops to SAFE-OP+ERROR with AL status 0x001B (SM watchdog); if the drive was enabled,
+    it enters Fault 0xA000 (EtherCAT communication abnormal, manual 7.2.27). Leaving OP while enabled also raises 0xA000.
+  - After recovery the slave answers in SAFE-OP+ERROR: WKC returns to expected_wkc, but outputs are not applied to the
+    drive (undetectable by WKC alone); read_state() shows state=0x14, al_status=0x001B. The master must write
+    SAFEOP_STATE|STATE_ACK to that slave (slave.state=...; slave.write_state()) before requesting OP; unacknowledged
+    broadcast requests are ignored. Drive state is preserved (Fault 0xA000 requires fault-reset followed by 6/7/15);
+    recovery never auto-enables or resumes motion.
 """
 from __future__ import annotations
 
@@ -92,10 +102,10 @@ STATE_ACK = 0x10
 PREFIX = "virtual"
 NPF_PREFIX = "\\Device\\NPF_"
 MAX_SLAVES = 64
-USAGE = ("virtual 接口写成 virtual:N（N 台模拟从站）或 virtual:empty（0 台），选项用分号追加，"
-         "如 virtual:3;lost=2@4-9")
+USAGE = ("Format virtual interfaces as virtual:N (N simulated slaves) or virtual:empty (0 slaves), "
+         "with semicolon-separated options such as virtual:3;lost=2@4-9")
 
-# 模拟值，非实物参数（见模块文档）。
+# Simulated values, not physical hardware parameters (see module docstring).
 SIM_DEVICE_NAME = "VIRTUAL eRob (simulated)"
 SIM_HARDWARE_VERSION = b"SIMH"
 SIM_SOFTWARE_VERSION = b"SIMS"
@@ -136,10 +146,10 @@ ABORT_VALUE = 0x06090030
 ABORT_STORE = 0x08000020
 ABORT_STATE = 0x08000022
 ABORT_TEXT = {
-    ABORT_UNSUPPORTED: "不支持的访问（模拟器不支持修改 PDO 映射内容或完整访问）",
-    ABORT_WRITE_ONLY: "只写对象", ABORT_READ_ONLY: "只读对象", ABORT_NO_OBJECT: "对象不存在",
-    ABORT_LENGTH: "数据长度不符", ABORT_NO_SUBINDEX: "子索引不存在", ABORT_VALUE: "取值超出范围",
-    ABORT_STORE: "数据无法保存（签名不符）", ABORT_STATE: "当前设备状态不允许",
+    ABORT_UNSUPPORTED: "Unsupported access (simulator does not support modifying PDO mapping entries or Complete Access)",
+    ABORT_WRITE_ONLY: "Write-only object", ABORT_READ_ONLY: "Read-only object", ABORT_NO_OBJECT: "Object does not exist",
+    ABORT_LENGTH: "Data length mismatch", ABORT_NO_SUBINDEX: "Subindex does not exist", ABORT_VALUE: "Value out of range",
+    ABORT_STORE: "Data cannot be stored (invalid signature)", ABORT_STATE: "Not allowed in current device state",
 }
 
 # ETG.1000.6 AL status codes (subset), worded as SOEM reports them.
@@ -169,7 +179,7 @@ class SdoError(Exception):
         self.slave_pos = slave_pos
         self.abort_code = abort_code
         self.desc = desc or ABORT_TEXT.get(abort_code, "SDO abort")
-        super().__init__(f"从站 {slave_pos} SDO abort 0x{abort_code:08X}：{self.desc}（模拟）")
+        super().__init__(f"Slave {slave_pos} SDO abort 0x{abort_code:08X}: {self.desc} (simulated)")
 
 
 class WkcError(Exception):
@@ -177,7 +187,7 @@ class WkcError(Exception):
 
     def __init__(self, message=None, wkc=0):
         self.wkc = wkc
-        super().__init__(message or "无应答（模拟）")
+        super().__init__(message or "No response (simulated)")
 
 
 def al_status_code_to_string(code):
@@ -185,8 +195,8 @@ def al_status_code_to_string(code):
 
 
 def find_adapters():
-    return [SimpleNamespace(name=PREFIX, desc="离线模拟 EtherCAT（不访问网卡）：--interface virtual:N 或 "
-                                              "virtual:empty，选项见 virtual_ethercat.py")]
+    return [SimpleNamespace(name=PREFIX, desc="Offline simulated EtherCAT (no NIC access): --interface virtual:N or "
+                                              "virtual:empty; see virtual_ethercat.py for options")]
 
 
 def is_virtual(interface):
@@ -224,26 +234,26 @@ def _number(text, name, low=None, high=None, kind=int):
         else:
             value = float(text)
     except ValueError:
-        raise ValueError(f"virtual 选项 {name} 需要数值：{text}") from None
+        raise ValueError(f"virtual option {name} requires a numeric value: {text}") from None
     if not math.isfinite(value) or (low is not None and value < low) or (high is not None and value > high):
-        raise ValueError(f"virtual 选项 {name} 超出范围：{text}")
+        raise ValueError(f"virtual option {name} out of range: {text}")
     return value
 
 
 def _slave(text, count, name):
     value = _number(text, name)
     if not 1 <= value <= count:
-        raise ValueError(f"virtual 选项 {name} 的从站 {value} 不在模拟从站 1..{count} 中")
+        raise ValueError(f"Slave {value} in virtual option {name} is outside simulated slaves 1..{count}")
     return value
 
 
 def parse_interface(interface):
-    """'virtual:N' / 'virtual:empty' plus ';key=value' options -> Spec; raises ValueError in Chinese."""
+    """'virtual:N' / 'virtual:empty' plus ';key=value' options -> Spec; raises ValueError on invalid syntax."""
     text = str(interface).strip()
     if text.startswith(NPF_PREFIX):  # added by zeroerr_ethercat.normalize_interface on Windows
         text = text[len(NPF_PREFIX):]
     if not is_virtual(text):
-        raise ValueError(f"不是 virtual 接口：{interface}")
+        raise ValueError(f"Not a virtual interface: {interface}")
     name, colon, rest = text.partition(":")
     head, *options = [part.strip() for part in rest.split(";")]
     if name != PREFIX or not colon or not head:
@@ -256,50 +266,50 @@ def parse_interface(interface):
         except ValueError:
             raise ValueError(USAGE) from None
         if not 1 <= count <= MAX_SLAVES:
-            raise ValueError(f"virtual 从站数须为 1–{MAX_SLAVES}，没有从站写 virtual:empty")
+            raise ValueError(f"virtual slave count must be 1-{MAX_SLAVES}; use virtual:empty for 0 slaves")
     spec = Spec(text=text, count=count)
     for option in filter(None, options):
         option_name, sep, value = (s.strip() for s in option.partition("="))
         option_name = option_name.lower()
         if not sep or not value:
-            raise ValueError(f"virtual 选项格式为 键=值：{option}")
+            raise ValueError(f"virtual option must use key=value format: {option}")
         for item in (v.strip() for v in value.split(",") if v.strip()):
             if option_name == "lost":
                 node, at, window = item.partition("@")
                 if not at or not window:
-                    raise ValueError("lost 格式为 从站@秒 或 从站@失联秒-恢复秒，例如 lost=2@4 或 lost=2@4-9")
+                    raise ValueError("lost format must be slave@sec or slave@lost_s-recover_s, e.g. lost=2@4 or lost=2@4-9")
                 start, dash, end = window.partition("-")
                 t1 = _number(start, option_name, kind=float)
                 if t1 <= 0:
-                    raise ValueError("lost 的失联时刻须大于 0 秒（上电就不在链上请直接减少从站数）")
+                    raise ValueError("lost start time must be greater than 0 s (reduce slave count for absent-at-power-on)")
                 t2 = _number(end, option_name, kind=float) if dash else None
                 if t2 is not None and t2 <= t1:
-                    raise ValueError(f"lost 的恢复时刻须晚于失联时刻：{item}")
+                    raise ValueError(f"lost recovery time must be later than loss time: {item}")
                 spec.lost[_slave(node, count, option_name)] = (t1, t2)
             elif option_name == "fault":
                 parts = item.split(":")
                 if len(parts) not in (2, 3) or len(parts) == 3 and parts[2].lower() != "persist":
-                    raise ValueError("fault 格式为 从站:故障码[:persist]，例如 fault=1:0x2310")
+                    raise ValueError("fault format must be slave:code[:persist], e.g. fault=1:0x2310")
                 spec.faults[_slave(parts[0], count, option_name)] = (
                     _number(parts[1], option_name, 1, 0xFFFF), len(parts) == 3)
             elif option_name == "trip":
                 left, at, delay = item.partition("@")
                 node, colon, code = left.partition(":")
                 if not at or not colon:
-                    raise ValueError("trip 格式为 从站:故障码@秒，例如 trip=1:0x2310@0.8")
+                    raise ValueError("trip format must be slave:code@sec, e.g. trip=1:0x2310@0.8")
                 spec.trips[_slave(node, count, option_name)] = (
                     _number(code, option_name, 1, 0xFFFF), _number(delay, option_name, 0, kind=float))
             elif option_name in ("pos", "ackdelay"):
                 node, colon, number = item.partition(":")
                 if not colon:
-                    raise ValueError(f"{option_name} 格式为 从站:数值，例如 {option_name}=1:"
+                    raise ValueError(f"{option_name} format must be slave:value, e.g. {option_name}=1:"
                                      f"{'1000' if option_name == 'pos' else '0.05'}")
                 if option_name == "pos":
                     spec.positions[_slave(node, count, option_name)] = _number(number, option_name, -2**31, 2**31 - 1)
                 else:
                     spec.ack_delays[_slave(node, count, option_name)] = _number(number, option_name, 0, kind=float)
             else:
-                raise ValueError(f"未知的 virtual 选项：{option_name}")
+                raise ValueError(f"Unknown virtual option: {option_name}")
     return spec
 
 
@@ -324,7 +334,7 @@ def _esi():
             for entry in pdo.findall("Entry"):
                 bits = z.number(entry.findtext("BitLen"))
                 if bits % 8:
-                    raise ValueError("模拟器只支持按字节对齐的 PDO 条目")
+                    raise ValueError("Simulator only supports byte-aligned PDO entries")
                 entries.append((z.number(entry.findtext("Index") or "0"), z.number(entry.findtext("SubIndex") or "0"),
                                 bits // 8, (entry.findtext("DataType") or "").strip()))
             pdos[index] = (manager, tuple(entries))
@@ -457,7 +467,7 @@ class VirtualSlave:
     def output(self, data):
         data = bytes(data)
         if len(data) != self._obytes:
-            raise ValueError(f"从站 {self.position} 输出 {len(data)} 字节，映射为 {self._obytes} 字节（模拟）")
+            raise ValueError(f"Slave {self.position} output is {len(data)} bytes, expected {self._obytes} mapped bytes (simulated)")
         self._output = data
 
     def dc_sync(self, act, sync0_cycle_time, sync0_shift_time=0, sync1_cycle_time=None):
@@ -503,9 +513,9 @@ class VirtualSlave:
     # -- ESC
     def _mailbox(self, index, subindex, ca):
         if self._lost:
-            raise WkcError(f"从站 {self.position} 无应答（模拟失联）", 0)
+            raise WkcError(f"Slave {self.position} did not respond (simulated link loss)", 0)
         if self._al & 0x0F == INIT_STATE:
-            raise WkcError(f"从站 {self.position} 处于 INIT，没有邮箱通信（模拟）", 0)
+            raise WkcError(f"Slave {self.position} is in INIT; mailbox communication unavailable (simulated)", 0)
         if ca:
             raise SdoError(self.position, ABORT_UNSUPPORTED)
         esi = _esi()
@@ -886,7 +896,7 @@ class Master:
 
     def _check(self):
         if not self._opened or self._closed:
-            raise RuntimeError("虚拟 EtherCAT 主站未打开或已关闭（模拟）")
+            raise RuntimeError("Virtual EtherCAT master is not open or already closed (simulated)")
 
     def _advance(self):
         self._check()
@@ -903,7 +913,7 @@ class Master:
 
     def open(self, ifname, ifname_red=None):
         if self._opened:
-            raise RuntimeError("虚拟 EtherCAT 主站已打开")
+            raise RuntimeError("Virtual EtherCAT master is already open")
         self._spec = parse_interface(ifname)
         self._t_open = self._now()
         self.interface = self._spec.text
@@ -996,4 +1006,4 @@ class Master:
                 if spec else {},
                 "trips": {n: {"code": f"0x{c:04X}", "at_s": s} for n, (c, s) in spec.trips.items()} if spec else {},
                 "ack_delays": dict(spec.ack_delays) if spec else {},
-                "note": "离线模拟 EtherCAT：从站、身份与数值均为模拟值，不代表实物"}
+                "note": "Offline simulated EtherCAT: slaves, identities, and values are simulated and do not represent physical hardware"}

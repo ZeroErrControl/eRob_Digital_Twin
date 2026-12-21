@@ -119,7 +119,7 @@ class J12CanopenExampleTests(unittest.TestCase):
     def test_after_preserve_skips_stop_and_says_axis_stays_enabled(self):
         plan = self.dry_run(replaced(self.argv, "--after", "preserve"))
         self.assertNotIn("stop_axes", [s["call"] for s in plan["steps"]])
-        self.assertIn("保持使能", plan["end_state"])
+        self.assertIn("remain enabled", plan["end_state"])
 
     def test_virtual_interface_is_marked_simulated(self):
         self.assertTrue(self.dry_run(self.argv)["simulated_interface"])
@@ -163,7 +163,7 @@ class J12CanopenExampleTests(unittest.TestCase):
         try:
             import motion_jobs
         except ImportError as exc:  # CANopen dependencies not installed in this interpreter
-            self.skipTest(f"motion_jobs 不可导入：{exc}")
+            self.skipTest(f"motion_jobs not importable: {exc}")
         finally:
             sys.path.remove(scripts)
         steps = self.dry_run(self.argv)["steps"]
@@ -231,7 +231,7 @@ class J12EthercatExampleTests(unittest.TestCase):
     def test_after_preserve_skips_stop(self):
         plan = self.dry_run(replaced(self.argv, "--after", "preserve"))
         self.assertNotIn("stop", [s["call"] for s in plan["steps"]])
-        self.assertIn("保持使能", plan["end_state"])
+        self.assertIn("remain enabled", plan["end_state"])
 
     def test_virtual_interface_is_marked_simulated(self):
         self.assertFalse(self.dry_run(self.argv)["simulated_interface"])
@@ -266,7 +266,7 @@ class J12EthercatExampleTests(unittest.TestCase):
         try:
             from ethercat_runtime import Client
         except ImportError as exc:
-            self.skipTest(f"ethercat_runtime 不可导入：{exc}")
+            self.skipTest(f"ethercat_runtime not importable: {exc}")
         finally:
             sys.path.remove(scripts)
         client = Client(port=1, interface="en5")  # never called: only signatures are bound
@@ -279,8 +279,9 @@ class J12EthercatExampleTests(unittest.TestCase):
         self.assertIs(after.kind, inspect.Parameter.KEYWORD_ONLY)
         self.assertIs(after.default, inspect.Parameter.empty)
 
-    # R2-1 决定（2026-10-22）：停稳确认一律同时给位置窗口与速度阈值；示例须把 --stop-speed-window 传给每一次 stop
-    # 和两段位置作业（作业停稳窗口默认取稳定阈值，速度阈值无默认值）。以前示例没有这个参数，stop 只能走兜底判据。
+    # R2-1 decision (2026-10-22): standstill confirmation always requires both position window and speed threshold;
+    # examples must pass --stop-speed-window to every stop and both position jobs (the job standstill window defaults
+    # to stable_window, while stop_speed_window has no default).
     def fake_client(self, calls, move_error=None):
         class FakeClient:
             def __init__(self, port, interface):
@@ -321,20 +322,20 @@ class J12EthercatExampleTests(unittest.TestCase):
 
     def test_error_stop_carries_the_speed_threshold_too(self):
         calls = []
-        with patch.object(self.mod, "load_api", return_value=self.fake_client(calls, RuntimeError("服务中断（模拟）"))):
+        with patch.object(self.mod, "load_api", return_value=self.fake_client(calls, RuntimeError("service interrupted (simulated)"))):
             code, text = run_main(self.mod, self.argv + ["--execute"])
         self.assertEqual(code, 1)
-        self.assertIn("服务中断", json.loads(text)["error"])
+        self.assertIn("service interrupted", json.loads(text)["error"])
         stops = [kwargs for name, kwargs in calls if name == "stop"]
         self.assertEqual([s["stop_speed_window"] for s in stops], [291.0])  # stop_on_error
 
 
-# ---------------------------------------------------------------- R2-4：J12 示例输出固定 UTF-8
-# 中文 Windows 管道下 stdout/stderr 默认是 GBK；示例须与其他入口一样在 main 开头 reconfigure 成 UTF-8，
-# 否则 AI 读到的 dry-run 计划说明（note/end_state/on_error）与参数错误提示是乱码。
+# ---------------------------------------------------------------- R2-4: J12 examples enforce UTF-8 output
+# On legacy Windows pipes stdout/stderr may default to GBK; examples must reconfigure streams to UTF-8 at the start
+# of main like other entrypoints so dry-run plans (note/end_state/on_error) and argument errors never garble.
 
 def run_on_gbk_streams(module, argv):
-    """把 stdout/stderr 换成 GBK 文本流（模拟中文 Windows 管道）运行 main。"""
+    """Run main with stdout/stderr wrapped as GBK streams (simulating legacy Windows pipes)."""
     out_raw, err_raw = io.BytesIO(), io.BytesIO()
     out = io.TextIOWrapper(out_raw, encoding="gbk")
     err = io.TextIOWrapper(err_raw, encoding="gbk")
@@ -350,7 +351,7 @@ def run_on_gbk_streams(module, argv):
 
 
 class J12Utf8OutputMixin:
-    base = None  # 复用对应示例测试类的离线参数（setUp/tearDown）
+    base = None  # Reuse offline arguments (setUp/tearDown) from the paired example test class
 
     def setUp(self):
         self.base.setUp(self)
@@ -363,20 +364,20 @@ class J12Utf8OutputMixin:
             run = run_on_gbk_streams(self.mod, self.argv)
         self.assertEqual(run["code"], 0)
         self.assertEqual(run["encodings"], ("utf-8", "utf-8"))
-        plan = json.loads(run["stdout"].decode("utf-8"))  # 严格 UTF-8 解码，GBK 字节会在这里失败
-        self.assertTrue(plan["end_state"].startswith("停止"))  # 两个示例的 argv 都是 --after stop
-        self.assertIn("不重试", plan["on_error"])
-        self.assertTrue(any("相对 q0 移动 +4369 count" in step["note"] for step in plan["steps"]))
+        plan = json.loads(run["stdout"].decode("utf-8"))  # Strict UTF-8 decode; non-UTF-8 GBK bytes would fail here
+        self.assertTrue(plan["end_state"].startswith("stop:"))  # Both examples use --after stop in argv
+        self.assertIn("without retrying", plan["on_error"])
+        self.assertTrue(any("Move +4369 counts relative to q0" in step["note"] for step in plan["steps"]))
 
     def test_argument_error_is_utf8_on_gbk_console(self):
         Path(self.log).parent.mkdir(parents=True)
         Path(self.log).write_text("old evidence", encoding="utf-8")
         run = run_on_gbk_streams(self.mod, self.argv)
         self.assertEqual(run["code"], 2)
-        self.assertIn("日志文件已存在，不覆盖", run["stderr"].decode("utf-8"))
+        self.assertIn("Log file already exists; refusing to overwrite", run["stderr"].decode("utf-8"))
 
     def test_piped_dry_run_with_gbk_io_encoding_is_utf8(self):
-        # 真实入口（__main__）经管道运行：PYTHONIOENCODING=gbk 复现中文 Windows 默认，仅 dry-run、不连设备。
+        # Run real __main__ through a pipe with PYTHONIOENCODING=gbk (dry-run only; touches no hardware).
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
         env["PYTHONIOENCODING"] = "gbk"
         script = ROOT / "examples" / f"{self.mod.__name__}.py"
@@ -385,7 +386,7 @@ class J12Utf8OutputMixin:
         self.assertEqual(done.returncode, 0, done.stderr)
         plan = json.loads(done.stdout.decode("utf-8"))
         self.assertTrue(plan["dry_run"])
-        self.assertIn("不重试", plan["on_error"])
+        self.assertIn("without retrying", plan["on_error"])
         self.assertFalse(Path(self.log).exists())
 
 

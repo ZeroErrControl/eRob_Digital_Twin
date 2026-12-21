@@ -1,7 +1,7 @@
-"""离线 EtherCAT 虚拟后端（virtual_ethercat）测试：不装 pysoem、不碰网卡，模拟时钟推进。
+"""Tests for the offline EtherCAT virtual backend (virtual_ethercat): no pysoem or NIC, simulated clock.
 
-PDO 解码一律用工具包自己的 ESI 解析（ethercat_runtime.pdo_layout / zeroerr_ethercat.dictionary），
-与虚拟后端各走一条路径，借此交叉核对“布局从 ESI 读、不手写偏移”。"""
+PDO decoding always uses the toolkit's own ESI parser (ethercat_runtime.pdo_layout / zeroerr_ethercat.dictionary)
+independently from the virtual backend to cross-check that layouts come from the ESI rather than hardcoded offsets."""
 import contextlib
 import io
 import json
@@ -126,7 +126,7 @@ class Bench:
             self.cycle()
             if predicate():
                 return True
-        raise AssertionError("条件在模拟时间内未满足")
+        raise AssertionError("Condition was not met within simulated time")
 
     def word(self, n):
         return self.inputs[n - 1]["Statusword"]
@@ -156,7 +156,7 @@ class ParsingAndBackendTests(unittest.TestCase):
         self.assertEqual(b.al_status_code_to_string(0), "No error")
         adapters = b.find_adapters()
         self.assertEqual([a.name for a in adapters], ["virtual"])
-        self.assertIn("模拟", adapters[0].desc)
+        self.assertIn("simulated", adapters[0].desc)
         self.assertIs(b.Master, ve.Master)
         self.assertTrue(b.SIMULATED)
 
@@ -174,25 +174,25 @@ class ParsingAndBackendTests(unittest.TestCase):
         # Windows NPF prefix added by zeroerr_ethercat.normalize_interface is tolerated.
         self.assertEqual(ve.parse_interface("\\Device\\NPF_virtual:2").count, 2)
 
-    def test_interface_errors_are_chinese_and_specific(self):
+    def test_interface_errors_are_clear_and_specific(self):
         cases = {
             "virtual": "virtual:N",
             "virtual:": "virtual:N",
-            "virtual:0": "1–",
+            "virtual:0": "1-",
             "virtual:abc": "virtual:N",
-            "virtual:2;lost=3@1": "不在模拟从站",
-            "virtual:2;lost=2@0": "大于 0",
-            "virtual:2;lost=2@3-1": "恢复时刻",
-            "virtual:2;lost=2": "lost 格式",
-            "virtual:2;lost=2@nan": "超出范围",
-            "virtual:2;fault=1:xyz": "需要数值",
-            "virtual:2;fault=1": "fault 格式",
-            "virtual:2;trip=1:0x2310": "trip 格式",
-            "virtual:2;pos=1": "pos 格式",
-            "virtual:2;pos=1:99999999999": "超出范围",
-            "virtual:2;foo=1": "未知的 virtual 选项",
-            "virtual:2;lost": "键=值",
-            "en5": "不是 virtual 接口",
+            "virtual:2;lost=3@1": "outside simulated slaves",
+            "virtual:2;lost=2@0": "greater than 0",
+            "virtual:2;lost=2@3-1": "recovery time",
+            "virtual:2;lost=2": "lost format",
+            "virtual:2;lost=2@nan": "out of range",
+            "virtual:2;fault=1:xyz": "numeric value",
+            "virtual:2;fault=1": "fault format",
+            "virtual:2;trip=1:0x2310": "trip format",
+            "virtual:2;pos=1": "pos format",
+            "virtual:2;pos=1:99999999999": "out of range",
+            "virtual:2;foo=1": "Unknown virtual option",
+            "virtual:2;lost": "key=value",
+            "en5": "Not a virtual interface",
         }
         for text, message in cases.items():
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, message):
@@ -266,7 +266,7 @@ class MasterLifecycleTests(unittest.TestCase):
         self.assertEqual(len(device.input), sizes["Inputs"])
         self.assertEqual(len(device.output), sizes["Outputs"])
         self.assertEqual(sdo_int(device, 0x1C12, 1), number(root.find("RxPdo[@Sm='2']").findtext("Index")))
-        with self.assertRaisesRegex(ValueError, "字节"):
+        with self.assertRaisesRegex(ValueError, "bytes"):
             device.output = bytes(16)
 
     def test_pdo_assignment_only_in_preop_and_only_esi_pdos(self):
@@ -353,7 +353,7 @@ class IdentityAndSdoTests(unittest.TestCase):
             with self.subTest(code=hex(code)), self.assertRaises(ve.SdoError) as raised:
                 call()
             self.assertEqual(raised.exception.abort_code, code)
-            self.assertIn("模拟", str(raised.exception))
+            self.assertIn("simulated", str(raised.exception))
 
     def test_save_parameters_status_and_profile_roundtrip(self):
         bench = Bench("virtual:1", op=False)
@@ -679,7 +679,7 @@ class RuntimeOnVirtualBusTests(unittest.TestCase):
         end = self.clock.now + seconds
         while not predicate() and self.clock.now < end:
             rt.cycle()
-        self.assertTrue(predicate(), "条件在模拟时间内未满足")
+        self.assertTrue(predicate(), "Condition was not met within simulated time")
 
     def run_job(self, rt, job_id, seconds=30):
         self.until(rt, lambda: rt.jobs[job_id]["done"], seconds)
@@ -717,7 +717,7 @@ class RuntimeOnVirtualBusTests(unittest.TestCase):
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
         self.assertEqual(result["failed_slaves"], [2])
-        self.assertIn("疑似异常从站 2", result["error"])
+        self.assertIn("suspected faulty slave(s): 2", result["error"])
         self.assertEqual([s["slave"] for s in result["segments"]], [1, 1, 2])
         self.assertTrue(result["halt_sent"])
         self.assertEqual(rt.axes[2].outputs[0x607A], 0)  # slave 3 never got a target
@@ -775,7 +775,7 @@ class RuntimeOnVirtualBusTests(unittest.TestCase):
         self.assertEqual(info["slave_count"], 2)
         self.assertEqual(info["lost"], {"2": {"at_s": 5.0, "recover_s": 12.0}})
         self.assertEqual(info["trips"], {"1": {"code": "0x2310", "at_s": 9.0}})
-        self.assertIn("模拟", info["note"])
+        self.assertIn("simulated", info["note"])
         self.assertGreaterEqual(info["elapsed_s"], 0)
 
     def test_shutdown_leaves_op_without_fault(self):

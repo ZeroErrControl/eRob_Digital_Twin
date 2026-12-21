@@ -176,22 +176,22 @@ class ToolkitTests(unittest.TestCase):
         result = json.loads(out.getvalue().strip().splitlines()[-1])
         self.assertEqual(code, 1)
         self.assertFalse(result["ok"])
-        self.assertIn("从站数为 0", result["error"])
+        self.assertIn("0 EtherCAT slaves", result["error"])
         backend.Master.return_value.close.assert_called_once()
 
     def test_offline_ambiguous_motion_sends_nothing(self):
         backend = Mock()
-        with patch.object(runtime, "request", side_effect=RuntimeError("持续通讯服务不可用；先运行 serve")) as request, \
+        with patch.object(runtime, "request", side_effect=RuntimeError("Persistent communication service unavailable")) as request, \
                 patch.object(cli, "backend", return_value=backend), contextlib.redirect_stdout(io.StringIO()) as out:
             code = cli.main(["--interface", "en5", "motion", "velocity", "--speed", "1000", "--after", "preserve"])
         self.assertEqual(code, 1)
         self.assertIsNone(request.call_args.args[1]["slave"])
         backend.Master.assert_not_called()  # no direct master is opened for a motion command
-        self.assertIn("持续通讯服务不可用", json.loads(out.getvalue())["error"])  # 改预期依据：2026-10-22 收尾终端 JSON 改为纯 ASCII（中文转义，见 cleanroom 编码问题），解析后再比对
+        self.assertIn("Persistent communication service unavailable", json.loads(out.getvalue())["error"])
 
     def test_roundtrip_refuses_rx_pdo_objects(self):
         for ref in ("TargetPosition", "Speed", "TargetTorque", "Controlword", "OperationMode", "0x6072"):
-            with self.assertRaisesRegex(ValueError, "周期 PDO"):
+            with self.assertRaisesRegex(ValueError, "cyclic PDO"):
                 runtime.roundtrip(Mock(), Mock(), ref, 1)
 
 

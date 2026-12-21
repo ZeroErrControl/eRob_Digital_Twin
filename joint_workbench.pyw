@@ -9,8 +9,7 @@ Purpose:
   * Configure target commands (Step, S-curve go-return, Sine, 5-level Staircase, Chirp, Piecewise) and external load/inertia;
   * Tune servo motion-control parameters (PID gains, velocity feedforward, feedback/output filters, current/voltage limits);
   * Edit mechanistic parameter sets grouped with generality/calibration badges;
-  * Pin a baseline run for instant A/B waveform overlay and KPI delta comparison across 4 diagnostic views;
-  * Switch live UI & plot language between Chinese (default), English, and Japanese via the top-bar `Language` button.
+  * Pin a baseline run for instant A/B waveform overlay and KPI delta comparison across 4 diagnostic views.
 
 Run:
 - Standalone from repository root: `python joint_workbench.pyw`
@@ -70,7 +69,6 @@ from parameters import (
 from parameters.installed import apply_board_filters, board_controller
 from engine.workbench_i18n import (
     FONT_PREFERENCES,
-    LANGUAGES,
     MODE_IDS,
     TIER_IDS,
     VIEW_IDS,
@@ -216,14 +214,12 @@ class _SimWorkerClient:
 
 
 def _setup_fonts() -> str:
-    matplotlib.rcParams["font.sans-serif"] = [
-        "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Segoe UI", "DejaVu Sans"
-    ]
+    matplotlib.rcParams["font.sans-serif"] = list(FONT_PREFERENCES["en"])
     matplotlib.rcParams["axes.unicode_minus"] = False
     matplotlib.rcParams["path.simplify"] = True
     matplotlib.rcParams["path.simplify_threshold"] = 0.6
     matplotlib.rcParams["agg.path.chunksize"] = 10000
-    return "Microsoft YaHei UI" if os.name == "nt" else "DejaVu Sans"
+    return "Segoe UI" if os.name == "nt" else "DejaVu Sans"
 
 
 def _decimate_minmax(t: np.ndarray, y: np.ndarray, max_bins: int = 650) -> tuple[np.ndarray, np.ndarray]:
@@ -380,10 +376,10 @@ def generate_target_waveform(
     amp = float(params.get("amp", 0.1))
     offset = float(params.get("offset", 0.0))
 
-    if kind in ("step",) or kind.startswith("阶跃"):
+    if kind == "step":
         t_step = float(params.get("t_step", 0.05))
         ref = np.where(t >= t_step, offset + amp, offset)
-    elif kind in ("scurve",) or kind.startswith("S曲线"):
+    elif kind == "scurve":
         t_ramp = max(0.01, float(params.get("t_ramp", 0.12)))
         t_hold = max(0.0, float(params.get("t_hold", 0.16)))
         t1 = 0.04
@@ -395,11 +391,11 @@ def generate_target_waveform(
         prof = np.where(t < t3, up, dn)
         prof = np.where(t >= t4, 0.0, prof)
         ref = offset + amp * prof
-    elif kind in ("sine",) or kind.startswith("正弦"):
+    elif kind == "sine":
         freq = max(0.05, float(params.get("freq_hz", 2.0)))
         fade = _smoothstep5(t / min(0.08, 0.25 * dur))
         ref = offset + amp * fade * np.sin(2.0 * math.pi * freq * t)
-    elif kind in ("staircase",) or kind.startswith("五级"):
+    elif kind == "staircase":
         levels = [0.15, 0.35, 0.60, 0.85, 1.00]
         bidir = bool(params.get("bidirectional", True))
         seg_t = dur / len(levels)
@@ -420,7 +416,7 @@ def generate_target_waveform(
                 p_s = _smoothstep5((t - t0) / r) * _smoothstep5((t1 - t) / r)
                 m_s = (t >= t0) & (t <= t1)
                 ref[m_s] = offset + amp * lv * p_s[m_s]
-    elif kind in ("chirp",) or kind.startswith("线性扫频"):
+    elif kind == "chirp":
         f0 = max(0.1, float(params.get("f0_hz", 0.5)))
         f1 = max(f0 + 0.1, float(params.get("f1_hz", 25.0)))
         k_rate = (f1 - f0) / dur
@@ -491,7 +487,7 @@ def compute_engineering_kpis(
     settle_ms = None
     tail_pp = float(np.ptp(actual[int(0.85 * len(t)) :]))
 
-    if wave_kind in ("step",) or wave_kind.startswith("阶跃"):
+    if wave_kind == "step":
         t_step = float(wave_params.get("t_step", 0.05))
         y0 = float(ref[0])
         step_amp = float(ref[-1] - y0)
@@ -585,9 +581,9 @@ def compute_engineering_kpis(
 class ModuleTwinWorkbench:
     """Clean, high-efficiency engineering GUI for the single-joint eRob Module Digital Twin."""
 
-    def __init__(self, parent: tk.Misc, *, host_window: tk.Tk | None = None, auto_run: bool = True, lang: str = "zh") -> None:
+    def __init__(self, parent: tk.Misc, *, host_window: tk.Tk | None = None, auto_run: bool = True, lang: str = "en") -> None:
         self.parent = parent
-        self.lang: str = lang if lang in ("zh", "en", "ja") else "zh"
+        self.lang: str = "en"
         self.lang_var = tk.StringVar(value=self.lang)
         self._i18n_text: list[tuple[Any, str]] = []
         self._last_jm_info: tuple[float, int] | None = None
@@ -701,7 +697,7 @@ class ModuleTwinWorkbench:
         return tuple(labels)
 
     def set_language(self, lang: str) -> None:
-        if lang not in ("zh", "en", "ja"):
+        if lang != "en":
             return
         self.lang = lang
         self.lang_var.set(lang)
@@ -827,23 +823,6 @@ class ModuleTwinWorkbench:
         self._reg(ttk.Button(bar, text=self._t("btn_import"), style="Tool.TButton", command=self.import_json), "btn_import").pack(side="left", padx=2)
         self._reg(ttk.Button(bar, text=self._t("btn_export"), style="Tool.TButton", command=self.export_json), "btn_export").pack(side="left", padx=2)
 
-        # Prominent trilingual Language switcher button (ZH / EN / JA, default ZH)
-        self.lang_menu = tk.Menu(bar, tearoff=0)
-        for code, disp_name in LANGUAGES:
-            self.lang_menu.add_radiobutton(
-                label=disp_name,
-                variable=self.lang_var,
-                value=code,
-                command=lambda c=code: self.set_language(c),
-            )
-        self.btn_lang = ttk.Button(
-            bar,
-            text=self._t("btn_lang"),
-            style="Tool.TButton",
-            command=self._show_language_menu,
-        )
-        self.btn_lang.pack(side="right", padx=(8, 0))
-
         self.pos_unit_var = tk.StringVar(value="rad")
         unit_cb = ttk.Combobox(bar, textvariable=self.pos_unit_var, values=("rad", "deg"), state="readonly", width=5)
         unit_cb.pack(side="right", padx=(4, 0))
@@ -856,11 +835,6 @@ class ModuleTwinWorkbench:
         self.view_cb.pack(side="right", padx=(4, 10))
         self.view_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_view_mode_changed())
         self._reg(tk.Label(bar, text=self._t("lbl_view"), bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 9, "bold")), "lbl_view").pack(side="right")
-
-    def _show_language_menu(self) -> None:
-        x = self.btn_lang.winfo_rootx()
-        y = self.btn_lang.winfo_rooty() + self.btn_lang.winfo_height()
-        self.lang_menu.tk_popup(x, y)
 
     def _build_main_panes(self) -> None:
         paned = ttk.PanedWindow(self.container, orient="horizontal")
@@ -1810,7 +1784,7 @@ class ModuleTwinWorkbench:
                 )
             )
             if not resp.get("ok"):
-                self._worker_q.put(("err", resp.get("error", "仿真子进程未知错误")))
+                self._worker_q.put(("err", resp.get("error", "Unknown simulation worker error")))
                 return
             dbg = resp["dbg"]
             wall_ms = float(resp["wall_ms"])

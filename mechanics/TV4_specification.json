@@ -1,8 +1,8 @@
 {
-  "description": "eRob T V4 规格与示例机械模型参数。扭矩按模组输出侧表示。",
+  "description": "eRob T V4 specifications and example mechanical model parameters. Torques are referenced to the actuator output side.",
   "torque_assessment": {
     "field": "start_stop_allowable_torque_Nm",
-    "official_label": "启停峰值扭矩",
+    "official_label": "Start/stop peak allowable torque",
     "rule": "abs(required_output_torque_Nm) <= start_stop_allowable_torque_Nm"
   },
   "modules": {
@@ -52,7 +52,7 @@
       },
       "mass_properties": {
         "braked": {
-          "model": "110TV4带刹车",
+          "model": "110TV4 with brake",
           "mass_kg": 4.49,
           "com_m": [
             0.05908,
@@ -79,7 +79,7 @@
           "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
         },
         "without_brake": {
-          "model": "110TV4无刹车",
+          "model": "110TV4 without brake",
           "mass_kg": 4.31,
           "com_m": [
             0.05934,
@@ -163,7 +163,7 @@
       },
       "mass_properties": {
         "braked": {
-          "model": "70TV4带刹车",
+          "model": "70TV4 with brake",
           "mass_kg": 1.24,
           "com_m": [
             0.03941,
@@ -190,7 +190,7 @@
           "frame": "output_flange_X_shaft_Y_base_Z_right_handed"
         },
         "without_brake": {
-          "model": "70TV4无刹车",
+          "model": "70TV4 without brake",
           "mass_kg": 1.18,
           "com_m": [
             0.04121,
@@ -248,7 +248,7 @@
       "braked": true
     }
   },
-  "inertia_note": "电机转子惯量用于电机轴，整模组的输出法兰惯量用于装配。两者按各自坐标和参考点使用。",
-  "output_flange_tilt_model": "输出法兰在垂直于输出轴的两个方向采用相同弯矩转角刚度，转动中心取法兰原点。此值为整臂仿真设置。",
-  "mass_property_frame": "质量张量以输出法兰端面中心为原点。X 沿芯轴，Y 沿安装底座方向，Z 按右手定则。"
+  "inertia_note": "Motor rotor inertia applies to the motor shaft, while whole-module output-flange inertia applies to assembly modeling; each is referenced to its own frame and origin.",
+  "output_flange_tilt_model": "Isotropic bending stiffness along both axes perpendicular to the output shaft, pivoted at the output flange origin; configured for full-arm simulation.",
+  "mass_property_frame": "Inertia tensor is referenced to the output flange face center: X along the output shaft axis, Y toward the mounting base, and Z completing the right-handed frame."
 }

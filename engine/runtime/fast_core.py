@@ -1031,7 +1031,7 @@ def _joint_servo_core_prod_numba(
     fixture_J, fixture_K, fixture_C, mesh_g_w = scalars_base[-4], scalars_base[-3], scalars_base[-2], scalars_base[-1]
     stress_decay, stress_gain = scalars_base[-10], scalars_base[-9]
     if Jm / Ts + Bm <= 0.0 or Jl / Ts + Bl <= 0.0:
-        raise ValueError("阻尼隐式更新要求 J/Ts + B > 0")
+        raise ValueError("Implicit damping update requires J/Ts + B > 0")
 
     theta_m = Nkin * theta_l0
     omega_m = 0.0

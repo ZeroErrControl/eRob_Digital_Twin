@@ -1,28 +1,29 @@
-"""J12 客户自写程序最小示例（CANopen）：连接 → 读状态 → 相对 +N count → 回 q0 → 停止并确认 → 保存日志。
+"""Minimal customer client example (CANopen): connect -> read state -> relative +N counts -> return to q0 -> stop & verify -> save log.
 
-默认 --dry-run：只打印计划（JSON），不导入通讯库、不打开任何适配器、不写文件。
-加 --execute 才连接设备并执行一次；运动前请操作者先看过 dry-run 计划并确认。
+Defaults to --dry-run: prints the execution plan as JSON without importing communication libraries,
+opening adapters, or writing files. Pass --execute to connect and run once after operator review.
 
-全部数值从命令行给出，本程序不内置任何速度、窗口或分辨率。度 → count 用
-`python scripts/zeroerr.py units --counts-per-rev <每圈count> --deg 3 ...` 换算，每圈 count 由操作者确认。
+All numerical motion parameters come from CLI flags (no built-in speed, window, or resolution).
+Convert degrees to counts with:
+  python scripts/zeroerr.py units --counts-per-rev <counts_per_rev> --deg 3 ...
 
-调用的公开接口（canopen/scripts/motion_jobs.py）：
-  connect(...)            只建立通讯，不使能、不运动
-  read_state(s, can_id)   身份与状态快照（只读）；q0 取这里读到的 Pos
+Public API used (canopen/scripts/motion_jobs.py):
+  connect(...)            Establish communication only (no enable, no motion)
+  read_state(s, can_id)   Read-only identity and state snapshot; q0 is taken from Pos
   move_to(s, can_id, target, ..., after=...)
-                          PP 运动到目标并按到位判据等待；after 无默认值。失败、超时、Ctrl+C 时
-                          接口自身对该节点发 Halt 并确认停稳，结果 ok=false
-  stop_axes(s, [can_id])  Halt 并确认停稳，halt_sent 与 stopped 分别报告
-  save_log(s, path)       保存本会话全部接口调用记录；文件已存在则拒绝
-第 3、4 步用 after="preserve"：段与段之间保持使能和目标，由第 5 步统一停止并确认。
---after stop|preserve 是整个程序的结束动作，必须显式给出。
+                          Profile Position move to target and wait for arrival; after has no default.
+                          On error, timeout, or Ctrl+C, sends Halt and verifies standstill (ok=false)
+  stop_axes(s, [can_id])  Send Halt and verify standstill; reports halt_sent and stopped separately
+  save_log(s, path)       Write all API call logs; refuses to overwrite an existing file
+Steps 3 and 4 use after="preserve" so the drive stays enabled between segments before step 5 stops it.
+--after stop|preserve specifies the final action and must be provided explicitly.
 
-示例（离线模拟，结果带 simulated=true，不能当实机记录）：
+Example (offline simulation; output carries simulated=true and is not hardware evidence):
   python examples/j12_canopen_client.py --interface virtual --channel 1 --can-id 1 --counts 4369 \
       --speed 2913 --accel 2913 --decel 2913 --position-window 728 --stable-seconds 1 \
       --stable-tolerance 291 --wait-timeout 10 --after stop --log out/j12_canopen_log.json --execute
-GCAN-212：--interface gcan212 --channel 169.254.212.10:4001，运动须另加 --gcan-allow-control；
-不给 --local-address 时由工具包只读查询并自动选有线网卡。
+GCAN-212: use --interface gcan212 --channel 169.254.212.10:4001 and add --gcan-allow-control for motion;
+if --local-address is omitted, the toolkit auto-selects the wired NIC read-only.
 """
 from __future__ import annotations
 
@@ -41,11 +42,11 @@ def finite(kind, minimum=None, strict=False):
         try:
             value = kind(text)
         except ValueError:
-            raise argparse.ArgumentTypeError(f"不是有效的{'整数' if kind is int else '数值'}：{text}")
+            raise argparse.ArgumentTypeError(f"Not a valid {'integer' if kind is int else 'number'}: {text}")
         if not math.isfinite(value):
-            raise argparse.ArgumentTypeError(f"不接受 nan/inf：{text}")
+            raise argparse.ArgumentTypeError(f"NaN/Inf is not allowed: {text}")
         if minimum is not None and (value <= minimum if strict else value < minimum):
-            raise argparse.ArgumentTypeError(f"须{'大于' if strict else '不小于'} {minimum}：{text}")
+            raise argparse.ArgumentTypeError(f"Must be {'>' if strict else '>='} {minimum}: {text}")
         return value
     return convert
 
@@ -53,48 +54,48 @@ def finite(kind, minimum=None, strict=False):
 def nonzero_int(text):
     value = finite(int)(text)
     if value == 0:
-        raise argparse.ArgumentTypeError("相对位移 --counts 不能为 0")
+        raise argparse.ArgumentTypeError("Relative displacement --counts cannot be 0")
     return value
 
 
 def node_id(text):
     value = finite(int)(text)
     if not 1 <= value <= 127:
-        raise argparse.ArgumentTypeError("Node ID 须为 1–127")
+        raise argparse.ArgumentTypeError("Node ID must be in range 1-127")
     return value
 
 
 def parser():
     p = argparse.ArgumentParser(
-        description="J12 最小客户程序（CANopen）：连接→读状态→相对 +N count→回 q0→停止并确认→保存日志。"
-                    "默认 --dry-run 只打印计划，不连设备")
-    p.add_argument("--interface", required=True, help="ecan / gcan212 / virtual（离线模拟）/ slcan / gs_usb 等")
-    p.add_argument("--channel", required=True, help="ecan 通道号；gcan212 为 IP:端口；virtual 为模拟节点，如 1")
-    p.add_argument("--can-id", type=node_id, required=True, help="唯一运动节点 Node ID（1–127）")
-    p.add_argument("--counts", type=nonzero_int, required=True, help="相对 q0 的位移 count（整数，可为负，用 --counts=-4369）")
-    p.add_argument("--speed", type=finite(int, 0, strict=True), required=True, help="0x6081 轮廓速度 count/s")
-    p.add_argument("--accel", type=finite(int, 0, strict=True), help="0x6083 count/s²；省略沿用驱动当前值")
-    p.add_argument("--decel", type=finite(int, 0, strict=True), help="0x6084 count/s²；省略沿用驱动当前值")
-    p.add_argument("--position-window", type=finite(int, 0), required=True, help="到位窗口 count")
-    p.add_argument("--stable-seconds", type=finite(float, 0), required=True, help="窗口内连续稳定秒数")
-    p.add_argument("--stable-tolerance", type=finite(int, 0), help="稳定阈值 count，默认等于到位窗口")
-    p.add_argument("--wait-timeout", type=finite(float, 0, strict=True), required=True, help="单段到位超时 s")
+        description="Minimal customer client (CANopen): connect -> read state -> relative +N counts -> return to q0 -> stop & verify -> save log. "
+                    "Defaults to --dry-run (prints plan only without connecting)")
+    p.add_argument("--interface", required=True, help="ecan / gcan212 / virtual (offline simulation) / slcan / gs_usb, etc.")
+    p.add_argument("--channel", required=True, help="ecan channel index; IP:port for gcan212; simulated node for virtual (e.g., 1)")
+    p.add_argument("--can-id", type=node_id, required=True, help="Single motion target Node ID (1-127)")
+    p.add_argument("--counts", type=nonzero_int, required=True, help="Relative displacement from q0 in counts (signed integer; e.g., --counts=-4369)")
+    p.add_argument("--speed", type=finite(int, 0, strict=True), required=True, help="0x6081 profile velocity in counts/s")
+    p.add_argument("--accel", type=finite(int, 0, strict=True), help="0x6083 profile acceleration in counts/s^2 (omit to keep current drive value)")
+    p.add_argument("--decel", type=finite(int, 0, strict=True), help="0x6084 profile deceleration in counts/s^2 (omit to keep current drive value)")
+    p.add_argument("--position-window", type=finite(int, 0), required=True, help="Arrival position window in counts")
+    p.add_argument("--stable-seconds", type=finite(float, 0), required=True, help="Continuous settle duration inside window in seconds")
+    p.add_argument("--stable-tolerance", type=finite(int, 0), help="Settle span tolerance in counts (defaults to position-window)")
+    p.add_argument("--wait-timeout", type=finite(float, 0, strict=True), required=True, help="Per-segment arrival timeout in seconds")
     p.add_argument("--after", choices=("stop", "preserve"), required=True,
-                   help="程序结束动作，必须明确：stop=Halt 并确认停稳；preserve=保持使能与 q0 目标")
-    p.add_argument("--log", required=True, help="接口调用日志 JSON 路径（已存在则拒绝）")
-    p.add_argument("--stop-timeout", type=finite(float, 0, strict=True), help="停稳确认超时 s；省略用工具包默认")
-    p.add_argument("--stop-speed-tolerance", type=finite(int, 0, strict=True), help="停稳速度阈值 count/s")
-    p.add_argument("--stop-position-tolerance", type=finite(int, 0, strict=True), help="停稳位置极差 count")
-    p.add_argument("--stop-stable-seconds", type=finite(float, 0, strict=True), help="停稳需保持的秒数")
-    p.add_argument("--timeout", type=finite(float, 0, strict=True), help="SDO 超时 s；省略用工具包默认")
-    p.add_argument("--local-address", help="GCAN-212 本机有线 IPv4；省略或 auto 时工具包自动选择")
-    p.add_argument("--interface-index", type=int, help="GCAN-212 有线网卡序号")
-    p.add_argument("--gateway-channel", type=int, choices=(1, 2), help="GCAN-212 CAN 口")
+                   help="Explicit final action: stop=send Halt and verify standstill; preserve=remain enabled holding target q0")
+    p.add_argument("--log", required=True, help="Output JSON path for API call logs (refuses to overwrite existing file)")
+    p.add_argument("--stop-timeout", type=finite(float, 0, strict=True), help="Standstill verification timeout in s (omit for toolkit default)")
+    p.add_argument("--stop-speed-tolerance", type=finite(int, 0, strict=True), help="Standstill speed threshold in counts/s")
+    p.add_argument("--stop-position-tolerance", type=finite(int, 0, strict=True), help="Standstill position span threshold in counts")
+    p.add_argument("--stop-stable-seconds", type=finite(float, 0, strict=True), help="Standstill hold duration in seconds")
+    p.add_argument("--timeout", type=finite(float, 0, strict=True), help="SDO timeout in s (omit for toolkit default)")
+    p.add_argument("--local-address", help="Local wired IPv4 for GCAN-212 (omit or 'auto' for auto-selection)")
+    p.add_argument("--interface-index", type=int, help="Wired NIC interface index for GCAN-212")
+    p.add_argument("--gateway-channel", type=int, choices=(1, 2), help="GCAN-212 CAN port (1 or 2)")
     p.add_argument("--gcan-allow-control", action="store_true",
-                   help="GCAN-212 运动必需：身份与接线核对完成、操作者确认后才加")
+                   help="Required for GCAN-212 motion: pass only after verifying identity/wiring and operator approval")
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", help="只打印计划（默认）")
-    mode.add_argument("--execute", action="store_true", help="连接设备并执行一次")
+    mode.add_argument("--dry-run", action="store_true", help="Print execution plan only (default)")
+    mode.add_argument("--execute", action="store_true", help="Connect to device and execute once")
     return p
 
 
@@ -102,9 +103,9 @@ def parse(argv):
     p = parser()
     args = p.parse_args(argv)
     if args.interface == "gcan212" and not args.gcan_allow_control:
-        p.error("GCAN-212 默认只读：本程序要运动，须在身份与接线核对完成、操作者确认后显式加 --gcan-allow-control")
+        p.error("GCAN-212 is read-only by default: pass --gcan-allow-control explicitly after identity/wiring check and operator approval")
     if Path(args.log).exists():
-        p.error(f"日志文件已存在，不覆盖：{Path(args.log).resolve()}")
+        p.error(f"Log file already exists; refusing to overwrite: {Path(args.log).resolve()}")
     return args
 
 
@@ -127,26 +128,26 @@ def move_kwargs(args, target, relative):
 
 def plan(args):
     steps = [
-        {"call": "connect", "kwargs": connect_kwargs(args), "note": "只建立通讯：不使能、不运动"},
+        {"call": "connect", "kwargs": connect_kwargs(args), "note": "Establish communication only: no enable, no motion"},
         {"call": "read_state", "kwargs": {"can_id": args.can_id},
-         "note": "读身份与状态；q0 = 读到的 Pos。读失败、故障或没有 Pos 时不运动，直接保存日志退出"},
+         "note": "Read identity and state; q0 = Pos. On read failure, fault, or missing Pos, skip motion, save log, and exit"},
         {"call": "move_to", "kwargs": move_kwargs(args, args.counts, True),
-         "note": f"相对 q0 移动 {args.counts:+d} count；中间段 after=preserve"},
+         "note": f"Move {args.counts:+d} counts relative to q0; intermediate segment uses after=preserve"},
         {"call": "move_to", "kwargs": move_kwargs(args, "q0", False),
-         "note": "绝对目标回到 q0（运行时填入第 2 步读到的 Pos）"},
+         "note": "Return to absolute target q0 (filled at runtime from step 2 Pos)"},
     ]
     if args.after == "stop":
         steps.append({"call": "stop_axes", "kwargs": {"can_ids": [args.can_id]},
-                      "note": "Halt 并确认停稳；halt_sent 与 stopped 分别报告"})
-    steps += [{"call": "save_log", "kwargs": {"path": args.log}, "note": "保存全部接口调用记录"},
-              {"call": "close", "kwargs": {}, "note": "断开通讯，不发控制命令"}]
+                      "note": "Send Halt and verify standstill; reports halt_sent and stopped separately"})
+    steps += [{"call": "save_log", "kwargs": {"path": args.log}, "note": "Save complete API call log"},
+              {"call": "close", "kwargs": {}, "note": "Close communication without sending control commands"}]
     return {
         "example": "j12_canopen_client", "dry_run": not args.execute, "executed": False,
         "simulated_interface": args.interface == "virtual",
         "steps": steps,
-        "end_state": ("停止：Halt 并确认停稳后断开，驱动仍处于使能（Halt 保持）" if args.after == "stop" else
-                      "保持：回到 q0 后保持使能与目标，不发停止命令；需要停止时另行 stop 或 disable"),
-        "on_error": "任一步失败、超时或 Ctrl+C：已开始运动则对该节点 Halt 并确认停稳，再保存日志；不重试、不续跑",
+        "end_state": ("stop: send Halt, verify standstill, then disconnect; drive remains enabled (Halt hold)" if args.after == "stop" else
+                      "preserve: remain enabled holding target q0 without sending Halt; run stop or disable separately when needed"),
+        "on_error": "On any failure, timeout, or Ctrl+C: if motion started, send Halt to the node, verify standstill, save log, and exit without retrying",
     }
 
 
@@ -166,24 +167,24 @@ def execute(args, steps):
         state = results["read_state"] = api.read_state(session, args.can_id)
         q0 = (state.get("values") or {}).get("Pos")
         if not state.get("ok") or state.get("fault") or q0 is None:
-            summary["error"] = "状态读取失败、驱动故障或没有位置值，未运动"
+            summary["error"] = "State read failed, drive fault active, or Pos missing; no motion executed"
             return summary
         summary["q0"] = q0
         moved = True
         results["move_relative"] = api.move_to(session, **steps[2]["kwargs"])
         if not results["move_relative"].get("ok"):
-            summary["error"] = "相对运动未完成；接口已对该节点 Halt，结果见 move_relative"
+            summary["error"] = "Relative move did not complete; Halt sent to node, see move_relative"
             return summary
         results["move_back"] = api.move_to(session, **{**steps[3]["kwargs"], "target": q0})
         if not results["move_back"].get("ok"):
-            summary["error"] = "回 q0 未完成；接口已对该节点 Halt，结果见 move_back"
+            summary["error"] = "Return to q0 did not complete; Halt sent to node, see move_back"
             return summary
         if args.after == "stop":
             stop = results["stop"] = api.stop_axes(session, [args.can_id])
             stopped = True
             summary["ok"] = bool(stop.get("halt_sent") and stop.get("stopped"))
             if not summary["ok"]:
-                summary["error"] = "Halt 未送达或未确认停稳"
+                summary["error"] = "Halt was not delivered or standstill was not confirmed"
         else:
             summary["ok"] = True
         return summary
@@ -208,7 +209,7 @@ def execute(args, steps):
 
 
 def main(argv=None):
-    for stream in (sys.stdout, sys.stderr):  # 与工具包其他入口一致：中文 Windows 管道下也输出 UTF-8
+    for stream in (sys.stdout, sys.stderr):  # Consistent with toolkit entries: UTF-8 output under Windows pipes
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     args = parse(sys.argv[1:] if argv is None else argv)

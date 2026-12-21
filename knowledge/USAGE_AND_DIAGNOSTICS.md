@@ -1,7 +1,5 @@
 # Actuator Usage & Fault Diagnostics
 
-**English** | **[简体中文](USAGE_AND_DIAGNOSTICS_zh.md)**
-
 1. **Select a model.** Pick the target actuator model from the [Model Index](models.json). The six-axis Newton assembly example uses `110T V4` for axes 1–3 and `70T V4` for axes 4–6.
 2. **Check operating conditions.** The [searchable page-by-page manual text](manual_pages.json) spans 115 pages; for the complete official PDF manual and latest revisions, visit the [ZeroErr Official eRob Downloads page](https://www.zeroerr.cn/download/eRob.html). In the original manual, refer to wiring from pp. 22 & 33+, brake from p. 44+, encoders from p. 50+, commissioning and loaded PID tuning from pp. 65–66+, mechanical mounting from p. 76+, STO from p. 81+, torque-speed curves from p. 91+, faults on pp. 103–109, and stiffness on pp. 110–111. Curves, tables, and diagrams in the official PDF manual are authoritative.
 3. **Check commands and units.** Consult the [Communication Reference](../communication/README.md) for bus- and firmware-specific objects, read/write permissions, array bounds, and engineering units. Multi-axis CSP on production modules applies synchronized targets to all axes through the chosen CANopen or EtherCAT master.

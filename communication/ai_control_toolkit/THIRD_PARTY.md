@@ -1,7 +1,5 @@
 # Third-Party Dependencies & External Software
 
-**English** | **[简体中文](THIRD_PARTY_zh.md)**
-
 This public toolkit contains only Python standard-protocol communication scripts and public ZeroErr protocol configuration files (EDS / ESI / standard object and fault dictionaries); it does not include closed-source third-party vendor binaries (DLLs or installers). Acquisition and licensing notes for external software and dependencies are listed below:
 
 - **Open-Source Python Dependencies**: Installed via `requirements.txt`, including `python-can`, `canopen`, `pyserial`, and `pysoem` (with optional `gs-usb` and `pyusb` on macOS). Each package remains the property of its respective authors under its own open-source license.

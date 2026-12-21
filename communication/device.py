@@ -22,7 +22,7 @@ def _cia_status(upload):
     def value(index, sub, size, signed=False):
         data = bytes(upload(index, sub))
         if len(data) != size:
-            raise ValueError(f"{index:#06x}:{sub} 应为 {size} 字节，收到 {len(data)} 字节")
+            raise ValueError(f"Expected {size} bytes for {index:#06x}:{sub}, received {len(data)} bytes")
         return int.from_bytes(data, "little", signed=signed)
 
     channels = {key: value(index, 0, size, signed)
@@ -34,21 +34,21 @@ def _cia_status(upload):
 def read_status(protocol, node, *, channel=0, interface=None, device_index=0):
     """Collect sequential live readings via CANopen or EtherCAT. EtherCAT discovery must own an idle interface."""
     if protocol not in {"canopen", "ethercat"}:
-        raise ValueError("协议可选 canopen、ethercat")
+        raise ValueError("Protocol must be 'canopen' or 'ethercat'")
     node = int(node)
     if node < 1 or (protocol != "ethercat" and node > 127):
-        raise ValueError("CANopen 节点为 1～127；EtherCAT 从站按物理顺序从 1 编号")
+        raise ValueError("CANopen node ID must be 1..127; EtherCAT slave position starts at 1 in physical order")
     if protocol == "ethercat":
         import pysoem
 
         if not interface:
-            raise ValueError("EtherCAT 要求指定空闲网卡的 Npcap 设备名")
+            raise ValueError("EtherCAT requires the Npcap device name of an idle network interface")
         master = pysoem.Master()
         master.open(interface)
         try:
             count = master.config_init()
             if node > count:
-                raise ValueError(f"网卡找到 {count} 台从站，请核对物理顺序 {node}")
+                raise ValueError(f"Found {count} slave(s) on the network interface; verify physical slave position {node}")
             channels, units = _cia_status(master.slaves[node - 1].sdo_read)
         finally:
             master.close()
@@ -66,5 +66,5 @@ def read_status(protocol, node, *, channel=0, interface=None, device_index=0):
                 # The outer context owns the adapter; stop network receive before closing it.
                 network.disconnect()
     return {"protocol": protocol, "node": node, "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "channels": channels, "units": units, "error_description_zh": explain_drive(channels["ErrorCode"]),
+            "channels": channels, "units": units, "error_description": explain_drive(channels["ErrorCode"]),
             "sampled_together": False}

@@ -1,7 +1,5 @@
 # Actuator Parameter Calibration Workflow & Reproducible Example
 
-**English** | **[简体中文](README_zh.md)**
-
 This directory provides the **end-to-end physics-based parameter identification workflow** for ZeroErr `eRob` rotary actuators together with a **complete, reproducible 39-case hardware calibration example** (`eRob142-120 V4`) that runs directly on this repository's 20 kHz / 40 kHz closed-loop solver (`engine/` + `parameters/`).
 
 ---
@@ -10,8 +8,8 @@ This directory provides the **end-to-end physics-based parameter identification 
 
 | Path | Description |
 |---|---|
-| [CALIBRATION_WORKFLOW.md](CALIBRATION_WORKFLOW.md) · [CALIBRATION_WORKFLOW_zh.md](CALIBRATION_WORKFLOW_zh.md) | Standalone general calibration SOP: 4-tier parameter observability, Stage 0 board snapshot, 27-case no-load + 12-case pendulum gravity-load excitation design, 20 kHz closed-loop fitting chain (Stage 0–4 & L1–L5), acceptance criteria, and multi-axis installed-joint quick refinement |
-| [erob142_120_v4/README.md](erob142_120_v4/README.md) · [erob142_120_v4/README_zh.md](erob142_120_v4/README_zh.md) | Complete worked example for `eRob142-120 V4` (`Nkin = 121`, `FILT 5`, `133.023 N·m` gravity load): full 39-case manifest, real CSV samples, `v11 → v12 → v13` parameter evolution, and all 15 unseen blind-holdout results with 8 diagnostic figures |
+| [CALIBRATION_WORKFLOW.md](CALIBRATION_WORKFLOW.md) | Standalone general calibration SOP: 4-tier parameter observability, Stage 0 board snapshot, 27-case no-load + 12-case pendulum gravity-load excitation design, 20 kHz closed-loop fitting chain (Stage 0–4 & L1–L5), acceptance criteria, and multi-axis installed-joint quick refinement |
+| [erob142_120_v4/README.md](erob142_120_v4/README.md) | Complete worked example for `eRob142-120 V4` (`Nkin = 121`, `FILT 5`, `133.023 N·m` gravity load): full 39-case manifest, real CSV samples, `v11 → v12 → v13` parameter evolution, and all 15 unseen blind-holdout results with 8 diagnostic figures |
 | [erob142_120_v4/calibrate_noload.py](erob142_120_v4/calibrate_noload.py) | Stage A (27 no-load cases) 20 kHz closed-loop identification & verification script |
 | [erob142_120_v4/calibrate_unified.py](erob142_120_v4/calibrate_unified.py) | Stage B (12 loaded + 27 no-load = 39 cases) unified 20 kHz closed-loop identification & verification script |
 | [erob142_120_v4/data/](erob142_120_v4/data/) | Real bench measurement dataset: read-only board snapshot, uncalibrated `v11` prior, and all 39 normalized CSV recordings (`~6.2 MB`) |

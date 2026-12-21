@@ -1,7 +1,5 @@
 # Six-Axis Newton Application Examples: TCP Trajectory Planning & Optimization
 
-**English** | **[简体中文](README_zh.md)**
-
 **Scope:** The two examples below demonstrate task specification, inverse kinematics, closed-loop optimization, and offline replay. The 800 Hz rate indicates that all six joints simultaneously adopt a new target group every 1.25 ms in simulation. Production hardware deployment requires implementing synchronized cyclic target dispatch over `CANopen` or `EtherCAT`; see [Multi-Axis CSP for Production Modules](../communication/README.md#multi-axis-csp-for-production-modules).
 
 | Pattern | Strokes | Path Duration | 800 Hz Command Groups | Targets, Commands & Real-Hardware Validation |

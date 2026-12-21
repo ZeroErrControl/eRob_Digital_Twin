@@ -1,62 +1,62 @@
-# CANopen 通讯参考
+# CANopen Communication Reference
 
-## 运动中的报警检查
+## Fault & Alarm Checks During Motion
 
-运动准备、每段目标下发前和运行轮询均读取 Statusword、ErrorCode、ErrorRegister。状态字故障位置位、故障码非零、错误寄存器非零或任一读取失败时，不继续运动目标；运行中的失败进入既有 Halt 与停稳确认。0x1001=0x11 含一般性错误与通信错误位，即使0x603F=0也不能当成全部无异常；不自动清码、复位或清错误历史。
+Motion preparation, pre-dispatch checks before every segment target, and runtime polling all read `Statusword`, `ErrorCode`, and `ErrorRegister`. If the statusword fault bit is set, `ErrorCode` is non-zero, `ErrorRegister` is non-zero, or any read fails, no further motion targets are issued; failures during active motion enter the existing Halt and standstill confirmation path. `0x1001=0x11` contains both generic error and communication error bits — even if `0x603F=0`, it must not be treated as error-free. The toolkit never automatically clears error codes, resets faults, or clears error history.
 
-Halt、停稳确认和失能仍可在有报警时尝试。SDO轮询不是硬实时安全保护，检测存在轮询与超时延迟；通信丢失时不能保证停止指令送达。结果分别报告 Halt 已发送与已确认停稳，未知就保留未知。静止休息期间的报警会在下一段目标前拦截，不宣称休息中即时检出。
+Halt, standstill confirmation, and disable may still be attempted while an alarm is present. SDO polling is not hard real-time safety protection: detection incurs polling and timeout latency, and stop commands cannot be guaranteed delivered if communication is lost. Results report Halt sent and standstill confirmed separately; if unknown, they remain unknown. Alarms occurring during stationary rest periods are intercepted before the next segment target, with no claim of instantaneous detection during rest.
 
-## 常用公开对象
+## Common Public Objects
 
-| 对象 | 别名 | 单位／用途 |
+| Object | Alias | Units / Purpose |
 |---|---|---|
-| 0x1018:1 / :2 / :3 | VendorId / ProductCode / RevisionNumber | 设备身份 |
-| 0x6040 / 0x6041 | Controlword / Statusword | CiA402 控制字与状态字 |
-| 0x603F | ErrorCode | 驱动故障码 |
-| 0x6060 / 0x6061 | OperationMode / ModeDisplay | PP=1，PV=3，PT=4 |
-| 0x6064 / 0x606C | Pos / SpdActual | 输出端位置 count、速度 count/s |
-| 0x607A / 0x60FF | TargetPosition / Speed | 目标位置、目标速度 |
-| 0x6081 / 0x6083 / 0x6084 | ProfileVelocity / Accel / Decel | count/s、count/s²、count/s² |
-| 0x6071 / 0x6077 / 0x6078 | TargetTorque / TorqueActual / CurrentActual | 额定电流千分比 |
-| 0x6075 | RatedCurrent | 额定电流 mA |
-| 0x6079 | VBus | 母线电压 mV |
-| 0x2240 / 0x2241 | MotorEncPos / DualEncoderDifference | 电机编码器位置／双编码器差值 |
-| 0x1010:1 | StoreParameters | 写入 ASCII save；手册定义状态 1=执行中，2=完成 |
+| `0x1018:1` / `:2` / `:3` | `VendorId` / `ProductCode` / `RevisionNumber` | Device identity |
+| `0x6040` / `0x6041` | `Controlword` / `Statusword` | CiA402 controlword and statusword |
+| `0x603F` | `ErrorCode` | Drive fault code |
+| `0x6060` / `0x6061` | `OperationMode` / `ModeDisplay` | PP=1, PV=3, PT=4 |
+| `0x6064` / `0x606C` | `Pos` / `SpdActual` | Output-side position (`count`), velocity (`count/s`) |
+| `0x607A` / `0x60FF` | `TargetPosition` / `Speed` | Target position, target velocity |
+| `0x6081` / `0x6083` / `0x6084` | `ProfileVelocity` / `Accel` / `Decel` | `count/s`, `count/s²`, `count/s²` |
+| `0x6071` / `0x6077` / `0x6078` | `TargetTorque` / `TorqueActual` / `CurrentActual` | Thousandths of rated current (0.1%) |
+| `0x6075` | `RatedCurrent` | Rated current (`mA`) |
+| `0x6079` | `VBus` | DC bus voltage (`mV`) |
+| `0x2240` / `0x2241` | `MotorEncPos` / `DualEncoderDifference` | Motor encoder position / dual-encoder difference |
+| `0x1010:1` | `StoreParameters` | Write ASCII `save`; manual defines status 1=in progress, 2=completed |
 
-公开EDS未列0x1008/0x1009/0x100A，但70F样机已实际返回这些字符串。identity/identity-state会按标准SDO尝试有界上传（最长128字节、19段），支持分段；不支持、超时、格式异常分别记录。超时不重发、不清错、不升级固件。0x1018:4仍未纳入本版公共身份接口。对象类型、权限、位长与 PDO 属性来自原始 EDS；用 `dictionary` 或 `objects.json` 查询。单位与每圈 count 见 [单位说明](../../references/units.md)。
+The public EDS does not list `0x1008`/`0x1009`/`0x100A`, but 70F hardware units actually return these strings. `identity`/`identity-state` attempt bounded standard SDO uploads (maximum 128 bytes, 19 segments) with segmented transfer support; unsupported, timeout, and format anomalies are recorded separately. Timeouts never trigger resends, error clearing, or firmware upgrades. `0x1018:4` is not yet included in this release's public identity interface. Object types, access permissions, bit lengths, and PDO attributes originate from the official EDS; query them with `dictionary` or `objects.json`. See [Units Reference](../../references/units.md) for units and counts per revolution.
 
-## 收发与运动
+## Messaging & Motion
 
-- 标准 11 位 CAN 帧；SDO 请求 0x600+Node ID，响应 0x580+Node ID。设备发现读取 0x1018:1；不发送 NMT Reset。每次事务只使用指定 Node ID。
-- CiA402 失能后设置模式与零目标，再按 0x0006、0x0007、0x000F 使能；使能/失能间隔大于 300 ms，新使能后至少 500 ms 再发运动目标（通讯手册第 41–42 页）。
-- PP 按手册 V1.10 §5.6.1 握手：等 0x6041 bit12=0 后拉高 bit4，等 bit12=1 后释放 bit4。相对运动在主机侧用当前位置加位移构造绝对目标（手册写明 bit6 相对运动不支持）。PV/PT 使用驱动内置轮廓。
-- Halt（0x6040 bit8）按 0x605D 停止选项减速；手册默认 1 为按减速斜坡停止并保持使能。撤销 Halt 会继续旧目标，所以处于 Halt 且旧目标离当前位置超过窗口时，作业拒绝运动（`stale_target`），先 `disable` 再运行。
-- 停止确认：Halt 后持续读 SpdActual 与 Pos，`--stop-timeout` 内连续 `--stop-stable-seconds` 速度绝对值 ≤ `--stop-speed-tolerance`、位置极差 ≤ `--stop-position-tolerance` 才 `stopped: true`。保持期间每次读取都要同时达标，任一次速度超限或位置极差超限就重新计时。缺省 5 s、0.2 s、10 count/s、2 count 是工具策略，不是设备参数；按测试计划时显式传入。计划“最多观测 5 秒，连续 1 秒速度 ≤ 0.2°/s、位置变化 ≤ 0.2°”按 524288 count/圈换算（`units --counts-per-rev 524288 --deg-per-s 0.2 --window-deg 0.2`）为 `--stop-timeout 5 --stop-stable-seconds 1 --stop-speed-tolerance 291 --stop-position-tolerance 291`。
-- 每条命令是一次独立连接，命令结束即断开（不失能、不发 NMT）；重连不使能、不重放旧命令。
-- GCAN-212 默认只读，见 [GCAN-212 接入说明](../../references/gcan212.md)；`--gcan-allow-control` 逐条放开控制。
+- Standard 11-bit CAN frames; SDO request `0x600+Node ID`, response `0x580+Node ID`. Device discovery reads `0x1018:1` and never sends NMT Reset. Each transaction addresses only the specified Node ID.
+- CiA402 enable sequence: after disabling, set operation mode and zero targets, then enable via `0x0006`, `0x0007`, `0x000F`; keep > 300 ms between enable/disable transitions, and wait at least 500 ms after a fresh enable before sending motion targets (communication manual pp. 41–42).
+- PP follows manual V1.10 §5.6.1 handshake: wait for `0x6041` bit12=0 before raising bit4, wait for bit12=1, then release bit4. Relative motion computes an absolute target on the host by adding the displacement to the current position (the manual states bit6 relative motion is unsupported). PV/PT use the drive's built-in profiles.
+- Halt (`0x6040` bit8) decelerates according to `0x605D` halt option code; the manual default 1 stops along the deceleration ramp while remaining enabled. Clearing Halt resumes the previous target, so when an axis is in Halt and the old target lies outside the position window from the current position, jobs reject motion (`stale_target`) — run `disable` first.
+- Standstill confirmation: after Halt, continuously read `SpdActual` and `Pos`; `stopped: true` is reported only when `|SpdActual| <= --stop-speed-tolerance` and position span `<= --stop-position-tolerance` continuously for `--stop-stable-seconds` within `--stop-timeout`. Every sample during the hold interval must satisfy both thresholds; any single exceedance of velocity or position span restarts the hold timer. Defaults (`5 s`, `0.2 s`, `10 count/s`, `2 count`) are toolkit policy rather than device parameters; pass test-plan values explicitly. For a plan specifying "observe up to 5 s; continuous 1 s with velocity ≤ 0.2°/s and position change ≤ 0.2°", converting at 524288 counts/rev (`units --counts-per-rev 524288 --deg-per-s 0.2 --window-deg 0.2`) yields `--stop-timeout 5 --stop-stable-seconds 1 --stop-speed-tolerance 291 --stop-position-tolerance 291`.
+- Each CLI command opens an independent connection and disconnects upon exit (without disabling or sending NMT); reconnecting neither enables drives nor replays previous commands.
+- GCAN-212 is read-only by default — see [GCAN-212 Setup Guide](../../references/gcan212.md); pass `--gcan-allow-control` per command to permit control operations.
 
-## 命令与示例
+## Commands & Examples
 
-前缀 `python scripts/zeroerr.py canopen --interface ecan --channel 0`（下表写作 `CO`；复制时换成完整前缀）。`--can-id`、`--can-ids`、`--gcan-allow-control`、`--timeout`（SDO 超时，默认 0.5 s）等根参数写在子命令之前。数值按 S/M 型号每圈 524288 count 举例（3° = 4369、2°/s = 2913、0.5° = 728、0.2° = 291）。
+Prefix: `python scripts/zeroerr.py canopen --interface ecan --channel 0` (replace with full prefix when running). Root arguments such as `--can-id`, `--can-ids`, `--gcan-allow-control`, and `--timeout` (SDO timeout, default `0.5 s`) go before the subcommand. Example counts assume S/M models with 524288 counts/rev (3° = 4369, 2°/s = 2913, 0.5° = 728, 0.2° = 291).
 
-| 命令 | 作用 |
+| Command | Purpose |
 |---|---|
-| `dictionary`、`adapters` | 查公开字典、列适配器候选，不连设备 |
-| `gateway-probe`、`identity-state` | GCAN-212 专用：只收网关通知；逐项读身份与状态 |
-| `discover` | 扫描 Node ID（读 0x1018:1） |
-| `state read/write` | 读写公开对象，写入返回写前值与读回值 |
-| `monitor` | 只读周期读取，单节点或多节点 |
-| `identity` | 多节点识别与映射表（M01） |
-| `motion position/velocity/current` | 定时运动 `--seconds` 后按 `--after` 结束，可边动边采集 |
-| `move-wait`、`sequence` | PP 到位等待；点位序列（J03/J09/J10） |
-| `velocity-run` | 速度分段运行（J04） |
-| `axis-move`、`queue`、`multi-move` | 只动一轴（M02）、逐轴顺序（M03）、同一任务多轴（M05） |
-| `stop`、`stop-all`、`disable`、`disable-all` | Halt 并确认停稳；失能 |
-| `fault-reset` | bit7 复位故障，可只读观察 |
-| `param-roundtrip` | 失能下参数往返（J07），不保存 |
-| `pdo-config`、`capture`、`save` | 配置 TxPDO；采集；显式保存参数 |
+| `dictionary`, `adapters` | Query public object dictionary; list adapter candidates (no hardware connection) |
+| `gateway-probe`, `identity-state` | GCAN-212 specific: listen only for gateway status notifications; read identity and state item by item |
+| `discover` | Scan Node IDs (reads `0x1018:1`) |
+| `state read/write` | Read/write public objects; writes return pre-write value and readback value |
+| `monitor` | Read-only periodic polling for single or multiple nodes |
+| `identity` | Multi-node identification and mapping table (M01) |
+| `motion position/velocity/current` | Timed motion for `--seconds`, then finalize via `--after`; supports simultaneous capture |
+| `move-wait`, `sequence` | PP arrival wait; multi-point sequence (J03/J09/J10) |
+| `velocity-run` | Segmented velocity execution (J04) |
+| `axis-move`, `queue`, `multi-move` | Move one axis while monitoring others (M02), sequential per-axis moves (M03), multi-axis moves in one job (M05) |
+| `stop`, `stop-all`, `disable`, `disable-all` | Issue Halt and confirm standstill; disable drives |
+| `fault-reset` | Bit7 fault reset with optional read-only observation |
+| `param-roundtrip` | Disabled-state parameter write/readback/restore roundtrip (J07) without saving |
+| `pdo-config`, `capture`, `save` | Configure TxPDO; capture data; explicitly save parameters |
 
-完整示例（每条可直接运行）：
+Complete runnable examples:
 
 ```text
 python scripts/zeroerr.py canopen dictionary Pos
@@ -88,69 +88,76 @@ python scripts/zeroerr.py canopen --interface ecan --channel 0 --can-id 1 captur
 python scripts/zeroerr.py canopen --interface ecan --channel 0 --can-id 1 save
 ```
 
-要点：
-- 点位 `目标[:abs|rel|q0][:停留秒]`：`q0`、`q0+N`、`N:q0` 是相对作业起点的绝对目标，`N:rel` 相对本段起点；负数写 `--point=-4369:rel`。`queue`/`multi-move` 用 `--point`（各轴相同）或 `--plan 节点=点位,点位`（逐轴）。
-- 到位：`|Pos−目标| ≤ --position-window`，进入窗口后连续 `--stable-seconds` 位置极差 ≤ `--stable-tolerance`（默认等于窗口），且这段时间每次读数 |SpdActual| ≤ `--stop-speed-tolerance`（与停稳确认同一速度阈值，缺省 10 count/s 为工具策略；运动段每个轮询周期因此多读一次 SpdActual），`criteria.speed_tolerance_count_s` 与 `segments[].max_abs_speed_in_hold` 给出所用阈值与实测最大值；单段超时 `--wait-timeout`，可加作业总时长 `--total-timeout`。
-- 速度阈值须明显小于运动速度：位置作业（含 `axis-move`）、`velocity-run`、`motion velocity/position --after stop` 中，`--stop-speed-tolerance`（含缺省 10 count/s）≥ |运动速度| 时在打开适配器前拒绝（`move_to` 公开接口同样抛 `ValueError`），提示“速度阈值不小于运动速度，停稳判据无效”；速度为 0 不比较。工具只拦截“≥”，阈值接近运动速度时判据同样无效，按测试计划取运动 2913、阈值 291 count/s。
-- `--after` 必填。作业中任一段超时、故障、掉使能、通讯异常或 Ctrl+C：对作业内全部轴 Halt（失败轴最后），逐轴确认停稳；命令行按 Ctrl+C 时输出结果 JSON，退出码 1；每个轮询周期检查作业内全部轴，含已走完和排队中的。`axis-move` 非目标轴超过 `--other-tolerance` 时只 Halt 运动轴，不向非目标轴发任何命令。
-- `velocity-run`：t0 取速度指令实际下发时刻，`--run-seconds` 到时 Halt；静止 `--rest-seconds` 从停稳确认完成起算，最后一段之后不静止；`--after preserve` 时最后一段到时不 Halt，位置限位随作业结束失效。
-- `param-roundtrip` 需失能；拒绝控制/运动目标对象和通讯参数区；任一步失败或 Ctrl+C 都尽力恢复原值（`cancelled`、`restored`、`restored_readback`），不写 0x1010。
-- `fault-reset` 只复位：`ok` 等于故障位在 `--reset-timeout` 内清除；`--observe-seconds` 观察期出现使能则 `ok: false`。
-- `--record-*` 记录覆盖整个作业：运动阶段，以及结束或出错后的 Halt 与停稳确认阶段，直到作业返回（结果 `recording.coverage` 写明）。停止阶段读取失败只把该节点记进 `recording.lost_nodes`（标 `recording_phase`），总线错误记为 `recording.stop_phase_error`，都不会打断 Halt 或停稳确认。
-- `stopped` 不为 true 时结果带 `error` 原文，`motion`/`capture --after stop`、`stop`、`stop-all` 与作业措辞一致：“Halt 已发送，节点 N 在 X s 内未确认静止”或“Halt 未送达节点 N（原因）”；作业本身已出错时追加在原 error 后面。`stop` 遇 Halt 未送达时输出 `halt_sent: false`、`stopped: false`、`halt_error`，不只抛原始异常。
-- `--output`、`--record-output` 文件已存在则拒绝。
+Key notes:
+- Point syntax `target[:abs|rel|q0][:dwell_s]`: `q0`, `q0+N`, and `N:q0` are absolute targets relative to the job start position; `N:rel` is relative to the current segment start; prefix negative values with `=`, e.g., `--point=-4369:rel`. `queue`/`multi-move` accept `--point` (identical across axes) or `--plan node=pt,pt` (per axis).
+- Arrival criteria: `|Pos − target| <= --position-window`, followed by continuous `--stable-seconds` with position span `<= --stable-tolerance` (defaults to the position window) AND every sample during that hold having `|SpdActual| <= --stop-speed-tolerance` (the same velocity threshold used for standstill confirmation; default `10 count/s` is toolkit policy, adding one `SpdActual` read per polling cycle during motion segments). `criteria.speed_tolerance_count_s` and `segments[].max_abs_speed_in_hold` report the threshold used and the measured maximum. Per-segment timeout is `--wait-timeout`; an optional job-wide cap is `--total-timeout`.
+- Velocity threshold must be significantly smaller than motion speed: in position jobs (including `axis-move`), `velocity-run`, and `motion velocity/position --after stop`, if `--stop-speed-tolerance` (including the default `10 count/s`) `>= |motion_speed|`, the command is rejected before opening the adapter (the public `move_to` API likewise raises `ValueError`), reporting that a speed threshold not smaller than the motion speed invalidates standstill determination (skipped if speed is 0). The tool strictly blocks `>=`, but thresholds close to motion speed are also ineffective; follow test plans (e.g., motion speed 2913 count/s, threshold 291 count/s).
+- `--after` is mandatory. On any segment timeout, fault, loss of enable, communication exception, or Ctrl+C during a job: Halt is issued to all axes in the job (failed axis last) and standstill is confirmed per axis; pressing Ctrl+C on the CLI outputs the result JSON and exits with code 1; every polling cycle checks all axes in the job (including completed and queued axes). In `axis-move`, if a non-target axis exceeds `--other-tolerance`, only the moving axis is Halted — zero commands are sent to non-target axes.
+- `velocity-run`: `t0` is the timestamp when the velocity command is actually issued; Halt is sent when `--run-seconds` elapses; stationary rest `--rest-seconds` starts after standstill confirmation completes (no rest after the final segment); with `--after preserve`, Halt is skipped at the end of the final segment and the position guard ceases when the job ends.
+- `param-roundtrip`: requires the drive to be disabled; rejects control/motion target objects and communication parameter regions; on any failure or Ctrl+C, makes best-effort restoration of the original value (`cancelled`, `restored`, `restored_readback`) and never writes `0x1010`.
+- `fault-reset`: resets only; `ok` is true iff the fault bit clears within `--reset-timeout`; if the drive becomes enabled during `--observe-seconds`, `ok: false`.
+- `--record-*`: recording spans the entire job — the motion phase plus the Halt and standstill-confirmation phases after normal completion or failure, until the job returns (documented in `recording.coverage`). Read failures during the stop phase only append the node to `recording.lost_nodes` (tagged with `recording_phase`), and bus errors are recorded in `recording.stop_phase_error`; neither interrupts Halt or standstill confirmation.
+- Whenever `stopped` is not true, the result includes an explicit `error` message using consistent phrasing across `motion`/`capture --after stop`, `stop`, `stop-all`, and jobs (indicating either that Halt was sent to node N but standstill was not confirmed within X s, or that Halt was not delivered to node N along with the cause); if the job already had an error, this message is appended. If Halt delivery fails during `stop`, it outputs `halt_sent: false`, `stopped: false`, and `halt_error` rather than solely raising a raw exception.
+- `--output` and `--record-output` reject existing file paths (no silent overwrite).
 
-主要 JSON 字段（`halt_sent` / `stopped` 在 `stop` 下，不在顶层；EtherCAT 在顶层。`--after preserve` 成功时没有 `stop`，看 `final_state`）：点位作业 `criteria`、`profile`（读回的 ProfileVelocity/Accel/Decel）、`q0`、`segments[]`（`target`、`setpoint_sent`/`setpoint_acknowledged`、`arrival_s`、`error_at_arrival`、`result`）、`completed_rounds`、`max_abs_position_error`、`total_elapsed_s`、`stop.halt_sent`/`stop.stopped`/`stop.axes[]`、`failure{kind, can_id}`、`cancelled`、`commands_by_node`、`recording.channels[]`（实际频率、最大缺口）、`recording.coverage`、`error`（未确认停稳或 Halt 未送达时）；`axis-move` 另有 `other_axes[]`；`multi-move` 有 `timing[]` 与 `sync_note`（不是同步控制）；`velocity-run` 每段 `halt_to_standstill_s`、`standstill_rest_s`；`monitor` 有 `start_snapshot`/`end_snapshot`、`summary[]`、`node_errors`、`commands_sent`（应为 0）；`identity` 有 `identified_count`、`unresponsive_ids`、`mapping`。离线模拟时顶层另有 `simulated`、`simulation_note`。
+Main JSON fields (`halt_sent` / `stopped` live under `stop`, not at the top level — whereas EtherCAT places them at the top level; when `--after preserve` succeeds there is no `stop` block, inspect `final_state`): position jobs return `criteria`, `profile` (readback of `ProfileVelocity`/`Accel`/`Decel`), `q0`, `segments[]` (`target`, `setpoint_sent`/`setpoint_acknowledged`, `arrival_s`, `error_at_arrival`, `result`), `completed_rounds`, `max_abs_position_error`, `total_elapsed_s`, `stop.halt_sent`/`stop.stopped`/`stop.axes[]`, `failure{kind, can_id}`, `cancelled`, `commands_by_node`, `recording.channels[]` (actual rate, max gap), `recording.coverage`, and `error` (when standstill is unconfirmed or Halt undelivered); `axis-move` adds `other_axes[]`; `multi-move` adds `timing[]` and `sync_note` (not synchronized interpolation); `velocity-run` includes per-segment `halt_to_standstill_s` and `standstill_rest_s`; `monitor` includes `start_snapshot`/`end_snapshot`, `summary[]`, `node_errors`, and `commands_sent` (expected 0); `identity` includes `identified_count`, `unresponsive_ids`, and `mapping`. Offline simulation adds top-level `simulated` and `simulation_note`.
 
-## Python 公开接口（J12）
+## Python Public API (J12)
 
-`canopen/scripts/motion_jobs.py`：`connect(interface, channel, can_id, **根参数)` 只建立通讯；`read_state(s, can_id)` 只读快照；`move_to(s, can_id, target, *, speed, position_window, stable_seconds, wait_timeout, after, relative=False, ...)`，`after` 无默认值；`stop_axes(s, [ids])` Halt 并确认；`save_log(s, path, overwrite=False)` 保存全部调用记录，已存在默认拒绝；`s.close()` 断开。完整示例见 `examples/j12_canopen_client.py`。
+`canopen/scripts/motion_jobs.py`:
+- `connect(interface, channel, can_id, **root_kwargs)`: establishes communication only.
+- `read_state(s, can_id)`: read-only snapshot.
+- `move_to(s, can_id, target, *, speed, position_window, stable_seconds, wait_timeout, after, relative=False, ...)`: `after` has no default value.
+- `stop_axes(s, [ids])`: issues Halt and confirms standstill.
+- `save_log(s, path, overwrite=False)`: saves all call records; rejects existing paths by default.
+- `s.close()`: disconnects.
 
-Ctrl+C：公开接口先 Halt 并确认停稳，再把中断抛给调用方，客户程序的循环不会继续下发下一段。
-- `move_to`：作业先对节点 Halt、做停稳确认，把完整结果（`cancelled`、`stop.halt_sent`、`stop.stopped`）写进调用记录，再抛出 `motion_jobs.Interrupted`。它是 `KeyboardInterrupt` 的子类，`.result` 是完整结果。
-- `stop_axes`：Ctrl+C 不会让任何节点漏掉 Halt（被打断的那个节点会补发一次）；没做完的停稳确认记为 `confirm_interrupted`、`stopped: false`，不当作已停稳，处理完同样抛 `Interrupted`。
-- `read_state` 只读，Ctrl+C 直接传给调用方。
-- 命令行入口不变：输出结果 JSON，退出码 1。
+Full example: `examples/j12_canopen_client.py`.
 
-## 采集
+Ctrl+C handling: the public API always issues Halt and confirms standstill before propagating the interrupt to the caller, preventing user loops from dispatching a subsequent segment.
+- `move_to`: Halts the node, runs standstill confirmation, writes the complete result (`cancelled`, `stop.halt_sent`, `stop.stopped`) into the call log, then raises `motion_jobs.Interrupted` (a subclass of `KeyboardInterrupt` whose `.result` holds the full result dict).
+- `stop_axes`: Ctrl+C never skips Halt for any node (an interrupted node receives a follow-up Halt); incomplete standstill confirmations are marked `confirm_interrupted` and `stopped: false` (never reported as stopped), and `Interrupted` is raised once cleanup finishes.
+- `read_state`: read-only; Ctrl+C propagates directly to the caller.
+- CLI behavior is unchanged: prints result JSON and exits with code 1.
 
-4 个 TxPDO 分别由 0x1800–0x1803 和 0x1A00–0x1A03 配置，每帧 64 bit。`pdo-config` 在失能、NMT Pre-operational 下映射字段，设置异步事件周期，再转 Operational；只改 RAM，不自动保存。
+## Data Capture
 
-传输类型 255 的发送可能由数据变化触发，Event Timer 单独设置不能限制最高发送频率。周期 P ms 同时写入 Event Timer=P、Inhibit Time=10P（单位 100 μs）；默认 P=10。运动采集在 Pre-operational 完成映射读取和订阅后，再进入 Operational 并启动运动。PDO 映射条目按显式槽位写入：停用 PDO、映射数置 0、写入条目、写回数量、启用 PDO。
+Four TxPDOs are configured via `0x1800–0x1803` and `0x1A00–0x1A03`, 64 bits per frame. `pdo-config` maps fields while disabled and in NMT Pre-operational, sets the asynchronous event period, and transitions to Operational; it modifies RAM only and never auto-saves.
 
-`capture --method pdo` 读取现有映射并订阅接收，不重配正在运行的节点；`--method sdo` 轮询，每通道单独记录时刻与读取耗时，不保证同步。`monitor` 与作业 `--record-*` 都是按节点、按 `time.perf_counter` 节拍的 SDO 轮询（作业记录在 Halt 与停稳确认阶段也继续采样）；`capture` 与 `motion` 的采样也用 `time.perf_counter` 固定节拍，落后的节拍跳过、不补采。GCAN-212 TCP 上的实际速率未实测，以结果中的实际频率和缺口为准。
+Transmission type 255 can be triggered by data changes, so Event Timer alone does not cap the maximum transmit rate. For period `P` ms, the toolkit writes both `Event Timer = P` and `Inhibit Time = 10P` (in 100 μs units); default `P = 10`. Motion capture reads the mapping and subscribes while in Pre-operational before entering Operational and starting motion. PDO mapping entries are written by explicit slots: disable PDO, set mapping count to 0, write entries, write back count, enable PDO.
 
-## 采集结果与错误上下文
+`capture --method pdo` reads existing mappings and subscribes without reconfiguring a running node; `--method sdo` polls via SDO, recording per-channel timestamps and read durations without claiming simultaneity. `monitor` and job `--record-*` perform per-node SDO polling paced by `time.perf_counter` (job recording continues through Halt and standstill confirmation); `capture` and `motion` sampling likewise use fixed `time.perf_counter` cadence, skipping overdue ticks rather than issuing catch-up bursts. Actual rates over GCAN-212 TCP have not been hardware-benchmarked; rely on the actual frequency and max gap reported in the result.
 
-逐字段 CSV 保留对象原值、时间和读取耗时；`.frames.csv` 按收到的 PDO 帧或 SDO 轮询组排列，跨 PDO 字段留空。0x6077/0x6078 的电流等效值为原值 × RatedCurrent / 1000，单位 mA，不是负载端 Nm。`.meta.json` 包含额定电流、请求工况、初始与最终状态、实际时长、每通道覆盖、频率与缺口；中断或覆盖不完整文件保留 `.partial` 名称；完整性和物理停止分别报告。
+## Capture Outputs & Error Context
 
-错误包含 `stage`、`can_id`、`object`、`operation` 与 `current_state`（附 `age_s`）。发现流程报告检查范围、无响应节点及异常节点。
+Per-field CSVs preserve raw object values, timestamps, and read durations; `.frames.csv` rows align with received PDO frames or SDO poll groups, leaving cross-PDO fields blank. Current equivalents for `0x6077`/`0x6078` are computed as `raw × RatedCurrent / 1000` in `mA` (not load-side `Nm`). `.meta.json` contains rated current, requested scenario, initial and final states, actual duration, per-channel coverage, frequency, and gaps. Interrupted or incomplete captures keep a `.partial` filename suffix; data completeness and physical stop status are reported separately.
 
-## 离线模拟
+Errors include `stage`, `can_id`, `object`, `operation`, and `current_state` (with `age_s`). Discovery reports the scanned range, unresponsive nodes, and anomalous nodes.
 
-`--interface virtual --channel <通道>`：`empty`、`1,2,3`，分号后加 `lost=2[@秒]`、`lost=2@1-6`（可恢复）、`fault=1:0x2310[:persist]`、`trip=1:0x2310@秒`（按运行使能累计时间）、`pos=1:1000`、`vendor=2:0x12345678`、`stall=2@3`（第 3 次被接收的设定点只确认不启动，演练启动确认与补发）、`share=名称`（仅同一进程）。语法全文见 `canopen/scripts/virtual_drive.py` 文档字符串。结果带 `simulated: true`，身份 ProductCode=0x56495254（"VIRT"），数值为模拟值；EDS 默认加减速度 200 count/s²，演练时传 `--accel/--decel`。每条命令是新进程，模拟驱动从上电开始，前后命令不共享状态：运动结果以该命令自己的 JSON 为准，不要用下一条 `state read` 读回来核对（结果的 `simulation_note` 也写明这一点）。
+## Offline Simulation
 
-## 故障处理与工况扩展
+`--interface virtual --channel <spec>`: supports `empty`, `1,2,3`, followed after a semicolon by options such as `lost=2[@sec]`, `lost=2@1-6` (recoverable), `fault=1:0x2310[:persist]`, `trip=1:0x2310@sec` (elapsed time in Operation Enabled), `pos=1:1000`, `vendor=2:0x12345678`, `stall=2@3` (acknowledges the 3rd accepted setpoint without starting trajectory, to test start confirmation and retrigger), and `share=<name>` (within the same process only). Full syntax is documented in the `canopen/scripts/virtual_drive.py` docstring. Results include `simulated: true`, `ProductCode=0x56495254` (`"VIRT"`), and simulated measurements; EDS default acceleration/deceleration is `200 count/s²`, so pass `--accel`/`--decel` during rehearsals. Each CLI invocation is a fresh process starting from power-on without shared state across commands: inspect each command's own JSON output rather than issuing a follow-up `state read` (noted in `simulation_note`).
 
-无响应先看适配器驱动、总线速率、终端电阻、Node ID 和模块电源。SDO abort code 是协议对象访问错误；0x603F 是驱动故障，两者分开解释。0x730F / 十进制 29455 对应负载编码器多圈电池低电量，按手册处理电池与编码器报警。
+## Troubleshooting & Scenario Extensions
 
-0x7314 / 十进制 29460 表示检测到多圈计数电池重新接入的记录。CANopen/EtherCAT 用户手册 v1.10 §7.2.16 列出的可能原因包括更换电池后未复位负载端编码器、接口松动；不能仅凭此码判定当前电池没接、没电或固件损坏。按用户手册 V3.44 §9.4 和第十章，处理涉及负载端编码器复位及重新确认设备零点。只读任务先报告报警，不能自动进行复位；若之后要处理，应另行确认现场条件及复位授权。本工具包在 ErrorCode 非零时拒绝进入运动准备，这一软件保护判定不等于已验证硬件在所有情况下都会拒绝使能。
+For unresponsive nodes, first check adapter drivers, bus bitrate, termination resistors, Node IDs, and module power. SDO abort codes represent protocol object-access errors, whereas `0x603F` represents drive faults — interpret them separately. `0x730F` (decimal 29455) corresponds to load-encoder multi-turn battery low voltage; handle the battery and encoder alarm according to the manual.
 
-手册位于工具包根目录的 `ethercat/references/official/`；文件清单与官网下载入口见根目录 `SOURCES.md`。设计新工况时先确定模式、目标单位与采集通道；需要新对象时以官方 EDS 和手册为依据。
+`0x7314` (decimal 29460) records detection of a reconnected multi-turn counter battery. Possible causes listed in the CANopen/EtherCAT User Manual v1.10 §7.2.16 include replacing the battery without resetting the load-side encoder or a loose connector; this code alone does not prove the battery is currently disconnected, depleted, or that firmware is damaged. Per User Manual V3.44 §9.4 and Chapter 10, resolution involves resetting the load-side encoder and re-verifying device zero. Read-only tasks must report this alarm without automatic reset; subsequent handling requires confirming site conditions and reset authorization. This toolkit refuses motion preparation whenever `ErrorCode` is non-zero; this software safeguard does not imply verified proof that hardware rejects enabling under all conditions.
 
-## V2.0.1 作业收尾
+Official manual titles and download links are listed in [SOURCES.md](../../SOURCES.md). When designing new scenarios, first define operation mode, target units, and capture channels; consult the official EDS and manuals whenever introducing additional objects.
 
-正常 `--after preserve` 保持目标与使能。末次状态读取有任何节点失败，或最后记录回调、记录文件关闭发生异常/Ctrl+C，作业 `ok=false`，保留原始错误并尝试对相关全部节点 Halt。`final_state` 可含失败前的部分读数；不要把它当作 Halt 后状态，停稳证据看 `stop`。`halt_sent` 与 `stopped` 分别表示命令送达与反馈确认；通信失败不能保证停下。若收尾再次停止，先前停止记录保留在 `earlier_stop_attempts`，不会把作业改判成功。
+## V2.0.1 Job Finalization
 
-## 可选身份信息
+Under normal `--after preserve`, targets and enable state are preserved. If any node fails during the final state read, or if the final recording callback or file close raises an exception / Ctrl+C, the job sets `ok=false`, retains the original error, and attempts Halt across all involved nodes. `final_state` may contain partial pre-failure readings and must not be treated as post-Halt state; inspect `stop` for standstill evidence. `halt_sent` and `stopped` separately indicate command delivery vs. feedback confirmation; stopping cannot be guaranteed when communication fails. If finalization triggers an additional stop, previous stop records are preserved in `earlier_stop_attempts` and never flip the job to success.
 
-每个nodes条目新增device_name、hardware_version、firmware_version、optional_identity_reads、optional_identity_complete和firmware_details。仅成功读得的值才出现；已有ok/identified仍表示标准节点身份/状态读取成功，不代表完整型号或所有可选字段齐全。完整型号始终不由ProductCode、EDS默认值或历史标签拼出。固件日期解析来自eRob用户手册V3.44图19-1；厂家0x0232型号字段的支持门槛见eRunner Ver1.7第50页（X5061715X）。不带--full-identity的标准identity不发送厂家帧；inspect --single-joint在已确认单关节时使用经核实的旧0x0201路径，详见legacy_identity.md。不能把新版0x0232门槛套用于旧路径。
+## Optional Identity Information
 
+Each `nodes` entry adds `device_name`, `hardware_version`, `firmware_version`, `optional_identity_reads`, `optional_identity_complete`, and `firmware_details`. Values appear only when successfully read; existing `ok`/`identified` flags still denote standard node identity/state read success and do not imply full model decoding or completeness of all optional fields. Full model strings are never synthesized from `ProductCode`, EDS defaults, or historical labels. Firmware date decoding follows eRob User Manual V3.44 Fig. 19-1; the support threshold for the vendor `0x0232` model field is documented in eRunner Ver1.7 p. 50 (`X5061715X`). Standard `identity` without `--full-identity` transmits no vendor frames; `inspect --single-joint` uses the verified legacy `0x0201` path when a single joint is confirmed (see [legacy_identity.md](legacy_identity.md)). Do not apply the newer `0x0232` firmware threshold to the legacy path.
 
-## V2.1.0-rc1 完整身份、PP 与临时 PDO
+## V2.1.0-rc1 Full Identity, PP, and Temporary PDO
 
-identity 新增 --full-identity / --isolated-low-id-bus / --output，旧标准读取接口保持兼容。capture-many 与单轴 --temporary-pdo 提供实际备份、应用、停止失能和恢复读回；详细状态与合同见 [完整身份与临时 PDO](full_identity_and_pdo.md)。
+`identity` adds `--full-identity`, `--isolated-low-id-bus`, and `--output`, preserving backward compatibility for standard identity reads. `capture-many` and single-axis `--temporary-pdo` perform actual backup, apply, stop/disable, and restore-with-readback; see [Full Identity & Temporary PDO](full_identity_and_pdo.md) for detailed status keys and restoration contracts.
 
-PP 在 bit4 上升前置 bit5，使用 0x002F → 0x003F → 0x002F，并等待 bit12 低/高/低。每次准备写前读取 Controlword、Statusword、TargetPosition、Pos；只有 Halt 且旧目标超出调用方位置窗口时阻止清 Halt。bit10 为零本身不禁止正常活动目标更新；握手成功不等于运动或到位。多轴 Halt 命令和异常归属按节点保存。
+PP asserts bit5 prior to raising bit4, issuing `0x002F → 0x003F → 0x002F` and waiting for `Statusword` bit12 low → high → low. Before each write, `Controlword`, `Statusword`, `TargetPosition`, and `Pos` are read; clearing Halt is blocked only when in Halt with an old target outside the caller's position window. `bit10 == 0` alone does not prohibit normal active target updates; handshake completion does not guarantee motion or arrival. Multi-axis Halt commands and exceptions are attributed per node.
 
-V2.1.0-rc4（2026-11-04）起，多段位置作业（move-wait、sequence、axis-move、queue、multi-move、Python `move_to`）只用上述立即更新握手，并逐段确认轨迹已启动：设定点确认后，0x6062 内部规划位置从发送前的值朝目标方向变化，或实际位置朝目标前进超过 max(稳定阈值, 20 count)，即为已启动；1 秒内未启动，按同一绝对目标补发，最多 2 次，只在离原段超时还剩至少 1 秒、轴仍在到位窗口外时补发。补发前读控制字，处于 Halt 或已不是运行命令时不补发、不改写（判 `halted`/`control_changed`）；`pp_setpoint(..., deadline=)` 保证补发的 bit4 上升沿不晚于原段期限。补发不新增失败期限：仍按原段超时判失败，从未启动的记 `pp_not_started`；补发握手本身失败当场判 `pp_not_started`（带 `resend_error`）；失败时对全部轴 Halt；不去使能，不重跑已完成的段。段内位移不超过到位窗口时不做启动确认；0x6062 被设备拒读时只用实际位置判断（加速度很低时健康关节可能被多补发一次）。每段结果带 `start_check` 与 `pp_retriggers`，作业结果带 `pp_retriggers_total`，多轴时间差表在有补发的行另加标注。依据是 10-29 实机现象（设定点被确认但 0x6062 停在上一目标、关节不动；非立即更新到位后 bit12 不释放），回程根因尚未确定，这是主机侧兼容处理，实机效果待复测。低层 `pp_setpoint(immediate=False)` 与 `poll_pp_handoff` 保留，仅供诊断对照，作业不再使用。
+Starting in V2.1.0-rc4 (2026-11-04), multi-segment position jobs (`move-wait`, `sequence`, `axis-move`, `queue`, `multi-move`, Python `move_to`) exclusively use the immediate-update handshake above and verify trajectory start on every segment: after setpoint acknowledgement, a segment is considered started once internal demand position `0x6062` moves from its pre-send value toward the target OR actual `Pos` advances toward the target by more than `max(stable_tolerance, 20 count)`. If not started within 1 s, the same absolute target is retriggered up to 2 times, only when at least 1 s remains before the original segment deadline and the axis is still outside the arrival window. Before retriggering, `Controlword` is read; if the axis is in Halt or no longer commanded to run, no retrigger or write occurs (classified as `halted`/`control_changed`). `pp_setpoint(..., deadline=)` ensures a retrigger's bit4 rising edge never occurs past the original segment deadline. Retriggers never extend the failure deadline: segments still fail on the original timeout, recording `pp_not_started` if never started; if the retrigger handshake itself fails, the segment immediately fails as `pp_not_started` (with `resend_error`); on failure, all axes are Halted without disabling or re-running completed segments. Start confirmation is skipped when segment displacement does not exceed the arrival window; if the device rejects reading `0x6062`, only actual position is used (healthy joints at very low acceleration may see one extra retrigger). Each segment result includes `start_check` and `pp_retriggers`, job results include `pp_retriggers_total`, and multi-axis timing tables annotate rows with retriggers. This host-side compatibility measure addresses the 2026-10-29 hardware observation (setpoint acknowledged while `0x6062` stayed at the previous target and the joint did not move; under non-immediate update, bit12 failed to release after arrival); the return-stroke root cause remains under investigation, and hardware verification is tracked separately. Low-level `pp_setpoint(immediate=False)` and `poll_pp_handoff` remain for diagnostic comparison only and are no longer used by jobs.

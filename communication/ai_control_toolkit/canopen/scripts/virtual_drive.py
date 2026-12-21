@@ -1,90 +1,115 @@
-"""离线模拟 CANopen 驱动：不接硬件的流程演练、离线用例与回归测试用虚拟总线。
+"""Offline simulated CANopen drives: virtual bus for dry runs, offline tests, and regressions without hardware.
 
-zeroerr_canopen.py 在 ``--interface virtual`` 时调用 :func:`open_virtual_bus`，得到一个
-python-can ``BusABC``，交给 ``canopen.Network`` 使用。本模块不打开任何网卡、串口、USB
-或 DLL，也不启动后台线程：模拟时间在 send()/recv() 调用时按 perf_counter 推进（按调用推进），
-canopen 的 Notifier 停止后 recv() 在 20 ms 内返回，shutdown() 后不留残留线程。
+When ``--interface virtual`` is selected, ``zeroerr_canopen.py`` calls :func:`open_virtual_bus`
+to obtain a python-can ``BusABC`` for ``canopen.Network``. This module never opens any NIC,
+serial port, USB adapter, or DLL, and starts no background threads: simulation time advances
+on ``send()`` / ``recv()`` calls via ``perf_counter``; once canopen's Notifier stops,
+``recv()`` returns within 20 ms and ``shutdown()`` leaves no leftover threads.
 
-通道语法（--channel）
-  empty                  总线上没有任何响应者（“没有发现设备”）。
-  1 / 1,2,3 / 1-3        这些 Node ID（1–127）上各有一台模拟驱动。
-  之后用分号追加选项，例如 "1,2;lost=2"、"1;fault=1:0x7500"。同类多条用逗号或重复键：
-  lost=2[@秒]            节点 2 对任何报文都不响应（丢失）；带 @秒 时在总线打开该秒数后才失联，
-                         之后一直失联。
-  lost=2@1-6             可恢复的失联时间窗：总线打开后第 1 秒起失联，第 6 秒起重新应答（结束须晚于
-                         开始，每个节点一个窗口，同一节点重复写以最后一条为准）。只模拟通讯中断，
-                         不是断电：失联期间驱动内部照常运行（运动、Halt 减速、trip 计时都继续，
-                         trip 到点照样进入 Fault），但收不到任何帧，也发不出任何帧（SDO 应答、
-                         心跳、TPDO、EMCY 都没有）；失联期间主机发来的帧直接丢弃，恢复后不补收、
-                         不补发，也不发 boot-up，按恢复时刻的实际状态继续应答。模拟器不实现
-                         0x1016 心跳消费者、节点保护等“通讯丢失后的驱动反应”。
+Channel syntax (--channel)
+  empty                  No responders on the bus ("no device found").
+  1 / 1,2,3 / 1-3        One simulated drive on each listed Node ID (1-127).
+  Append options with semicolons, e.g. "1,2;lost=2", "1;fault=1:0x7500". Multiple items use
+  commas or repeated keys:
+  lost=2[@sec]           Node 2 does not answer any frame (lost); with @sec, link loss begins
+                         that many seconds after bus open and persists thereafter.
+  lost=2@1-6             Recoverable loss window: lost from 1 s to 6 s after bus open, then
+                         answers again (end must exceed start; one window per node, last entry
+                         wins). Simulates communication loss only, not power cycling: while lost
+                         the drive keeps running internally (motion, Halt deceleration, and trip
+                         timers continue, and a trip still enters Fault), but receives and sends
+                         no frames (no SDO replies, heartbeats, TPDOs, or EMCY). Host frames sent
+                         during the outage are dropped with no replay or boot-up on recovery, and
+                         replies resume from the drive's live state at recovery. The simulator
+                         does not implement 0x1016 heartbeat consumers or node guarding reactions.
   fault=1:0x7500[:persist]
-                         节点 1 上电即处于 Fault，0x603F=0x7500；persist 表示故障原因持续，
-                         fault-reset 清不掉（只有去掉该选项重新打开才消失）。
-  trip=1:0x2310@0.8      节点 1 在“运行使能”累计 0.8 s 后报故障（模拟运动中报警），发 EMCY。
-  stall=2@3              节点 2 第 3 次被接收的 PP 设定点只回确认（bit12 照常置位/释放）、轨迹不启动：0x6062 停在
-                         原目标、位置不动、bit10 清零，直到下一次被接收的设定点。复现 10-29 实机"接了不走"，
-                         用于离线检查作业的启动确认与补发；多条用逗号，如 stall=2@3,2@4。只模拟这一现象，不代表
-                         实际固件原因。
-  pos=1:1000             节点 1 的初始位置 0x6064（count）。
-  vendor=2:0x12345678    覆盖节点 2 的 0x1018:1，用于“非零差设备”的发现用例。
-  rated_ma=1000          0x6075 额定电流（mA）。
-  vbus_mv=48000          0x6079 母线电压（mV）。
-  torque_speed=100       力矩模式稳态速度系数（count/s 每 1‰ 额定力矩）。
-  share=名称             同一进程内同名 share 的多次打开共用同一组驱动（模拟主机断开重连：
-                         驱动状态、使能与运动保留，不会因重连被使能或停下）。完整通道字符串
-                         以首次打开为准，之后必须一致；用 release_shared() 释放。lost 的 @秒
-                         与时间窗从首次打开算起。
+                         Node 1 powers up in Fault with 0x603F=0x7500; ``persist`` keeps the
+                         fault cause active so fault-reset cannot clear it until reopened without
+                         the option.
+  trip=1:0x2310@0.8      Node 1 faults after accumulating 0.8 s in Operation enabled (simulating
+                         an in-motion alarm) and emits EMCY.
+  stall=2@3              Node 2 acknowledges its 3rd accepted PP set-point (bit12 sets/clears
+                         normally) without starting a trajectory: 0x6062 stays at the previous
+                         target, position does not move, and bit10 clears until the next accepted
+                         set-point. Reproduces the 10-29 hardware "accepted without moving"
+                         signature for offline testing of start checks and resends; multiple
+                         entries use commas, e.g. stall=2@3,2@4. Models the symptom only, not
+                         actual firmware root cause.
+  pos=1:1000             Initial position 0x6064 (count) of node 1.
+  vendor=2:0x12345678    Overrides node 2's 0x1018:1 for non-ZeroErr discovery test cases.
+  rated_ma=1000          0x6075 rated current (mA).
+  vbus_mv=48000          0x6079 DC bus voltage (mV).
+  torque_speed=100       Torque-mode steady-state speed factor (count/s per 1/1000 rated torque).
+  share=name             Multiple opens with the same ``share`` name in one process share the same
+                         drives (simulating host disconnect/reconnect: drive state, enable state,
+                         and motion persist). The full channel string from the first open is
+                         authoritative and must match on subsequent opens; free with
+                         ``release_shared()``. ``lost`` @sec and windows count from the first open.
 
-跨进程不共享状态
-  模拟驱动只活在打开它的那个 Python 进程里。命令行每运行一次 zeroerr_canopen.py 就是一个新进程，
-  总线从“刚上电”开始，lost/trip 的计时也从这次打开重新算；share= 只在同一进程内有效，不能跨两次
-  命令行调用保留驱动状态。因此 M07 这类“节点丢失 → 恢复后只读观察同一组驱动”的离线演练，恢复段
-  要在同一个进程里完成：用 Python 接口（motion_jobs.connect(interface="virtual",
-  channel="1,2,3;lost=2@1-6") 得到的同一个会话，或同进程内同名 share 的多次打开），失联窗口结束后
-  再读，读到的是事故后的同一组驱动。另开一个命令行进程读到的只是新上电的模拟驱动。
+No cross-process state sharing
+  Simulated drives live only in the Python process that opened them. Each CLI invocation of
+  ``zeroerr_canopen.py`` starts a new process with freshly powered-up drives and resets lost/trip
+  timers; ``share=`` works only within one process and cannot persist state across separate CLI
+  commands. Therefore, offline exercises such as M07 ("node lost -> read-only observation after
+  recovery on the same drives") must perform the recovery phase in the same process via the Python
+  API (one session from ``motion_jobs.connect(interface="virtual", channel="1,2,3;lost=2@1-6")``,
+  or multiple opens using the same ``share=`` name in one process).
 
-模拟标记
-  VirtualDriveBus.simulated 恒为 True；bus.describe() 返回 {"simulated": True, "note": "离线模拟，
-  数值为模拟值，不代表实物", "channel": 通道字符串}，供输出结果加模拟标记。
+Simulation marks
+  ``VirtualDriveBus.simulated`` is always True; ``bus.describe()`` returns
+  ``{"simulated": True, "note": "Offline simulation; values are simulated and do not represent
+  physical hardware", "channel": channel_str}`` for tagging outputs.
 
-模拟值，非实物参数
-  以下数值只服务于离线模拟，不代表任何真实 eRob/eDriver：
-  - 0x1018:2 ProductCode = 0x56495254（ASCII "VIRT"），0x1018:3 RevisionNumber = 0x53494D31
-    （"SIM1"），读身份即可辨认是模拟器；0x1018:1 VendorId 保持公开 EDS 的 0x5A65726F，
-    使发现流程按零差设备识别。0x1000 等其余初值取自公开 EDS（canopen/references/eds/
-    ZeroErr Driver_V1.5.eds）；EDS 无默认值的对象初值为 0。
-  - 0x6075 额定电流默认 1000 mA，0x6079 母线电压默认 48000 mV，力矩模式速度系数默认
-    100 count/s/‰、一阶时间常数 0.2 s，参数保存完成耗时 0.1 s，积分步长 1 ms。
-  - 0x2240 电机编码器位置直接等于 0x6064（不做任何速比/分辨率换算），0x2241、0x60F4 恒为 0。
-  - 0x6077/0x6078：力矩模式为力矩指令经 0x6087 斜坡后的值；其它模式按简化一阶模型
-    ‰ = (速度 + 0.2 s × 加速度) / 速度系数；0x6078 与 0x6077 相同。
-  - 0x6083/0x6084/0x6085 初值是 EDS 默认 200（单位按通讯参考为 count/s²），运动很慢；
-    演练时用 --accel/--decel 传入。值为 0 时按 1 处理以免除零。
+Simulated values, not physical parameters
+  The following values serve offline simulation only and do not represent any physical eRob/eDriver:
+  - 0x1018:2 ProductCode = 0x56495254 (ASCII "VIRT"), 0x1018:3 RevisionNumber = 0x53494D31
+    ("SIM1"), making the simulator identifiable from identity reads; 0x1018:1 VendorId keeps the
+    public EDS value 0x5A65726F so discovery recognizes ZeroErr nodes. Other defaults (such as
+    0x1000) come from the public EDS (``canopen/references/eds/ZeroErr Driver_V1.5.eds``); objects
+    without EDS defaults initialize to 0.
+  - 0x6075 rated current defaults to 1000 mA, 0x6079 bus voltage to 48000 mV, torque-mode speed
+    factor to 100 count/s per 1/1000 rated torque with a 0.2 s first-order time constant, parameter
+    save completion takes 0.1 s, and integration step size is 1 ms.
+  - 0x2240 motor encoder position equals 0x6064 directly (no gear ratio or resolution scaling);
+    0x2241 and 0x60F4 are always 0.
+  - 0x6077/0x6078: in torque mode, torque command ramped by 0x6087; in other modes, simplified
+    first-order model ``permille = (velocity + 0.2 s * acceleration) / torque_speed``; 0x6078
+    equals 0x6077.
+  - 0x6083/0x6084/0x6085 initialize to the EDS default of 200 (count/s^2 per communication
+    reference), which is very slow; pass ``--accel`` / ``--decel`` during tests. Zero is clamped
+    to 1 to avoid division by zero.
 
-协议行为（CiA 301 / CiA 402 的简化实现）
-  - SDO 服务端：加速上传；加速与分段下载；对象/子索引不存在、只读、只写、长度、取值范围
-    返回标准 abort code。EDS 中对象都不超过 4 字节，故不做分段上传；块传输回 0x05040001。
-  - NMT：启动/停止/进入预运行/复位节点/复位通讯；复位后发 boot-up 并回到预运行。
-    预运行与运行下应答 SDO，停止态只处理 NMT。0x1017 非 0 时发心跳。
-  - TPDO 0x1800–0x1803/0x1A00–0x1A03：只在 Operational 发送；类型 254/255 按 Event Timer 周期
-    发送，并在数据变化时发送（间隔不小于 Inhibit Time）；1–240 每 N 个 SYNC、0 在 SYNC 且数据
-    变化时；252/253 只应 RTR。映射只能在 PDO 无效（COB-ID bit31=1）且条目数为 0 时修改。
-  - RPDO 0x1400–0x1403/0x1600–0x1603：Operational 下接收，254/255 立即生效、0–240 在下个 SYNC。
-  - CiA402：控制字 6/7/15 依次转换，失能（bit1=0）回 Switch on disabled 并立即停止（模拟抱闸），
-    快速停止按 0x6085 减速后回 Switch on disabled；故障进入 Fault（略去 Fault reaction 过渡），
-    bit3 置位并写 0x603F/0x1001/0x1003、发 EMCY；bit7 上升沿复位故障并发 EMCY 0x0000；
-    Halt（bit8）按 0x6084 减速停止并保持使能，撤销 Halt 后继续原目标。
-  - 运动：模式 1 PP（按手册 V1.10 §5.6.1：bit4 上升沿时 bit12 为 0 才接收 0x607A，接收后 bit12 置 1，
-    bit4 回 0 时 bit12 清零；bit4 保持为 1 时改 0x607A 不生效；bit10 到位）。bit6 相对运动手册
-    表 5-9 与 §5.6.1 注写明不支持，模拟器忽略 bit6，一律按绝对目标处理。bit5 一律按立即生效处理：
-    §5.6.2 非立即更新（bit5=0 时当前段走完才释放 bit12、运行中不接收新设定点）模拟器未实现。
-    模式 3 PV（bit10 进入 0x606D 速度窗，bit12 速度为 0）；模式 4 力矩/电流简化模型。
-    PP 按 0x6081 规划速度、0x6083/0x6084 梯形曲线积分。
-    其它模式（含 EDS 声明的 8/9/10）写入 0x6060 时回 abort 0x06090030，模拟器未实现。
-  - 主机端口之间互相能收到对方发出的帧；模拟驱动之间不互相接收（只处理主机发出的帧）。
-    bus.snapshot()/shared_snapshot(名称) 返回各节点的 NMT、CiA402 状态、位置、速度、故障码，
-    只供测试与离线核对，不经过 CAN。
+Protocol behavior (simplified CiA 301 / CiA 402 implementation)
+  - SDO server: expedited upload; expedited and segmented download; standard abort codes for
+    missing object/subindex, read-only, write-only, length, and range violations. All EDS objects
+    are <= 4 bytes, so segmented upload is omitted; block transfers return 0x05040001.
+  - NMT: Start / Stop / Enter Pre-operational / Reset Node / Reset Communication; resets emit
+    boot-up and return to Pre-operational. SDO is answered in Pre-operational and Operational;
+    Stopped handles NMT only. Heartbeat is emitted when 0x1017 is nonzero.
+  - TPDO 0x1800-0x1803 / 0x1A00-0x1A03: transmitted only in Operational; types 254/255 transmit
+    periodically by Event Timer and on change of state (respecting Inhibit Time); 1-240 every N
+    SYNCs; 0 on SYNC when data changed; 252/253 on RTR only. Mappings can be edited only while
+    the PDO is invalid (COB-ID bit31=1) and entry count is 0.
+  - RPDO 0x1400-0x1403 / 0x1600-0x1603: received in Operational; 254/255 apply immediately,
+    0-240 apply on the next SYNC.
+  - CiA402: Controlword 6/7/15 transitions sequentially; disable voltage (bit1=0) returns to
+    Switch on disabled and stops immediately (simulating brake); quick stop decelerates at 0x6085
+    then returns to Switch on disabled; faults enter Fault directly (skipping Fault reaction),
+    set bit3, update 0x603F/0x1001/0x1003, and emit EMCY; bit7 rising edge resets fault and emits
+    EMCY 0x0000; Halt (bit8) decelerates at 0x6084 while staying enabled, and clearing Halt resumes
+    the previous target.
+  - Motion: Mode 1 PP (per manual V1.10 Section 5.6.1: bit4 rising edge accepts 0x607A only when
+    bit12 is 0, sets bit12 to 1, and clears bit12 when bit4 returns to 0; changing 0x607A while
+    bit4 stays 1 has no effect; bit10 indicates target reached). Manual Table 5-9 and Section 5.6.1
+    state bit6 relative motion is unsupported, so the simulator ignores bit6 and treats all targets
+    as absolute. bit5 is always treated as immediate update; non-immediate update (Section 5.6.2,
+    bit5=0 holding bit12 until positioning finishes) is not simulated. Mode 3 PV (bit10 inside
+    0x606D velocity window, bit12 zero speed); Mode 4 simplified torque/current model. PP integrates
+    a trapezoidal profile using 0x6081 velocity and 0x6083/0x6084 accel/decel. Other modes (including
+    EDS-declared 8/9/10) abort 0x6060 writes with 0x06090030.
+  - Host ports on the same segment receive each other's frames; simulated drives only process host
+    frames. ``bus.snapshot()`` / ``shared_snapshot(name)`` return each node's NMT, CiA402 state,
+    position, velocity, and error code for offline tests without going over CAN.
 """
 from __future__ import annotations
 
@@ -105,10 +130,10 @@ from canopen.objectdictionary import ODVariable
 _LOCAL_EDS = Path(__file__).resolve().parents[1] / "references/eds/ZeroErr Driver_V1.5.eds"
 EDS = _LOCAL_EDS if _LOCAL_EDS.is_file() else Path(__file__).resolve().parents[3] / "reference/ZeroErr Driver_V1.5.eds"
 
-# 模拟值，非实物参数（见模块文档）。
+# Simulated values, not physical hardware parameters (see module docstring).
 SIM_PRODUCT_CODE = 0x56495254  # ASCII "VIRT"
 SIM_REVISION = 0x53494D31      # ASCII "SIM1"
-SIM_NOTE = "离线模拟，数值为模拟值，不代表实物"
+SIM_NOTE = "Offline simulation; values are simulated and do not represent physical hardware"
 DEFAULT_RATED_MA = 1000
 DEFAULT_VBUS_MV = 48000
 DEFAULT_TORQUE_SPEED = 100.0
@@ -204,40 +229,40 @@ def _number(text, key, low=None, high=None, kind=int):
     try:
         value = int(text, 0) if kind is int else float(text)
     except ValueError:
-        raise ValueError(f"virtual 选项 {key} 需要数值：{text}") from None
+        raise ValueError(f"virtual option {key} requires a numeric value: {text}") from None
     if not math.isfinite(value) or (low is not None and value < low) or (high is not None and value > high):
-        raise ValueError(f"virtual 选项 {key} 超出范围：{text}")
+        raise ValueError(f"virtual option {key} is out of range: {text}")
     return value
 
 
 def _node(text, nodes, key):
     value = _number(text.strip(), key)
     if value not in nodes:
-        raise ValueError(f"virtual 选项 {key} 的节点 {value} 不在模拟节点列表 {nodes} 中")
+        raise ValueError(f"Node {value} in virtual option {key} is not in simulated node list {nodes}")
     return value
 
 
 def _lost_window(text, key):
-    """``秒`` or ``起-止`` (seconds after the bus opened) -> (start, end or None)."""
+    """``seconds`` or ``start-end`` (seconds after the bus opened) -> (start, end or None)."""
     try:
         float(text)
     except ValueError:
         left, dash, right = text.partition("-")
         if not (dash and left.strip() and right.strip()):
-            raise ValueError(f"lost 格式为 节点[@秒] 或 节点@起-止，例如 lost=2@4 或 lost=2@1-6：{text}") from None
+            raise ValueError(f"lost format must be node[@seconds] or node@start-end, e.g. lost=2@4 or lost=2@1-6: {text}") from None
         start, end = _number(left, key, 0, kind=float), _number(right, key, 0, kind=float)
         if end <= start:
-            raise ValueError(f"lost 时间窗的结束须晚于开始：{text}")
+            raise ValueError(f"lost window end must be greater than start: {text}")
         return start, end
     return _number(text, key, 0, kind=float), None
 
 
 def parse_channel(channel):
-    """Parse ``empty`` / ``1,2`` plus ``;key=value`` options; raises ValueError in Chinese."""
+    """Parse ``empty`` / ``1,2`` plus ``;key=value`` options; raises ValueError on invalid syntax."""
     text = str(channel).strip()
     head, *options = [part.strip() for part in text.split(";")]
     if not head:
-        raise ValueError("virtual 通道需要 empty 或 Node ID 列表，例如 1 或 1,2")
+        raise ValueError("virtual channel requires 'empty' or a Node ID list, e.g. 1 or 1,2")
     nodes = []
     if head.lower() != "empty":
         for part in head.split(","):
@@ -245,16 +270,16 @@ def parse_channel(channel):
             try:
                 nodes.extend(range(int(left), int(right) + 1) if dash else [int(left)])
             except ValueError:
-                raise ValueError(f"virtual 通道的 Node ID 列表无效：{head}") from None
+                raise ValueError(f"Invalid Node ID list for virtual channel: {head}") from None
         nodes = list(dict.fromkeys(nodes))
         if not nodes or any(not 1 <= n <= 127 for n in nodes):
-            raise ValueError("CANopen Node ID 范围为 1–127")
+            raise ValueError("CANopen Node ID range is 1-127")
     spec = ChannelSpec(text=text, nodes=nodes)
     for option in filter(None, options):
         key, sep, value = (s.strip() for s in option.partition("="))
         key = key.lower()
         if not sep or not value:
-            raise ValueError(f"virtual 选项格式为 键=值：{option}")
+            raise ValueError(f"virtual option format must be key=value: {option}")
         items = [v.strip() for v in value.split(",") if v.strip()]
         if key == "lost":
             for item in items:
@@ -269,27 +294,27 @@ def parse_channel(channel):
             for item in items:
                 parts = item.split(":")
                 if len(parts) not in (2, 3) or len(parts) == 3 and parts[2].lower() != "persist":
-                    raise ValueError("fault 格式为 节点:故障码[:persist]，例如 fault=1:0x7500")
+                    raise ValueError("fault format must be node:code[:persist], e.g. fault=1:0x7500")
                 spec.faults[_node(parts[0], nodes, key)] = (_number(parts[1], key, 1, 0xFFFF), len(parts) == 3)
         elif key == "trip":
             for item in items:
                 left, at, delay = item.partition("@")
                 node, colon, code = left.partition(":")
                 if not at or not colon:
-                    raise ValueError("trip 格式为 节点:故障码@秒，例如 trip=1:0x2310@0.8")
+                    raise ValueError("trip format must be node:code@seconds, e.g. trip=1:0x2310@0.8")
                 spec.trips[_node(node, nodes, key)] = (_number(code, key, 1, 0xFFFF),
                                                        _number(delay, key, 0, kind=float))
         elif key == "stall":
             for item in items:
                 node, at, ordinal = item.partition("@")
                 if not at:
-                    raise ValueError("stall 格式为 节点@第几次被接收的设定点，例如 stall=2@3")
+                    raise ValueError("stall format must be node@ordinal_of_accepted_setpoint, e.g. stall=2@3")
                 spec.stalls.setdefault(_node(node, nodes, key), set()).add(_number(ordinal.strip(), key, 1, 10 ** 6))
         elif key in ("pos", "vendor"):
             for item in items:
                 node, colon, number = item.partition(":")
                 if not colon:
-                    raise ValueError(f"{key} 格式为 节点:数值，例如 {key}=1:1000")
+                    raise ValueError(f"{key} format must be node:value, e.g. {key}=1:1000")
                 if key == "pos":
                     spec.positions[_node(node, nodes, key)] = _number(number, key, -2**31, 2**31 - 1)
                 else:
@@ -301,13 +326,13 @@ def parse_channel(channel):
         elif key == "torque_speed":
             spec.torque_speed = _number(value, key, kind=float)
             if spec.torque_speed <= 0:
-                raise ValueError("virtual 选项 torque_speed 需要正数")
+                raise ValueError("virtual option torque_speed must be positive")
         elif key == "share":
             if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value):
-                raise ValueError("share 名称只用字母、数字、_ . -，最长 64")
+                raise ValueError("share name may only contain letters, digits, _, ., -, max length 64")
             spec.share = value
         else:
-            raise ValueError(f"未知的 virtual 选项：{key}")
+            raise ValueError(f"Unknown virtual option: {key}")
     return spec
 
 
@@ -481,7 +506,7 @@ class SimDrive:
                     # Injected 10-29 signature: acknowledged, trajectory never starts, 0x6062 keeps the old target.
                     self.stalled = True
                 else:
-                    # bit6 (relative) is "不支持" in manual V1.10 表 5-9 / §5.6.1: ignored, target is absolute.
+                    # bit6 (relative) is "not supported" in manual V1.10 Table 5-9 / Section 5.6.1: ignored, target is absolute.
                     self.target = float(self.values[(0x607A, 0)])
                     self.active, self.stalled = True, False
             elif not new & 0x10:
@@ -946,7 +971,7 @@ class SimNetwork:
     def transmit(self, port, msg):
         with self.cond:
             if port.closed:
-                raise can.CanOperationError("模拟总线已关闭")
+                raise can.CanOperationError("Simulated bus is closed")
             self.advance(time.perf_counter())
             for other in self.ports:                  # other hosts on the segment see the frame too
                 if other is not port:
@@ -981,7 +1006,7 @@ class SimNetwork:
 
 
 class VirtualDriveBus(can.BusABC):
-    """python-can bus whose only peers are simulated drives (模拟值，非实物参数)."""
+    """python-can bus whose only peers are simulated drives (simulated values, not physical parameters)."""
 
     simulated = True
     read_only = False
@@ -989,7 +1014,7 @@ class VirtualDriveBus(can.BusABC):
     def __init__(self, network, channel):
         self.network = network
         self.channel = channel
-        self.channel_info = f"零差 CANopen 离线模拟：{channel}"
+        self.channel_info = f"ZeroErr CANopen offline simulator: {channel}"
         self.rx = deque()
         self.closed = False
         self.dropped_frames = 0
@@ -1052,7 +1077,7 @@ def open_virtual_bus(channel):
         if network is None:
             network = _SHARED[spec.share] = SimNetwork(spec)
         elif network.spec.text != spec.text:
-            raise ValueError(f"share={spec.share} 已按 {network.spec.text!r} 建立，通道配置必须一致")
+            raise ValueError(f"share={spec.share} was already created with {network.spec.text!r}; channel configuration must match")
     return VirtualDriveBus(network, spec.text)
 
 
@@ -1061,7 +1086,7 @@ def shared_snapshot(name):
     with _SHARED_LOCK:
         network = _SHARED.get(name)
     if network is None:
-        raise KeyError(f"没有名为 {name} 的共享模拟总线")
+        raise KeyError(f"No shared simulated bus named {name}")
     return network.snapshot()
 
 

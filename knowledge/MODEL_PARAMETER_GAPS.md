@@ -1,7 +1,5 @@
 # Missing Model Parameters for Position, Velocity, and Current Modes
 
-**English** | **[简体中文](MODEL_PARAMETER_GAPS_zh.md)**
-
 Of 44 profiles, 9 have the parameters needed for position, velocity and current control. These cover `eRob70-100 V4`, `eRob70-100 V5`, `eRob80-100 V5`, `eRob80-100 V6`, `eRob90-100 V6`, `eRob110-120 V4`, `eRob110-120 V6`, `eRob142-120` and `eRob170-120`. The table groups the remaining 35 profiles by the number of independent inputs still needed. See the [model index](models.json) for individual fields.
 
 | Model Group | Profile Count | Independent Missing Parameters in Enabled Equations |

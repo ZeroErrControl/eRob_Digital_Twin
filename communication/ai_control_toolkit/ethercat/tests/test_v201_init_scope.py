@@ -90,7 +90,7 @@ class InitializationScopeTests(unittest.TestCase):
             code, result = run('--interface', 'en5', '--allow-init', '--slave', '1', 'state', 'read', 'Pos')
         self.assertEqual(code, 0)
         self.assertTrue(result['initialization_performed'])
-        self.assertIn('整条', result['initialization_scope'])
+        self.assertIn('Entire EtherCAT chain', result['initialization_scope'])
         connection.assert_called_once_with('en5', allow_init=True)
 
 

@@ -1,4 +1,4 @@
-"""gateway-check / resolve_binding 离线测试：所有系统查询与网关连接一律 Mock，只在 127.0.0.1 回环上做一次真连接。"""
+"""Offline tests for gateway-check / resolve_binding: all OS queries and gateway sockets are mocked except one real 127.0.0.1 loopback test."""
 import contextlib
 import io
 import json
@@ -14,15 +14,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import netcheck
 import zeroerr
 
-# 与 2026-10-22 本机只读查询同形的 PowerShell 输出（以太网 APIPA + Wi-Fi 192.168.1.142/22 覆盖出厂地址）。
+# Sample PowerShell output matching the 2026-10-22 local read-only capture (Ethernet APIPA + Wi-Fi 192.168.1.142/22 overlapping factory IP).
 WINDOWS_ADAPTERS = [
     {"name": "WLAN 3", "index": 20, "status": "Not Present", "media": "Native 802.11",
      "physical_media": "Native 802.11", "description": "Intel Wi-Fi", "virtual": False},
-    {"name": "以太网", "index": 16, "status": "Up", "media": "802.3", "physical_media": "802.3",
+    {"name": "Ethernet", "index": 16, "status": "Up", "media": "802.3", "physical_media": "802.3",
      "description": "Intel(R) Ethernet Controller I226-V", "virtual": False},
     {"name": "vEthernet (WSL)", "index": 39, "status": "Up", "media": "802.3", "physical_media": "Unspecified",
      "description": "Hyper-V Virtual Ethernet Adapter", "virtual": True},
-    {"name": "蓝牙网络连接", "index": 10, "status": "Disconnected", "media": "802.3", "physical_media": "BlueTooth",
+    {"name": "Bluetooth Network Connection", "index": 10, "status": "Disconnected", "media": "802.3", "physical_media": "BlueTooth",
      "description": "Bluetooth Device (Personal Area Network)", "virtual": True},
     {"name": "WLAN", "index": 9, "status": "Up", "media": "Native 802.11", "physical_media": "Native 802.11",
      "description": "Intel(R) Wi-Fi 7 BE200", "virtual": False},
@@ -30,9 +30,9 @@ WINDOWS_ADAPTERS = [
 WINDOWS_ADDRESSES = [
     {"index": 39, "alias": "vEthernet (WSL)", "address": "172.27.112.1", "prefix": 20, "state": "Preferred"},
     {"index": 11, "alias": "WLAN 5", "address": "169.254.112.166", "prefix": 16, "state": "Tentative"},
-    {"index": 10, "alias": "蓝牙网络连接", "address": "169.254.50.46", "prefix": 16, "state": "Tentative"},
+    {"index": 10, "alias": "Bluetooth Network Connection", "address": "169.254.50.46", "prefix": 16, "state": "Tentative"},
     {"index": 9, "alias": "WLAN", "address": "192.168.1.142", "prefix": 22, "state": "Preferred"},
-    {"index": 16, "alias": "以太网", "address": "169.254.151.157", "prefix": 16, "state": "Preferred"},
+    {"index": 16, "alias": "Ethernet", "address": "169.254.151.157", "prefix": 16, "state": "Preferred"},
     {"index": 1, "alias": "Loopback Pseudo-Interface 1", "address": "127.0.0.1", "prefix": 8, "state": "Preferred"},
 ]
 
@@ -127,7 +127,7 @@ class ResolveBindingWindowsTests(unittest.TestCase):
             binding = netcheck.resolve_binding("169.254.212.10")
         self.assertEqual(binding["local_address"], "169.254.151.157")
         self.assertEqual(binding["interface_index"], 16)
-        self.assertEqual(binding["interface_name"], "以太网")
+        self.assertEqual(binding["interface_name"], "Ethernet")
         self.assertEqual(binding["method"], "auto_link_local")
         self.assertEqual(len(binding["candidates"]), 1)
         host.assert_read_only(self)
@@ -144,7 +144,7 @@ class ResolveBindingWindowsTests(unittest.TestCase):
         self.assertIn("WLAN", message)
         self.assertIn("192.168.1.142/22", message)
         self.assertIn("gateway-check", message)
-        self.assertIn("有线网卡上没有与网关 192.168.1.10 同网段的地址", message)
+        self.assertIn("No address on any active wired adapter matches gateway 192.168.1.10's subnet", message)
 
     def test_wired_static_address_wins_and_wifi_overlap_is_warned(self):
         addresses = [a for a in WINDOWS_ADDRESSES if a["index"] != 16] + [address(16, "192.168.1.20", 24)]
@@ -156,22 +156,22 @@ class ResolveBindingWindowsTests(unittest.TestCase):
         self.assertTrue(any("WLAN" in w for w in binding["warnings"]))
 
     def test_two_wired_matches_are_ambiguous(self):
-        adapters = WINDOWS_ADAPTERS + [adapter("以太网 2", 23)]
+        adapters = WINDOWS_ADAPTERS + [adapter("Ethernet 2", 23)]
         addresses = WINDOWS_ADDRESSES + [address(23, "169.254.9.9")]
         with on("win32", FakeHost(adapters=adapters, addresses=addresses)):
             with self.assertRaises(ValueError) as caught:
                 netcheck.resolve_binding("169.254.212.10")
-        self.assertIn("2 个有线地址", str(caught.exception))
+        self.assertIn("2 wired addresses", str(caught.exception))
 
     def test_virtual_and_bluetooth_link_local_are_never_selected(self):
         adapters = [adapter("vEthernet", 39, physical="Unspecified", virtual=True),
-                    adapter("蓝牙", 10, physical="BlueTooth", virtual=True), adapter("以太网", 16, "Disconnected")]
+                    adapter("Bluetooth", 10, physical="BlueTooth", virtual=True), adapter("Ethernet", 16, "Disconnected")]
         addresses = [address(39, "169.254.1.1"), address(10, "169.254.2.2"), address(16, "169.254.3.3")]
         with on("win32", FakeHost(adapters=adapters, addresses=addresses)):
             with self.assertRaises(ValueError) as caught:
                 netcheck.resolve_binding("169.254.212.10")
             report = netcheck.check("169.254.212.10", connect=False)
-        self.assertIn("没有已连通的有线网卡", str(caught.exception))
+        self.assertIn("No active wired Ethernet link", str(caught.exception))
         self.assertEqual(report["status"], "no_wired_link")
         self.assertEqual(report["wired_matches"], [])
 
@@ -181,10 +181,10 @@ class ResolveBindingWindowsTests(unittest.TestCase):
             report = netcheck.check("169.254.212.10", connect=False)
         self.assertEqual(report["status"], "no_matching_address")
         self.assertEqual(report["pending_addresses"][0]["state"], "Tentative")
-        self.assertIn("1 分钟", report["message"])
+        self.assertIn("1 minute", report["message"])
 
     def test_numeric_address_state_and_single_object_json_are_accepted(self):
-        data = {"adapters": adapter("以太网", 16), "addresses": address(16, "169.254.7.7", state="4")}
+        data = {"adapters": adapter("Ethernet", 16), "addresses": address(16, "169.254.7.7", state="4")}
         rows = netcheck.windows_interfaces(data)
         self.assertEqual(rows[0]["addresses"][0]["usable"], True)
 
@@ -193,7 +193,7 @@ class ResolveBindingWindowsTests(unittest.TestCase):
         with on("win32", FakeHost(addresses=addresses)):
             report = netcheck.check("169.254.212.10", connect=False)
         self.assertEqual(report["status"], "no_matching_address")
-        self.assertTrue(any("地址冲突" in w for w in report["warnings"]))
+        self.assertTrue(any("conflicts with the gateway" in w for w in report["warnings"]))
 
     def test_inventory_failure_is_a_value_error_for_auto_binding(self):
         with on("win32", lambda command, timeout=15: (1, "", "Access denied")):
@@ -234,7 +234,7 @@ class ResolveBindingMacTests(unittest.TestCase):
         self.assertEqual(report["setup_guide"]["address_plan"], "static")
         mac = " ".join(c["command"] for c in report["setup_guide"]["macos"]["commands"])
         self.assertIn("sudo ifconfig en5 alias 192.168.1.20 netmask 255.255.255.0", mac)
-        self.assertIn("本地网络", report["notes"][0])
+        self.assertIn("Local Network", report["notes"][0])
 
     def test_mac_inactive_cable_is_no_wired_link(self):
         listing = MAC_IFCONFIG.replace("inet 169.254.33.7 netmask 0xffff0000 broadcast 169.254.255.255\n\tstatus: active",
@@ -265,7 +265,7 @@ class GatewayCheckTests(unittest.TestCase):
         sock.close.assert_called_once()
         self.assertFalse(report["tcp_check"]["data_sent"])
         command = report["next_command"]
-        # 改预期依据：2026-10-22 收尾（cleanroom-3.11）脚本改为绝对路径，从其他工作目录运行也能找到。
+        # Updated expectation (2026-10-22 cleanroom-3.11): script path is absolute so it works from any cwd.
         self.assertEqual(command[1:], [str(netcheck.ROOT / "scripts" / "zeroerr.py"), "canopen", "--interface", "gcan212",
                                        "--channel", "169.254.212.10:4001", "--local-address", "169.254.151.157",
                                        "--interface-index", "16", "--gateway-channel", "1", "gateway-probe"])
@@ -300,7 +300,7 @@ class GatewayCheckTests(unittest.TestCase):
         with on("win32", FakeHost()), patch.object(netcheck.socket, "socket", factory):
             report = netcheck.check("169.254.212.10", timeout=0.5)
         self.assertEqual(report["status"], "unreachable")
-        self.assertIn("超时", report["tcp_check"]["hint"])
+        self.assertIn("timed out", report["tcp_check"]["hint"])
         sock.settimeout.assert_called_once_with(0.5)
 
     def test_no_connect_never_opens_a_socket(self):
@@ -317,13 +317,13 @@ class GatewayCheckTests(unittest.TestCase):
         self.assertEqual(report["status"], "no_matching_address")
         guide = report["setup_guide"]
         windows = " ".join(c["command"] for c in guide["windows"]["commands"])
-        self.assertIn('name="以太网" source=static address=192.168.1.20 mask=255.255.255.0', windows)
+        self.assertIn('name="Ethernet" source=static address=192.168.1.20 mask=255.255.255.0', windows)
         self.assertIn("source=dhcp", windows)
         self.assertIn(netcheck.PLANNED_GATEWAY, guide["long_term"])
-        self.assertTrue(all("确认" in c["requires"] for c in guide["windows"]["commands"]))
+        self.assertTrue(all("confirm" in c["requires"].lower() for c in guide["windows"]["commands"]))
 
     def test_link_local_plan_guide_turns_on_dhcp(self):
-        adapters = [adapter("以太网", 16)]
+        adapters = [adapter("Ethernet", 16)]
         addresses = [address(16, "10.0.0.5", 24)]
         with on("win32", FakeHost(adapters=adapters, addresses=addresses)):
             report = netcheck.check("169.254.212.10")
@@ -333,7 +333,7 @@ class GatewayCheckTests(unittest.TestCase):
         self.assertIn("-setdhcp", guide["macos"]["commands"][0]["command"])
 
     def test_ambiguous_lists_each_candidate_command_and_no_next(self):
-        adapters = WINDOWS_ADAPTERS + [adapter("以太网 2", 23)]
+        adapters = WINDOWS_ADAPTERS + [adapter("Ethernet 2", 23)]
         addresses = WINDOWS_ADDRESSES + [address(23, "169.254.9.9")]
         with on("win32", FakeHost(adapters=adapters, addresses=addresses)), \
                 patch.object(netcheck.socket, "socket") as factory:
@@ -375,7 +375,7 @@ class GatewayCheckTests(unittest.TestCase):
         finally:
             server.close()
         self.assertTrue(result["connected"])
-        self.assertEqual(received, [b""])  # 对端只看到连接关闭，没有任何数据
+        self.assertEqual(received, [b""])  # Peer only observes connection close with zero bytes received
 
 
 class EntryTests(unittest.TestCase):

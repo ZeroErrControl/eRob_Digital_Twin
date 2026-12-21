@@ -9,7 +9,7 @@ ENTRY = Path(__file__).resolve().parents[1] / "scripts/zeroerr.py"
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--interface", required=True, help="macOS enX 或 Windows 网卡 GUID/NPF 名称")
+    parser.add_argument("--interface", required=True, help="macOS enX or Windows NIC GUID/NPF name")
     parser.add_argument("--slave", type=int, default=1)
     parser.add_argument("--port", type=int, default=8792)
     args = parser.parse_args(argv)

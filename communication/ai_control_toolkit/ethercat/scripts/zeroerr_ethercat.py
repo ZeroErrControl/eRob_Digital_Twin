@@ -39,14 +39,17 @@ SERVICE_COMMANDS = ("status", "stop", "stop-all", "disable", "disable-all", "fau
 WINDOW_JOBS = ("move-wait", "sequence", "queue", "multi-move")
 # R2-1 decision (2026-10-22): every standstill check needs both the position window and the speed threshold;
 # the speed threshold has no safe default. Refused before any command is sent.
-STOP_SPEED_REQUIRED = "停稳确认需要同时给出位置窗口与速度阈值（--stop-speed-window）"
-STOP_SPEED_DEFAULT_HINT = "作业的停稳窗口默认取稳定阈值，速度阈值没有默认值，须显式给出 --stop-speed-window（count/s）"
+STOP_SPEED_REQUIRED = "Standstill confirmation requires both a position window and a speed threshold (--stop-speed-window)"
+STOP_SPEED_DEFAULT_HINT = ("Position jobs default the standstill window to the stable window; the speed threshold "
+                           "has no default and --stop-speed-window (count/s) must be specified explicitly")
 # stop / stop-all refused for an incomplete criterion: nothing was sent, say so (2026-10-22 release review).
-NO_HALT_NOTE = ("未发 Halt，轴保持原状态（仍在运动的轴不会被停下）；要立即停止先运行不带窗口的 stop / stop-all（只发 Halt），"
-                "再同时给出 --stop-window 与 --stop-speed-window 确认停稳")
+NO_HALT_NOTE = ("Halt not sent; axes remain in their current state (moving axes will not stop). To stop immediately, "
+                "first run stop / stop-all without a window (Halt only), then pass both --stop-window and "
+                "--stop-speed-window to confirm standstill")
 # A speed threshold not below the motion speed passes an axis still moving at full speed (move-wait --speed 3000
 # --stop-speed-window 5000 reported stopped:true while moving). Refused before any command (CLI, service, Client).
-SPEED_THRESHOLD_INVALID = "速度阈值不小于运动速度，停稳判据无效；请给出明显小于运动速度的阈值"
+SPEED_THRESHOLD_INVALID = ("Speed threshold is not below motion speed; standstill criterion is invalid. "
+                           "Provide a threshold well below the motion speed")
 # Commands whose --stop-speed-window is compared with --speed: position jobs (profile speed; the threshold is the
 # arrival and the standstill rule), velocity-run, motion velocity / position (the standstill rule after Halt).
 SPEED_THRESHOLD_ACTIONS = ("move-wait", "sequence", "queue", "multi-move", "velocity-run")
@@ -54,8 +57,8 @@ SPEED_THRESHOLD_ACTIONS = ("move-wait", "sequence", "queue", "multi-move", "velo
 AL_STATES = {1: "INIT", 2: "PRE-OP", 3: "BOOT", 4: "SAFE-OP", 8: "OP"}
 # Offline backend: interface "virtual..." (virtual:3, virtual:empty, "virtual:3;lost=2@4") -> virtual_ethercat.py.
 VIRTUAL_PREFIX = "virtual"
-SIMULATION_NOTE = "离线模拟，数值为模拟值，不代表实物"
-POINT_FORMAT = "目标[:abs|rel|q0][:停留秒] 或 q0±N[:abs][:停留秒]"
+SIMULATION_NOTE = "Offline simulation; values are simulated and do not represent physical hardware"
+POINT_FORMAT = "target[:abs|rel|q0][:dwell_s] or q0±N[:abs][:dwell_s]"
 Q0_TARGET = re.compile(r"q0(?:([+-])(\d+))?", re.IGNORECASE)
 
 
@@ -131,7 +134,7 @@ def resolve(ref):
             return dictionary()[ref]
     matches = [obj for obj in dictionary().values() if obj["name"].lower() == ref.lower()]
     if len(matches) != 1:
-        raise ValueError(f"未知或有歧义的 CoE 对象: {ref}; 使用 dictionary 查询")
+        raise ValueError(f"Unknown or ambiguous CoE object: {ref}; use dictionary to search")
     return matches[0]
 
 
@@ -143,7 +146,7 @@ def decode(data, obj):
 
 def encode(value, obj):
     if obj["access"] == "ro":
-        raise ValueError(f"只读对象: {obj['name']}")
+        raise ValueError(f"Read-only object: {obj['name']}")
     if obj["datatype"].startswith("STRING"):
         return str(value).encode("utf-8")
     return number(value).to_bytes((obj["bits"] + 7) // 8, "little",
@@ -181,14 +184,16 @@ def backend(interface=None):
         try:
             import virtual_ethercat
         except ImportError as exc:
-            raise RuntimeError("离线模拟后端 virtual_ethercat.py 不可用（ethercat/scripts/virtual_ethercat.py）；"
-                               "virtual 接口不会改用真实网卡") from exc
+            raise RuntimeError("Offline simulation backend virtual_ethercat.py is unavailable "
+                               "(ethercat/scripts/virtual_ethercat.py); virtual interfaces will not fall back "
+                               "to a real network adapter") from exc
         return virtual_ethercat.backend()
     try:
         import pysoem
     except ImportError as exc:
-        requirement = "；Windows 还需 Npcap（WinPcap 兼容模式）" if sys.platform == "win32" else "；macOS 使用系统有线网口和 BPF 访问权限"
-        raise RuntimeError("当前 Python 需要安装 pysoem==1.1.13" + requirement) from exc
+        requirement = ("; Windows also requires Npcap (WinPcap API-compatible mode)" if sys.platform == "win32"
+                       else "; macOS requires a wired Ethernet interface and BPF access")
+        raise RuntimeError("Current Python environment requires pysoem==1.1.13" + requirement) from exc
     return pysoem
 
 
@@ -212,17 +217,20 @@ def as_text(value):
     return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else str(value)
 
 
-INIT_SCOPE = "指定网口所接整条 EtherCAT 链：枚举/站址及 AL 状态初始化，不是纯读取"
-SERVICE_INIT_SCOPE = (INIT_SCOPE + "；新建周期主站还会写 PDO/Sync 配置、请求 OP、周期发送控制字 0/模式 3/零速度和零力矩；"
-                      "不使能、不重放旧目标，但会改变设备通信与控制状态")
+INIT_SCOPE = "Entire EtherCAT chain on the specified interface: slave enumeration/addressing and AL state initialization (not read-only)"
+SERVICE_INIT_SCOPE = (INIT_SCOPE + "; starting a new cyclic master also writes PDO/Sync configuration, requests OP, "
+                      "and cyclically sends Controlword 0 / Mode 3 / zero velocity and zero torque; "
+                      "it does not enable drives or replay old targets, but it changes device communication and control state")
 
 
 def require_init_permission(interface, allow_init=False):
     """Refuse real-bus initialization before loading/opening a backend. Virtual is offline only."""
     if not is_virtual(interface) and allow_init is not True:
-        raise ValueError("未初始化 EtherCAT：当前没有可复用的连接，本命令会初始化整条链，不能当作只读。"
-                         "先说明影响并取得操作者对该网口/整条链的初始化授权，再显式加 --allow-init（放在子命令前）。"
-                         "已有服务请直接 status/state read；不要为了只读请求自动补此参数")
+        raise ValueError("EtherCAT not initialized: no reusable connection is available, and this command initializes "
+                         "the entire chain (not read-only). Explain the impact and obtain operator authorization for "
+                         "this interface/chain first, then pass --allow-init explicitly (before the subcommand). "
+                         "If a service is already running, use status/state read directly; never add this flag "
+                         "automatically for read-only requests")
 
 
 class Connection:
@@ -238,12 +246,14 @@ class Connection:
             self.master.open(self.interface)
         except OSError as exc:
             if sys.platform == "darwin":
-                raise RuntimeError(f"无法打开网口 {self.interface}：{exc}。确认有线网口名称；BPF 权限不足时用 sudo 加当前虚拟环境 Python 的绝对路径运行 discover/connect") from exc
+                raise RuntimeError(f"Failed to open interface {self.interface}: {exc}. Verify the wired Ethernet "
+                                   "interface name; if BPF permission is insufficient, run discover/connect with "
+                                   "sudo and the absolute path to the current venv Python") from exc
             raise
         try:
             self.count = self.master.config_init()
             if self.count <= 0:
-                raise RuntimeError("EtherCAT 从站数为 0；核对网卡和模组 ECAT IN 接口")
+                raise RuntimeError("Found 0 EtherCAT slaves; verify the network adapter and module ECAT IN port")
             return self
         except BaseException:
             self.master.close()
@@ -268,78 +278,79 @@ class Connection:
 
 
 def parse_points(items):
-    """点位 "目标[:abs|rel|q0][:停留秒]" 或 "q0±N[:abs][:停留秒]" -> 字典；负数目标写成 --point=-5000:rel:1。
-    abs 绝对位置；rel 相对本段起点；q0 相对作业开始时该从站的位置（回 q0 写 0:q0 或 q0）。
-    q0+4369 与 4369:q0 等价，和 CANopen 的点位写法通用。"""
+    """Parse point specs 'target[:abs|rel|q0][:dwell_s]' or 'q0±N[:abs][:dwell_s]' into dicts;
+    negative targets use --point=-5000:rel:1.
+    abs: absolute position; rel: relative to segment start; q0: relative to slave start position at job launch
+    (return to q0 via 0:q0 or q0). q0+4369 is equivalent to 4369:q0, matching the CANopen point syntax."""
     points = []
     for item in items or []:
         parts = str(item).strip().split(":")
         if not 1 <= len(parts) <= 3 or not parts[0].strip():
-            raise ValueError(f"点位格式为 {POINT_FORMAT}，收到 {item!r}")
+            raise ValueError(f"Point format must be {POINT_FORMAT}, got {item!r}")
         raw = parts[0].strip()
         mode = parts[1].strip().lower() if len(parts) > 1 and parts[1].strip() else None
         if mode not in (None, "abs", "rel", "q0"):
-            raise ValueError(f"点位模式只能是 abs、rel 或 q0，收到 {item!r}")
+            raise ValueError(f"Point mode must be abs, rel, or q0, got {item!r}")
         try:
             dwell = float(parts[2]) if len(parts) > 2 and parts[2].strip() else 0.0
         except ValueError:
-            raise ValueError(f"停留秒需为数字，收到 {item!r}") from None
+            raise ValueError(f"Dwell seconds must be a number, got {item!r}") from None
         if not math.isfinite(dwell) or dwell < 0:
-            raise ValueError(f"停留秒需为非负有限数，收到 {item!r}")
+            raise ValueError(f"Dwell seconds must be a non-negative finite number, got {item!r}")
         match = Q0_TARGET.fullmatch(raw)
         if match:
             if mode == "rel":
-                raise ValueError(f"q0±N 是相对作业开始位置的目标，不能再加 rel：{item!r}")
+                raise ValueError(f"q0±N targets are relative to job start position and cannot use rel: {item!r}")
             target = int(match[2] or 0) * (-1 if match[1] == "-" else 1)
             points.append({"target": target, "relative": False, "dwell_s": dwell, "reference": "q0"})
             continue
         if not re.fullmatch(r"[+-]?\d+", raw):
-            raise ValueError(f"点位目标须为整数 count 或 q0±N 写法，收到 {item!r}；格式 {POINT_FORMAT}")
+            raise ValueError(f"Point target must be an integer count or q0±N, got {item!r}; format: {POINT_FORMAT}")
         point = {"target": int(raw), "relative": mode == "rel", "dwell_s": dwell}
         if mode == "q0":
             point["reference"] = "q0"
         points.append(point)
     if not points:
-        raise ValueError("至少需要一个点位")
+        raise ValueError("At least one point is required")
     return points
 
 
 def parse_lane(text):
-    """--lane "从站=点位,点位" -> {"slave": n, "points": [...]}，如 2=3000:q0:1,0:q0:1。"""
+    """Parse --lane 'slave=point,point' into {'slave': n, 'points': [...]}, e.g. 2=3000:q0:1,0:q0:1."""
     slave, sep, rest = str(text).partition("=")
     try:
         value = int(slave)
     except ValueError:
         value = 0
     if not sep or value < 1:
-        raise ValueError(f"--lane 格式: 从站=点位,点位，如 2=3000:q0:1,0:q0:1；收到 {text!r}")
+        raise ValueError(f"--lane format: slave=point,point (e.g. 2=3000:q0:1,0:q0:1); got {text!r}")
     return {"slave": value, "points": parse_points([p for p in rest.split(",") if p.strip()])}
 
 
 def lanes_from(args):
     if args.lane:
         if args.slaves or args.point:
-            raise ValueError("--lane 与 --slaves/--point 二选一")
+            raise ValueError("Specify either --lane or --slaves/--point, not both")
         lanes = [parse_lane(text) for text in args.lane]
     else:
         if not args.slaves or not args.point:
-            raise ValueError(f"{args.action} 需要 --lane，或 --slaves 加 --point")
+            raise ValueError(f"{args.action} requires --lane, or --slaves with --point")
         points = parse_points(args.point)
         lanes = [{"slave": n, "points": [dict(p) for p in points]} for n in args.slaves]
     numbers = [lane["slave"] for lane in lanes]
     if len(set(numbers)) != len(numbers):
-        raise ValueError("同一作业中从站不能重复")
+        raise ValueError("Duplicate slaves are not allowed in the same job")
     return lanes
 
 
 def slave_list(text):
-    """--slaves 1,2,3 -> [1, 2, 3]。"""
+    """Parse --slaves 1,2,3 -> [1, 2, 3]."""
     try:
         values = [int(part) for part in text.split(",") if part.strip()]
     except ValueError:
-        raise argparse.ArgumentTypeError("--slaves 格式: 1,2,3") from None
+        raise argparse.ArgumentTypeError("--slaves format: 1,2,3") from None
     if not values or any(v < 1 for v in values) or len(set(values)) != len(values):
-        raise argparse.ArgumentTypeError("--slaves 需为不重复的正整数，如 1,2,3")
+        raise argparse.ArgumentTypeError("--slaves must be unique positive integers, e.g. 1,2,3")
     return values
 
 
@@ -348,29 +359,29 @@ def finite(text):
     try:
         value = float(text)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"需为数字，收到 {text!r}") from None
+        raise argparse.ArgumentTypeError(f"Must be a number, got {text!r}") from None
     if not math.isfinite(value):
-        raise argparse.ArgumentTypeError(f"需为有限数，收到 {text!r}")
+        raise argparse.ArgumentTypeError(f"Must be a finite number, got {text!r}")
     return value
 
 
 def source_list(text):
-    """--record-sources Pos,SpdActual -> ["Pos", "SpdActual"]。"""
+    """Parse --record-sources Pos,SpdActual -> ['Pos', 'SpdActual']."""
     values = [part.strip() for part in str(text).split(",") if part.strip()]
     if not values:
-        raise argparse.ArgumentTypeError("--record-sources 格式: Pos,SpdActual,Statusword")
+        raise argparse.ArgumentTypeError("--record-sources format: Pos,SpdActual,Statusword")
     return values
 
 
-def add_stop_arguments(sub, required=False, default="不给则只发 Halt、不做停稳确认，结果 ok=false"):
+def add_stop_arguments(sub, required=False, default="if omitted, sends Halt only without standstill confirmation (ok=false)"):
     sub.add_argument("--stop-window", type=int, required=required,
-                     help=f"停稳确认：Halt 后位置极差 ≤ 此值 count 并保持 --stop-seconds 才算 stopped；{default}")
+                     help=f"Standstill check: position spread <= this count after Halt for --stop-seconds to report stopped; {default}")
     sub.add_argument("--stop-speed-window", type=finite,
-                     help="停稳确认的速度阈值 count/s：保持期间每帧 |SpdActual| ≤ 此值才算 stopped。凡有停稳窗口"
-                          "（给了 --stop-window，或位置作业默认取稳定阈值）都必须同时给出，没有默认值；缺少时在发任何命令前拒绝。"
-                          "须明显小于运动速度 |--speed|，不小于时同样在发任何命令前拒绝")
-    sub.add_argument("--stop-seconds", type=finite, help="停稳需保持的时间 s，默认 0.2")
-    sub.add_argument("--stop-timeout", type=finite, help="停稳确认超时 s，默认 3，最大 10；超时报告 stopped=false")
+                     help="Standstill speed threshold in count/s: every frame during hold must satisfy |SpdActual| <= this value. "
+                          "Required whenever a standstill window is in force (--stop-window given, or a position job's default stable window); "
+                          "has no default and is refused before any command is sent. Must be strictly below motion speed |--speed|")
+    sub.add_argument("--stop-seconds", type=finite, help="Standstill hold duration in seconds (default 0.2)")
+    sub.add_argument("--stop-timeout", type=finite, help="Standstill confirmation timeout in seconds (default 3, max 10; reports stopped=false on timeout)")
 
 
 def add_after_argument(sub, help_text):
@@ -378,96 +389,96 @@ def add_after_argument(sub, help_text):
 
 
 def add_record_arguments(sub):
-    sub.add_argument("--record-output", help="作业期间在服务内按帧记录 PDO 到此 CSV（已存在则拒绝）；列名加前缀 s{n}_")
+    sub.add_argument("--record-output", help="Record per-frame PDO data to this CSV inside the service during the job (refused if file exists); columns are prefixed s{n}_")
     sub.add_argument("--record-sources", type=source_list,
-                     help="记录的字段，如 Pos,SpdActual,CurrentActual_mA,Statusword；默认全部 PDO 字段")
+                     help="Fields to record, e.g. Pos,SpdActual,CurrentActual_mA,Statusword; defaults to all PDO fields")
     sub.add_argument("--record-interval-ms", type=finite, default=0,
-                     help="记录间隔 ms，0 表示每帧；只记录作业内的从站")
+                     help="Recording interval in ms (0 = every frame); records only slaves participating in the job")
 
 
 def add_wait_arguments(sub):
-    sub.add_argument("--speed", type=int, required=True, help="0x6081 轮廓速度，count/s")
-    sub.add_argument("--position-window", type=int, required=True, help="到位窗口 W：|Pos-目标| ≤ W count")
+    sub.add_argument("--speed", type=int, required=True, help="0x6081 ProfileVelocity, count/s")
+    sub.add_argument("--position-window", type=int, required=True, help="Arrival window W: |Pos - target| <= W count")
     sub.add_argument("--stable-seconds", type=finite, required=True,
-                     help="进入窗口后连续 S 秒位置极差 ≤ 稳定阈值、且每帧 |SpdActual| ≤ --stop-speed-window 才判定到位；"
-                          "0 表示进入窗口且该帧速度达标即到位")
-    sub.add_argument("--stable-window", type=int, help="稳定阈值 count，默认与 --position-window 相同")
+                     help="Arrival requires holding within window for S consecutive seconds with position spread <= stable window "
+                          "and every frame |SpdActual| <= --stop-speed-window; 0 means arrived as soon as in window and frame speed qualifies")
+    sub.add_argument("--stable-window", type=int, help="Stability spread threshold in count (defaults to --position-window)")
     sub.add_argument("--timeout", type=finite, required=True,
-                     help="单段超时 T 秒（从触发帧起算）；超时返回 ok=false 并对作业内全部从站发 Halt")
+                     help="Per-segment timeout T in seconds (measured from trigger frame); on timeout returns ok=false and sends Halt to all job slaves")
     sub.add_argument("--accel", type=int)
     sub.add_argument("--decel", type=int)
     sub.add_argument("--others-window", type=int,
-                     help="非目标从站位置变化阈值 count；超出时 ok=false，并对作业内从站发 Halt（不向非目标从站发命令）")
-    add_after_argument(sub, "正常结束动作，必须明确：stop=对作业内全部从站 Halt 并确认停稳；preserve=保持目标与使能，"
-                            "不发停止命令。出错、超时、取消时一律 Halt")
-    add_stop_arguments(sub, default="默认取稳定阈值")
+                     help="Position-change threshold (count) for non-target slaves; exceeding it fails the job (ok=false) and Halts job slaves without commanding non-target slaves")
+    add_after_argument(sub, "Normal completion action (required): stop=Halt all job slaves and confirm standstill; "
+                            "preserve=keep target and enable without sending stop. Errors, timeouts, and cancellations always Halt")
+    add_stop_arguments(sub, default="defaults to stable window")
     add_record_arguments(sub)
 
 
 def add_lane_arguments(sub):
-    sub.add_argument("--lane", action="append", metavar="从站=点位,点位",
-                     help="可重复，每个从站一条，如 --lane 1=3000:q0:1,0:q0:1 --lane 2=-2000:q0,0:q0")
-    sub.add_argument("--slaves", type=slave_list, help="各从站用同一组 --point 时的简写，如 1,2,3")
-    sub.add_argument("--point", action="append", metavar="目标[:abs|rel|q0][:停留秒]",
-                     help="与 --slaves 配合；也可写 q0±N，如 --point q0+3000::1；负数目标用 = 连接，如 --point=-3000:q0:1")
-    sub.add_argument("--rounds", type=int, default=1, help="整个点位表重复的轮数，默认 1")
+    sub.add_argument("--lane", action="append", metavar="SLAVE=POINT,POINT",
+                     help="Repeatable, one per slave, e.g. --lane 1=3000:q0:1,0:q0:1 --lane 2=-2000:q0,0:q0")
+    sub.add_argument("--slaves", type=slave_list, help="Shorthand when all slaves share the same --point list, e.g. 1,2,3")
+    sub.add_argument("--point", action="append", metavar="TARGET[:abs|rel|q0][:DWELL_S]",
+                     help="Used with --slaves; also accepts q0±N such as --point q0+3000::1; use '=' for negative targets, e.g. --point=-3000:q0:1")
+    sub.add_argument("--rounds", type=int, default=1, help="Number of rounds to repeat the full point list (default 1)")
     add_wait_arguments(sub)
 
 
 def parser():
     # Called through scripts/zeroerr.py the usage line names that entry, not this internal file.
-    root = argparse.ArgumentParser(prog=os.environ.get("ZEROERR_PROG") or None, description="ZeroErr EtherCAT / CoE 通讯")
-    root.add_argument("--interface", help="Windows: NPF 名称/GUID；macOS: en0/en5 等有线网口名；"
-                                          "virtual:N / virtual:empty 为离线模拟（结果带 simulated=true，数值为模拟值）")
+    root = argparse.ArgumentParser(prog=os.environ.get("ZEROERR_PROG") or None, description="ZeroErr EtherCAT / CoE communication")
+    root.add_argument("--interface", help="Windows: NPF name/GUID; macOS: wired Ethernet name such as en0/en5; "
+                                          "virtual:N / virtual:empty for offline simulation (results carry simulated=true with simulated values)")
     root.add_argument("--allow-init", action="store_true",
-                      help="已获操作者对指定网口整条链的初始化授权；放在子命令前。新建连接不是只读；已有服务查询无需此项")
+                      help="Operator authorization to initialize the entire EtherCAT chain on the specified interface; place before the subcommand. "
+                           "Creating a new connection is not read-only; querying an existing service does not require this flag")
     root.add_argument("--slave", type=int,
-                      help="EtherCAT 拓扑序号，从 1 开始。motion/move-wait/sequence/velocity-run/stop/disable/"
-                           "fault-reset/state/save/param-roundtrip 必须指定；status/capture/observe 不指定表示全部从站；"
-                           "serve/connect 可省略")
+                      help="1-based EtherCAT topology index. Required for motion/move-wait/sequence/velocity-run/stop/disable/"
+                           "fault-reset/state/save/param-roundtrip; optional for status/capture/observe (all slaves when omitted) "
+                           "and serve/connect")
     subs = root.add_subparsers(dest="action", required=True)
     subs.add_parser("adapters")
-    discover = subs.add_parser("discover", help="列出从站及身份；无服务时先初始化整条链，真实网口须 --allow-init")
-    discover.add_argument("--expect-count", type=int, help="期望从站数；与实际不等时 ok=false")
-    root.add_argument("--port", type=int, default=8792, help="本机持续通讯服务端口")
-    serve = subs.add_parser("serve", help="前台常驻：保持整条链所有从站的 PDO 通讯，会一直占住终端，直到另一个终端 close；"
-                                          "日常请用 connect（在后台启动同一服务）")
+    discover = subs.add_parser("discover", help="List slaves and identity; initializes the chain if no service is running (real NIC requires --allow-init)")
+    discover.add_argument("--expect-count", type=int, help="Expected slave count; returns ok=false on mismatch")
+    root.add_argument("--port", type=int, default=8792, help="Local persistent communication service port")
+    serve = subs.add_parser("serve", help="Foreground service: maintains cyclic PDO exchange for all slaves on the chain and blocks the terminal until another terminal runs close; "
+                                          "use connect for normal background startup")
     serve.add_argument("--period-ms", type=finite, default=2.0)
     serve.add_argument("--sync", choices=("dc", "free", "sm"), default="free")
-    connect = subs.add_parser("connect", help="在后台启动持续通讯服务（整条链）；--slave 可选，仅校验序号。"
-                                              "新建服务须 --allow-init，会改通信/控制状态；不使能、不恢复旧目标")
+    connect = subs.add_parser("connect", help="Start the persistent communication service in the background for the entire chain; --slave is optional (validates index only). "
+                                              "Starting a new service requires --allow-init and changes communication/control state without enabling drives or replaying old targets")
     connect.add_argument("--period-ms", type=finite, default=2.0)
     connect.add_argument("--sync", choices=("dc", "free", "sm"), default="free")
-    status = subs.add_parser("status", help="不带 --slave 返回全部从站快照与身份列表，带 --slave 返回该从站")
-    status.add_argument("--expect-count", type=int, help="期望从站数；与实际不等时 ok=false")
-    stop = subs.add_parser("stop", help="对 --slave 指定的从站发 Halt（同时取消用到它的作业）；"
-                                        "给 --stop-window 与 --stop-speed-window 时确认停稳并报告 stopped；都不给则只发 Halt，"
-                                        "ok=false（未确认）")
+    status = subs.add_parser("status", help="Return snapshots and identity list for all slaves, or for the specified --slave")
+    status.add_argument("--expect-count", type=int, help="Expected slave count; returns ok=false on mismatch")
+    stop = subs.add_parser("stop", help="Send Halt to --slave (and cancel jobs using it); "
+                                        "with --stop-window and --stop-speed-window confirms standstill and reports stopped; "
+                                        "without both, sends Halt only and reports ok=false (unconfirmed)")
     add_stop_arguments(stop)
-    stop_all = subs.add_parser("stop-all", help="对全部从站发 Halt；给 --stop-window 与 --stop-speed-window 时"
-                                                "逐台确认停稳，都不给则 ok=false")
+    stop_all = subs.add_parser("stop-all", help="Send Halt to all slaves; with --stop-window and --stop-speed-window confirms standstill per slave, "
+                                                "otherwise reports ok=false")
     add_stop_arguments(stop_all)
-    subs.add_parser("disable", help="对 --slave 指定的从站失能")
-    subs.add_parser("disable-all", help="对全部从站失能")
-    reset = subs.add_parser("fault-reset", help="对 --slave 指定的从站复位故障（0x6040 bit7）；不使能、不续跑；"
-                                                "ok=故障位已清除")
-    reset.add_argument("--reset-timeout", type=finite, help="等待故障位 bit3 清除的秒数，默认 3，最大 10")
+    subs.add_parser("disable", help="Disable the drive at --slave")
+    subs.add_parser("disable-all", help="Disable all slaves")
+    reset = subs.add_parser("fault-reset", help="Reset fault on --slave (0x6040 bit7); does not enable or resume motion; ok=true when fault bit clears")
+    reset.add_argument("--reset-timeout", type=finite, help="Seconds to wait for Statusword fault bit3 to clear (default 3, max 10)")
     reset.add_argument("--observe-seconds", type=finite, default=0,
-                       help="复位后只读观察秒数，0 表示不观察；观察中出现使能则 ok=false")
-    subs.add_parser("close", help="全部从站失能并关闭服务")
-    subs.add_parser("save", help="显式保存 --slave 指定从站的参数到非易失存储器")
-    monitor = subs.add_parser("monitor", help="定时显示 PDO，不改变运动")
+                       help="Read-only observation seconds after reset (0 disables); ok=false if drive becomes enabled during observation")
+    subs.add_parser("close", help="Disable all slaves and shut down the service")
+    subs.add_parser("save", help="Explicitly save parameters of --slave to non-volatile memory")
+    monitor = subs.add_parser("monitor", help="Periodically print PDO status without changing motion")
     monitor.add_argument("--seconds", type=finite, default=5)
     monitor.add_argument("--interval-ms", type=finite, default=100)
-    motion = subs.add_parser("motion", help="单从站运动指令；返回 command_time（该指令实际下发帧的时间戳）。"
-                                            "--after 必须明确给出：preserve=下发后保持运动（不给 --seconds 时立即返回，"
-                                            "需另行 stop；给 --seconds 则到时不发停止命令）；stop=运行 --seconds 秒后 Halt "
-                                            "并确认停稳（必须同时给 --seconds、--stop-window 与 --stop-speed-window）")
+    motion = subs.add_parser("motion", help="Single-slave motion command; returns command_time (send timestamp of the command frame). "
+                                            "--after is required: preserve=keep moving after issuing (returns immediately without --seconds and requires a separate stop; "
+                                            "with --seconds does not send stop when elapsed); stop=run for --seconds then Halt and confirm standstill "
+                                            "(requires --seconds, --stop-window, and --stop-speed-window)")
     modes = motion.add_subparsers(dest="mode", required=True)
     velocity = modes.add_parser("velocity")
-    velocity.add_argument("--speed", type=int, required=True, help="0x60FF，count/s")
+    velocity.add_argument("--speed", type=int, required=True, help="0x60FF TargetVelocity, count/s")
     position = modes.add_parser("position")
-    position.add_argument("--target", type=int, required=True, help="绝对位置 count；加 --relative 则为位移")
+    position.add_argument("--target", type=int, required=True, help="Absolute target position in count (or displacement with --relative)")
     position.add_argument("--relative", action="store_true")
     position.add_argument("--speed", type=int, required=True)
     current = modes.add_parser("current")
@@ -476,103 +487,105 @@ def parser():
         mode.add_argument("--accel", type=int)
         mode.add_argument("--decel", type=int)
         mode.add_argument("--seconds", type=finite,
-                          help="运行秒数，从指令实际下发帧起算；--after stop 时必填，--after preserve 时可选")
+                          help="Run duration in seconds from the command frame; required for --after stop, optional for --after preserve")
         mode.add_argument("--after", choices=["stop", "preserve"], required=True,
-                          help="结束动作，必须明确：stop=运行 --seconds 秒后 Halt 并确认停稳（需 --seconds、"
-                               "--stop-window 与 --stop-speed-window）；preserve=保持运动（不给 --seconds 时下发后立即返回，需另行 stop）")
-        add_stop_arguments(mode, default="--after stop 时必填")
-    wait = subs.add_parser("move-wait", help="位置模式运动到目标并等待到位；服务内异步作业，本命令自动轮询到结束。"
-                                             "失败（超时/故障/通讯中断）或 Ctrl+C 时对该从站发 Halt 并确认停稳")
-    wait.add_argument("--target", type=int, required=True, help="绝对位置 count；加 --relative 则为位移")
+                          help="Completion action (required): stop=run for --seconds then Halt and confirm standstill "
+                               "(requires --seconds, --stop-window, and --stop-speed-window); preserve=keep moving "
+                               "(returns immediately without --seconds; stop separately)")
+        add_stop_arguments(mode, default="required for --after stop")
+    wait = subs.add_parser("move-wait", help="Move in profile position mode and wait for arrival; runs as an async service job polled to completion. "
+                                             "On failure (timeout/fault/comm loss) or Ctrl+C, sends Halt and confirms standstill")
+    wait.add_argument("--target", type=int, required=True, help="Absolute target position in count (or displacement with --relative)")
     wait.add_argument("--relative", action="store_true")
     add_wait_arguments(wait)
-    wait.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    sequence = subs.add_parser("sequence", help="多点序列：按顺序运动到各点、到位后停留，可循环多轮；"
-                                                "服务内异步作业，本命令自动轮询到结束。任一段失败或 Ctrl+C 即停止并对该从站发 Halt")
-    sequence.add_argument("--point", action="append", required=True, metavar="目标[:abs|rel|q0][:停留秒]",
-                          help="可重复；例 --point q0+3000::1 --point q0-3000::1 --point q0::1，"
-                               "或 --point 3000:q0:1 --point=-3000:q0:1（负数目标用 = 连接）")
-    sequence.add_argument("--rounds", type=int, default=1, help="整个点位列表重复的轮数，默认 1")
+    wait.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    sequence = subs.add_parser("sequence", help="Multi-point sequence: visit points in order with dwell and optional rounds; "
+                                                "runs as an async service job polled to completion. Any segment failure or Ctrl+C stops and Halts the slave")
+    sequence.add_argument("--point", action="append", required=True, metavar="TARGET[:abs|rel|q0][:DWELL_S]",
+                          help="Repeatable; e.g. --point q0+3000::1 --point q0-3000::1 --point q0::1, "
+                               "or --point 3000:q0:1 --point=-3000:q0:1 (use '=' for negative targets)")
+    sequence.add_argument("--rounds", type=int, default=1, help="Number of rounds to repeat the full point list (default 1)")
     add_wait_arguments(sequence)
-    sequence.add_argument("--output", help="把逐段结果 JSON 另存到此文件（已存在则拒绝）")
-    cyclic = subs.add_parser("cyclic-run", help="单轴有限周期样本：CSP8/CSV9/CST10；最多50000点、600s，"
-                             "正常结束与取消均去使能并核对停稳，首个无效反馈停止样本推进")
+    sequence.add_argument("--output", help="Save per-segment result JSON to this file (refused if file exists)")
+    cyclic = subs.add_parser("cyclic-run", help="Single-axis finite cyclic samples: CSP(8)/CSV(9)/CST(10); max 50000 points, 600 s; "
+                             "normal completion and cancellation both disable the drive and confirm standstill; first invalid feedback stops sample advancement")
     cyclic.add_argument("--mode", choices=["csp", "csv", "cst"], required=True)
-    cyclic.add_argument("--trajectory", required=True, help="JSON文件：period_ms须匹配owner；samples为count偏移/"
-                        "count/s/mA。CSP仅reference=q0，首值0；CSV/CST首末0。AI按提示词生成，不内置动作")
+    cyclic.add_argument("--trajectory", required=True, help="JSON file: period_ms must match owner; samples in count offset / count/s / mA. "
+                        "CSP requires reference=q0 with first sample 0; CSV/CST require first and last sample 0. Generated externally; no built-in motions")
     cyclic.add_argument("--after", choices=["disable"], required=True)
-    cyclic.add_argument("--limit-count", type=finite, required=True, help="相对起点允许的实际行程 count")
-    cyclic.add_argument("--max-step", type=finite, required=True, help="外部样本相邻步长上限；单位随模式")
-    cyclic.add_argument("--max-target", type=finite, help="CSV/CST必填：目标绝对值上限，count/s或mA")
-    cyclic.add_argument("--position-window", type=finite, help="CSP必填：最终位置误差窗口count，不是运行期跟随切断")
-    cyclic.add_argument("--max-cycle-ms", type=finite, help="最大发送间隔，默认max(5×owner周期,100ms)；"
-                        "显式值不得小于owner周期。正常时序波动只记录，不追赶补发")
-    cyclic.add_argument("--total-timeout", type=finite, default=600, help="含启动/运行/收尾的总预算，最大600s")
-    cyclic.add_argument("--stop-window", type=finite, required=True, help="停稳期间位置极差上限count")
-    cyclic.add_argument("--stop-speed-window", type=finite, required=True, help="停稳期间逐帧实际速度上限count/s")
-    cyclic.add_argument("--stop-seconds", type=finite, help="连续停稳时间，默认0.2s，须为正")
-    cyclic.add_argument("--stop-timeout", type=finite, help="停稳确认时限，默认3s、最大10s")
+    cyclic.add_argument("--limit-count", type=finite, required=True, help="Allowed actual excursion from start position in count")
+    cyclic.add_argument("--max-step", type=finite, required=True, help="Max step between adjacent external samples (mode units)")
+    cyclic.add_argument("--max-target", type=finite, help="Required for CSV/CST: max absolute target value in count/s or mA")
+    cyclic.add_argument("--position-window", type=finite, help="Required for CSP: final position error window in count (not a runtime following-error trip)")
+    cyclic.add_argument("--max-cycle-ms", type=finite, help="Max send interval in ms, default max(5*owner period, 100 ms); "
+                        "explicit value cannot be smaller than owner period. Normal timing jitter is recorded without catch-up bursts")
+    cyclic.add_argument("--total-timeout", type=finite, default=600, help="Total time budget including startup/run/cleanup, max 600 s")
+    cyclic.add_argument("--stop-window", type=finite, required=True, help="Max position spread during standstill check in count")
+    cyclic.add_argument("--stop-speed-window", type=finite, required=True, help="Max per-frame actual speed during standstill check in count/s")
+    cyclic.add_argument("--stop-seconds", type=finite, help="Consecutive standstill duration in seconds (default 0.2, must be positive)")
+    cyclic.add_argument("--stop-timeout", type=finite, help="Standstill confirmation timeout in seconds (default 3, max 10)")
     add_record_arguments(cyclic)
-    cyclic.add_argument("--output", help="结果JSON（已有文件拒绝覆盖）；录制请用--record-output")
-    run = subs.add_parser("velocity-run", help="速度模式分段运行：t0 取速度指令实际下发帧的时刻，运行 --duration 秒（含加速）"
-                                                "后 Halt，确认停稳后静止 --rest 秒；--reverse 每轮再反向一次。全程监督相对起点 "
-                                                "±--limit，越界立即 Halt 并 ok=false。服务内异步作业，本命令自动轮询")
-    run.add_argument("--speed", type=int, required=True, help="0x60FF，count/s；反向段取相反数")
-    run.add_argument("--duration", type=finite, required=True, help="每段从 t0 起的运行时长 s，到时发 Halt")
-    run.add_argument("--rest", type=finite, default=0.0, help="停稳后静止时长 s，默认 0；最后一段之后不再静止")
-    run.add_argument("--reverse", action="store_true", help="每轮先正向后反向")
+    cyclic.add_argument("--output", help="Result JSON file (refused if file exists); use --record-output for per-frame recording")
+    run = subs.add_parser("velocity-run", help="Segmented velocity run: t0 is the frame carrying the speed command; runs for --duration s (including acceleration), "
+                                               "then Halts, confirms standstill, and rests for --rest s; --reverse runs forward then reverse each round. "
+                                               "Monitors excursion within +/- --limit from start; exceeding it Halts immediately with ok=false. Async service job polled automatically")
+    run.add_argument("--speed", type=int, required=True, help="0x60FF TargetVelocity, count/s; negated for reverse segments")
+    run.add_argument("--duration", type=finite, required=True, help="Run duration per segment from t0 in seconds before Halt")
+    run.add_argument("--rest", type=finite, default=0.0, help="Rest duration after standstill confirmation in seconds (default 0; skipped after the last segment)")
+    run.add_argument("--reverse", action="store_true", help="Run forward then reverse in each round")
     run.add_argument("--rounds", type=int, default=1)
-    run.add_argument("--limit", type=int, required=True, help="位置监督：相对起点 ±count，越界立即 Halt")
-    run.add_argument("--measure-start", type=finite, help="平均速度统计区间起点，相对 t0 的秒数；默认 0.75×duration")
-    run.add_argument("--measure-end", type=finite, help="平均速度统计区间终点，相对 t0 的秒数；默认 duration")
+    run.add_argument("--limit", type=int, required=True, help="Position supervision: +/- count relative to start; Halts immediately if exceeded")
+    run.add_argument("--measure-start", type=finite, help="Mean-speed measurement window start relative to t0 in seconds (default 0.75 * duration)")
+    run.add_argument("--measure-end", type=finite, help="Mean-speed measurement window end relative to t0 in seconds (default duration)")
     run.add_argument("--accel", type=int)
     run.add_argument("--decel", type=int)
-    add_after_argument(run, "正常结束动作，必须明确：stop=最后一段也 Halt 并确认停稳；preserve=最后一段到时不 Halt，"
-                            "保持速度（位置限位随作业结束失效）。出错、越界、取消时一律 Halt")
-    add_stop_arguments(run, required=True, default="必填")
+    add_after_argument(run, "Normal completion action (required): stop=Halt and confirm standstill on the last segment too; "
+                            "preserve=do not Halt at end of the last segment and keep speed (position limit supervision ends with the job). "
+                            "Errors, limit crossings, and cancellations always Halt")
+    add_stop_arguments(run, required=True, default="required")
     add_record_arguments(run)
-    run.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    queue = subs.add_parser("queue", help="跨从站顺序队列：每轮按 --lane 顺序逐轴执行点位，前一轴到位并稳定、停留结束后"
-                                          "才下发下一轴目标；每周期检查队列内全部从站，任一从站故障/失能/通讯中断或"
-                                          "任一段失败即停止队列并对队列内全部从站 Halt")
+    run.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    queue = subs.add_parser("queue", help="Cross-slave sequential queue: executes lanes in --lane order each round, issuing the next slave's target only after "
+                                          "the previous slave arrives, stabilizes, and completes dwell; monitors all queued slaves every cycle and Halts all of them "
+                                          "if any slave faults/disables/loses comms or any segment fails")
     add_lane_arguments(queue)
-    queue.add_argument("--total-timeout", type=finite, help="整个队列最长时间 s，可选")
-    queue.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    multi = subs.add_parser("multi-move", help="同一任务多轴并发：各轴按自己的点位独立运动、独立判定到位，同一周期下发目标；"
-                                               "不是同步插补控制。任一轴（含已走完的）异常、任一段超时或超过 "
-                                               "--total-timeout，对全部参与从站 Halt")
+    queue.add_argument("--total-timeout", type=finite, help="Optional total timeout for the entire queue in seconds")
+    queue.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    multi = subs.add_parser("multi-move", help="Concurrent multi-axis move in one job: each axis moves to its own points and confirms arrival independently, "
+                                               "with targets issued in the same cycle; not synchronized interpolated control. Any axis error (including finished ones), "
+                                               "segment timeout, or --total-timeout Halts all participating slaves")
     add_lane_arguments(multi)
-    multi.add_argument("--total-timeout", type=finite, required=True, help="整体最长时间 s")
-    multi.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    observe = subs.add_parser("observe", help="只读观察：不发任何命令，给出开始/结束两组快照（含身份）与期间使能、故障、"
-                                              "位置变化、输出是否变化")
+    multi.add_argument("--total-timeout", type=finite, required=True, help="Overall maximum duration in seconds")
+    multi.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    observe = subs.add_parser("observe", help="Read-only observation: sends no commands; reports start/end snapshots (with identity) plus enable, fault, "
+                                              "position change, and output-change statistics")
     observe.add_argument("--seconds", type=finite, required=True)
-    observe.add_argument("--slaves", type=slave_list, help="观察的从站，如 1,2；默认全部（给了 --slave 则只看该从站）")
-    observe.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    roundtrip = subs.add_parser("param-roundtrip", help="参数往返：备份→写测试值→读回→恢复原值→再读回；不保存。"
-                                                        "需从站处于失能状态，PDO 映射对象拒绝，任一步失败或 Ctrl+C 都尽力恢复原值")
-    roundtrip.add_argument("--object", required=True, help="对象别名或索引，如 ProfileVelocity / 0x6081")
-    roundtrip.add_argument("--value", required=True, help="测试值，须与原值不同")
-    roundtrip.add_argument("--output", help="把结果 JSON 另存到此文件（已存在则拒绝）")
-    job = subs.add_parser("job-result", help="查询 move-wait / sequence / velocity-run / queue / multi-move / observe "
-                                             "/ 定时 motion 作业的当前进度或最终结果")
+    observe.add_argument("--slaves", type=slave_list, help="Slaves to observe, e.g. 1,2; defaults to all slaves (or only --slave if specified)")
+    observe.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    roundtrip = subs.add_parser("param-roundtrip", help="Parameter round-trip: backup -> write test value -> readback -> restore original -> verify readback (never saves). "
+                                                        "Requires disabled slave, rejects PDO-mapped objects, and attempts restore on any failure or Ctrl+C")
+    roundtrip.add_argument("--object", required=True, help="Object alias or index, e.g. ProfileVelocity / 0x6081")
+    roundtrip.add_argument("--value", required=True, help="Test value (must differ from the original value)")
+    roundtrip.add_argument("--output", help="Save result JSON to this file (refused if file exists)")
+    job = subs.add_parser("job-result", help="Query current progress or final result of a move-wait / sequence / velocity-run / queue / multi-move / observe "
+                                             "/ timed motion job")
     job.add_argument("job_id")
-    cancel = subs.add_parser("job-cancel", help="取消作业：原轮廓作业Halt；cyclic-run撤销使能并确认停稳，"
-                            "发送、去使能反馈与停稳分别报告")
+    cancel = subs.add_parser("job-cancel", help="Cancel a job: profile jobs Halt; cyclic-run disables the drive and confirms standstill, "
+                             "reporting send, disable feedback, and standstill separately")
     cancel.add_argument("job_id")
-    cancel.add_argument("--reason", default="job-cancel 命令", help="写进结果的取消原因")
-    capture = subs.add_parser("capture", help="PDO 实时采集；明确选择结束动作。--after stop 需 --stop-window 与 --stop-speed-window，"
-                                              "结束时 Halt 并逐台确认停稳，未确认则 ok=false")
+    cancel.add_argument("--reason", default="job-cancel command", help="Cancellation reason recorded in the result")
+    capture = subs.add_parser("capture", help="Real-time PDO capture with explicit completion action. --after stop requires --stop-window and --stop-speed-window "
+                                              "to Halt and confirm standstill per slave (ok=false if unconfirmed)")
     capture.add_argument("--seconds", type=finite, required=True)
-    capture.add_argument("--output", required=True, help="CSV 路径（已存在则拒绝）")
+    capture.add_argument("--output", required=True, help="CSV output path (refused if file exists)")
     capture.add_argument("--after", choices=["stop", "preserve"], required=True)
     capture.add_argument("--interval-ms", type=finite, default=0)
     capture.add_argument("--slaves", type=slave_list,
-                         help="采集的从站列表，如 1,2,3；默认全部从站（给了 --slave 则只采该从站）。CSV 列名加前缀 s{n}_")
-    add_stop_arguments(capture, default="--after stop 时必填")
+                         help="Slaves to capture, e.g. 1,2,3; defaults to all slaves (or only --slave if specified). CSV columns are prefixed s{n}_")
+    add_stop_arguments(capture, default="required for --after stop")
     look = subs.add_parser("dictionary")
     look.add_argument("query", nargs="?", default="")
-    look.add_argument("--output", help="导出整理后的 CoE 字典 JSON")
+    look.add_argument("--output", help="Export parsed CoE dictionary JSON")
     state = subs.add_parser("state").add_subparsers(dest="state_action", required=True)
     read = state.add_parser("read")
     read.add_argument("refs", nargs="+")
@@ -609,7 +622,7 @@ def job_budget(args, payload):
 def check_output_free(path):
     """Evidence files are never overwritten: refuse before anything runs."""
     if path and Path(path).exists():
-        raise ValueError(f"输出文件已存在：{Path(path).resolve()}；换一个文件名，不覆盖已有结果")
+        raise ValueError(f"Output file already exists: {Path(path).resolve()}; choose another filename instead of overwriting existing results")
 
 
 def save_json(path, result):
@@ -650,10 +663,10 @@ def check_stop_speed(args):
     if not hasattr(args, "stop_speed_window") or args.stop_speed_window is not None:
         return
     if getattr(args, "stop_window", None) is not None:
-        raise ValueError(f"{STOP_SPEED_REQUIRED}；{NO_HALT_NOTE}" if args.action in ("stop", "stop-all")
+        raise ValueError(f"{STOP_SPEED_REQUIRED}; {NO_HALT_NOTE}" if args.action in ("stop", "stop-all")
                          else STOP_SPEED_REQUIRED)
     if args.action in WINDOW_JOBS:
-        raise ValueError(f"{STOP_SPEED_REQUIRED}；{STOP_SPEED_DEFAULT_HINT}")
+        raise ValueError(f"{STOP_SPEED_REQUIRED}; {STOP_SPEED_DEFAULT_HINT}")
 
 
 def check_speed_threshold(threshold, speed):
@@ -662,16 +675,16 @@ def check_speed_threshold(threshold, speed):
     numbers = [v for v in (threshold, speed) if isinstance(v, (int, float)) and not isinstance(v, bool)]
     # Speed 0 means no motion: there is nothing to compare (refusing would ask for an impossible threshold).
     if len(numbers) == 2 and speed != 0 and threshold >= abs(speed):
-        raise ValueError(f"{SPEED_THRESHOLD_INVALID}（--stop-speed-window {threshold:g} count/s，"
-                         f"运动速度 --speed {abs(speed):g} count/s）")
+        raise ValueError(f"{SPEED_THRESHOLD_INVALID} (--stop-speed-window {threshold:g} count/s, "
+                         f"motion --speed {abs(speed):g} count/s)")
 
 
 def check_motion_speed_threshold(action, fields):
-    """Request fields (CLI args, service payload or Client fields) → refuse a threshold ≥ the motion speed; position
+    """Request fields (CLI args, service payload or Client fields) -> refuse a threshold >= the motion speed; position
     jobs also need a positive profile speed (same rule as CANopen; speed 0 used to enable the axis and time out)."""
     speed = fields.get("speed")
     if action in WINDOW_JOBS and isinstance(speed, (int, float)) and not isinstance(speed, bool) and speed <= 0:
-        raise ValueError("--speed（0x6081 轮廓速度 count/s）需为正")
+        raise ValueError("--speed (0x6081 ProfileVelocity, count/s) must be positive")
     if action in SPEED_THRESHOLD_ACTIONS or (action == "motion" and fields.get("mode") in ("velocity", "position")):
         check_speed_threshold(fields.get("stop_speed_window"), fields.get("speed"))
 
@@ -710,8 +723,9 @@ def halt_named(port, args, slaves, reason):
                           "error": f"{type(exc).__name__}: {exc}"})
     result = {"ok": False, "cancelled": None, "cancel_reason": reason, "slaves": slaves, "stops": stops,
               **stop_attempt_status(stops),
-              "error": f"启动请求结果不确定（{reason}）：可能已被服务受理，"
-                       f"已尝试向 {slaves} 发送停止请求；发送和停稳状态见 stops，用 status 核对"}
+              "error": f"Start request outcome uncertain ({reason}): the service may have accepted it; "
+                       f"attempted to send stop requests to {slaves}; see stops for send/standstill status "
+                       "and verify with status"}
     # No job id yet, so no service reply carries the offline marks: put them on the top level here.
     return mark_simulated(result, is_virtual(args.interface) or any(s.get("simulated") for s in stops))
 
@@ -737,9 +751,9 @@ def observe_after_reset(port, args, result):
     result.update(observation=observation, auto_enable_seen=seen,
                   ok=bool(result.get("ok")) and bool(observation.get("ok")) and not seen)
     if seen:
-        result["error"] = "复位后的只读观察中出现 Operation enabled"
+        result["error"] = "Operation Enabled observed during post-reset read-only observation"
     elif not observation.get("ok"):
-        result.setdefault("error", f"复位后的只读观察失败：{observation.get('error')}")
+        result.setdefault("error", f"Post-reset read-only observation failed: {observation.get('error')}")
     return result
 
 
@@ -757,7 +771,7 @@ def discover_direct(connection, expect_count):
     result = {"ok": True, "interface": connection.interface, "slave_count": len(slaves), "slaves": slaves,
               "initialization_performed": True, "initialization_scope": INIT_SCOPE}
     if expect_count is not None and expect_count != len(slaves):
-        result.update(ok=False, error=f"发现 {len(slaves)} 个从站，期望 {expect_count} 个")
+        result.update(ok=False, error=f"Found {len(slaves)} slaves, expected {expect_count}")
     return mark_simulated(result, getattr(connection, "simulated", False))
 
 
@@ -792,13 +806,13 @@ def main(argv=None):
             return 0 if result.get("ok") else 1  # e.g. a running service on another --interface: ok false
         if args.action == "serve":
             if not args.interface:
-                raise ValueError("serve 需要 --interface")
+                raise ValueError("serve requires --interface")
             serve(args)
             return 0
         if args.action == "monitor":
             import time
             if args.seconds <= 0 or args.interval_ms <= 0:
-                raise ValueError("时长和显示间隔必须大于 0")
+                raise ValueError("Duration and display interval must be greater than 0")
             end = time.monotonic() + args.seconds
             while time.monotonic() < end:
                 emit(request(args.port, {"action": "status", "slave": args.slave}))
@@ -806,11 +820,11 @@ def main(argv=None):
             return 0
         if args.action == "motion" and args.after == "stop":
             if args.seconds is None:
-                raise ValueError("motion --after stop 需要 --seconds（运行秒数，到时 Halt 并确认停稳）；"
-                                 "只想下发后保持运动用 --after preserve")
+                raise ValueError("motion --after stop requires --seconds (run duration before Halt and standstill check); "
+                                 "use --after preserve to keep moving after issuing")
             if args.stop_window is None:
-                raise ValueError("motion --after stop 需要 --stop-window 与 --stop-speed-window"
-                                 "（Halt 后停稳判定的位置窗口 count 与速度阈值 count/s）")
+                raise ValueError("motion --after stop requires --stop-window and --stop-speed-window "
+                                 "(position window in count and speed threshold in count/s for standstill check after Halt)")
         check_stop_speed(args)
         check_motion_speed_threshold(args.action, vars(args))
         if args.action in JOB_COMMANDS + ("param-roundtrip",):
@@ -821,7 +835,7 @@ def main(argv=None):
                 from ethercat_runtime import cyclic_settings
                 trajectory = Path(args.trajectory)
                 if trajectory.stat().st_size > 8 * 1024 * 1024:
-                    raise ValueError("trajectory 文件超过8MiB；最多50000样本")
+                    raise ValueError("trajectory file exceeds 8 MiB; max 50000 samples")
                 payload["trajectory"] = json.loads(trajectory.read_text(encoding="utf-8-sig"))
                 cyclic_settings(payload)  # reject bad programs before sending a request
             if args.action == "capture":
@@ -839,12 +853,12 @@ def main(argv=None):
             except KeyboardInterrupt:
                 if args.action not in MOTION_JOBS + ("motion",):
                     raise
-                result = halt_named(args.port, args, involved_slaves(args, payload), "Ctrl+C（作业请求发送中）")
+                result = halt_named(args.port, args, involved_slaves(args, payload), "Ctrl+C (while sending job request)")
             except Exception as exc:
                 if args.action not in MOTION_JOBS + ("motion",):
                     raise
                 result = halt_named(args.port, args, involved_slaves(args, payload),
-                                    f"启动请求失败（{type(exc).__name__}: {exc}）")
+                                    f"start request failed ({type(exc).__name__}: {exc})")
             if result.get("ok") and args.action == "capture":
                 result = wait_capture(args.port, result["capture_id"], args.seconds)
             elif result.get("ok") and "job_id" in result and args.action in JOB_COMMANDS + ("motion",):
@@ -854,10 +868,10 @@ def main(argv=None):
                 except KeyboardInterrupt:
                     result = cancel_job(args.port, job_id, "Ctrl+C")
                 except TimeoutError:
-                    result = cancel_job(args.port, job_id, "客户端等待超时")
+                    result = cancel_job(args.port, job_id, "client wait timeout")
                 except Exception as exc:
-                    result = cancel_job(args.port, job_id, "轮询失败",
-                                        f"作业结果轮询失败（{type(exc).__name__}: {exc}）")
+                    result = cancel_job(args.port, job_id, "poll failed",
+                                        f"Job result polling failed ({type(exc).__name__}: {exc})")
             elif result.get("pending") and args.action == "job-cancel":
                 result = wait_job(args.port, args.job_id, result.get("remaining_s") or 15)
             if args.action == "fault-reset" and args.observe_seconds and args.slave is not None:
@@ -874,9 +888,9 @@ def main(argv=None):
             emit(result)
             return 0 if result.get("ok") else 1
         if not args.interface:
-            raise ValueError("请指定 --interface；adapters 列出网卡")
+            raise ValueError("Specify --interface; use adapters to list network interfaces")
         if args.action in ("state", "param-roundtrip") and (args.slave is None or args.slave < 1):
-            raise ValueError(f"{args.action} 需要显式 --slave 拓扑序号")
+            raise ValueError(f"{args.action} requires an explicit --slave topology index")
         require_init_permission(args.interface, args.allow_init)
         with Connection(args.interface, allow_init=args.allow_init) as connection:
             if args.action == "discover":
@@ -884,7 +898,7 @@ def main(argv=None):
                 emit(result)
                 return 0 if result["ok"] else 1
             if args.slave > connection.count:
-                raise ValueError(f"仅发现 {connection.count} 个从站")
+                raise ValueError(f"Only {connection.count} slave(s) found")
             simulated = getattr(connection, "simulated", False)
             if args.action == "param-roundtrip":
                 # No PDO cycle here: the drive cannot be in Operation Enabled.
@@ -912,7 +926,7 @@ def main(argv=None):
                 for item in args.items:
                     ref, sep, value = item.partition("=")
                     if not sep:
-                        raise ValueError("写入格式: 对象=值")
+                        raise ValueError("Write format: object=value")
                     obj = resolve(ref)
                     data = encode(value, obj)
                     before = connection.read(args.slave, [ref])[0]
@@ -920,7 +934,7 @@ def main(argv=None):
                     after = connection.read(args.slave, [ref])[0]
                     rows.append({"ref": ref, "before": before["value"], "after": after["value"]})
                     if after["raw_hex"] != data.hex():
-                        raise RuntimeError(f"写入后读回不同: {rows[-1]}")
+                        raise RuntimeError(f"Readback mismatch after write: {rows[-1]}")
                 emit(mark_simulated({"ok": True, "slave": args.slave, "rows": rows,
                                      "initialization_performed": True, "initialization_scope": INIT_SCOPE}, simulated))
         return 0

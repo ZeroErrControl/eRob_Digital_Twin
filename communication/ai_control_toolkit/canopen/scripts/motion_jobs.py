@@ -46,15 +46,15 @@ JSON_OUTPUT_JOBS = POINT_JOBS + ("velocity-run",)
 CONTROL_OBJECTS = {0x6040: "Controlword", 0x6060: "OperationMode", 0x607A: "TargetPosition",
                    0x60FF: "Speed", 0x6071: "TargetTorque", 0x60B0: "Position offset",
                    0x60B1: "Velocity offset", 0x60B2: "Torque offset", 0x60C1: "Interpolation data"}
-FIRMWARE_NOTE = ("设备名称、硬件版本、固件版本分别尝试实读0x1008/0x1009/0x100A；"
-                 "是否支持以实际应答为准。0x1018:3仍独立记录为RevisionNumber，不代替固件版本。")
-MODEL_NOTE = "完整型号未确认；ProductCode 需厂家映射，不使用 EDS 默认值或历史标签代填"
-NOT_SYNC_NOTE = "各轴设定点经 SDO 依次下发、单线程轮询推进，不是同步控制；时间差为主机侧实测值"
-POINT_HELP = ("可重复，按顺序执行。格式 目标[:abs|rel|q0][:停留秒]：目标为整数 count，或 q0 / q0+N / q0-N"
-              "（q0=作业开始时该轴位置，属绝对目标）；N:q0 与 q0+N 相同（与 EtherCAT 写法一致）；"
-              "abs=绝对（默认），rel=相对本段起点；停留秒默认 0。负数目标写成 --point=-3000:rel 或 --point=-3000:q0")
-POINT_METAVAR = "目标[:abs|rel|q0][:停留秒]"
-POINT_FORMS = "q0 相对点位写 q0+N 或 N:q0（如 q0+4369 与 4369:q0 相同）"
+FIRMWARE_NOTE = ("Device name, hardware version, and firmware version are read live from 0x1008/0x1009/0x100A; "
+                 "support depends on actual device replies. 0x1018:3 is recorded separately as RevisionNumber and does not substitute for firmware version.")
+MODEL_NOTE = "Full joint model not confirmed; ProductCode requires vendor mapping, never filled from EDS defaults or historical labels"
+NOT_SYNC_NOTE = "Axis set-points are issued sequentially over SDO and polled in a single thread; this is not synchronized control, and timing spreads are measured host-side"
+POINT_HELP = ("Repeatable, executed in order. Format target[:abs|rel|q0][:dwell_s]: target is integer count, or q0 / q0+N / q0-N "
+              "(q0=axis position at job start, absolute target); N:q0 is identical to q0+N (matching EtherCAT syntax); "
+              "abs=absolute (default), rel=relative to segment start; dwell_s defaults to 0. Write negative targets as --point=-3000:rel or --point=-3000:q0")
+POINT_METAVAR = "TARGET[:abs|rel|q0][:DWELL_S]"
+POINT_FORMS = "Write q0-relative points as q0+N or N:q0 (e.g. q0+4369 is identical to 4369:q0)"
 _OD = None
 
 
@@ -79,7 +79,7 @@ class Interrupted(KeyboardInterrupt):
     result (halt_sent / stopped). Same idea as ethercat_runtime.Interrupted."""
 
     def __init__(self, result):
-        super().__init__("已中断（Ctrl+C）：已先对相关节点发 Halt 并做停稳确认，halt_sent / stopped 见 .result")
+        super().__init__("Interrupted (Ctrl+C): Halt and standstill confirmation were run on involved nodes first; see .result for halt_sent / stopped")
         self.result = result
 
 
@@ -109,11 +109,11 @@ def timed(command, origin, value=None):
 # ---------------------------------------------------------------- argument parsing
 def node_list(text):
     if not text:
-        raise ValueError("需要 --can-ids，如 1,2,3")
+        raise ValueError("--can-ids is required, e.g. 1,2,3")
     try:
         return co.candidates(str(text))
     except ValueError as exc:
-        raise ValueError(f"--can-ids 格式如 1,2,3 或 1-4，范围 1–127（{exc}）") from None
+        raise ValueError(f"--can-ids format must be like 1,2,3 or 1-4, range 1-127 ({exc})") from None
 
 
 def unique_refs(refs):
@@ -129,39 +129,39 @@ def unique_refs(refs):
 def split_refs(text):
     refs = [v.strip() for v in str(text or "").split(",") if v.strip()]
     if not refs:
-        raise ValueError("字段列表为空")
+        raise ValueError("Field list is empty")
     od = public_od()
     objects = [co.resolve(od, ref) for ref in refs]
     if len({co.object_key(o) for o in objects}) != len(objects):
-        raise ValueError("字段列表含重复对象")
+        raise ValueError("Field list contains duplicate objects")
     for ref, obj in zip(refs, objects):
         if "r" not in obj.access_type:
-            raise ValueError(f"{ref} 不可读")
+            raise ValueError(f"{ref} is not readable")
     return refs
 
 
 def parse_point(text):
     parts = str(text).strip().split(":")
     if not 1 <= len(parts) <= 3 or not parts[0].strip():
-        raise ValueError(f"点位格式为 目标[:abs|rel|q0][:停留秒]，{POINT_FORMS}；收到 {text!r}")
+        raise ValueError(f"Point format is target[:abs|rel|q0][:dwell_s]; {POINT_FORMS}; got {text!r}")
     raw = parts[0].strip().lower()
     mode = parts[1].strip().lower() if len(parts) > 1 and parts[1].strip() else None
     if mode not in (None, "abs", "rel", "q0"):
-        raise ValueError(f"点位方式只能是 abs、rel 或 q0，{POINT_FORMS}；收到 {text!r}")
+        raise ValueError(f"Point mode must be abs, rel, or q0; {POINT_FORMS}; got {text!r}")
     try:
         dwell = float(parts[2]) if len(parts) > 2 and parts[2].strip() else 0.0
     except ValueError:
-        raise ValueError(f"停留秒需为数字，收到 {text!r}") from None
+        raise ValueError(f"Dwell seconds must be numeric; got {text!r}") from None
     if not math.isfinite(dwell) or dwell < 0:
-        raise ValueError(f"停留秒需为非负有限数，收到 {text!r}")
+        raise ValueError(f"Dwell seconds must be a finite non-negative number; got {text!r}")
     match = re.fullmatch(r"q0(?:([+-])(\d+))?", raw)
     if match:
         if mode in ("rel", "q0"):
-            raise ValueError(f"q0 点位是相对作业起点的绝对目标，不能再加 {mode}，{POINT_FORMS}：{text!r}")
+            raise ValueError(f"q0 point is an absolute target relative to job start and cannot combine with {mode}; {POINT_FORMS}: {text!r}")
         offset = int(match[2] or 0) * (-1 if match[1] == "-" else 1)
         return {"spec": str(text), "kind": "q0", "offset": offset, "relative": False, "dwell_s": dwell}
     if not re.fullmatch(r"[+-]?\d+", raw):
-        raise ValueError(f"点位目标需为整数 count、q0 或 q0±N，{POINT_FORMS}；收到 {text!r}")
+        raise ValueError(f"Point target must be integer count, q0, or q0+/-N; {POINT_FORMS}; got {text!r}")
     if mode == "q0":  # EtherCAT spelling N:q0 == q0+N
         return {"spec": str(text), "kind": "q0", "offset": int(raw), "relative": False, "dwell_s": dwell}
     return {"spec": str(text), "kind": "rel" if mode == "rel" else "abs", "value": int(raw),
@@ -173,13 +173,13 @@ def parse_plan(items):
     for item in items or []:
         node, sep, rest = str(item).partition("=")
         if not sep or not node.strip().isdigit():
-            raise ValueError(f"--plan 格式为 节点=点位,点位,…，收到 {item!r}")
+            raise ValueError(f"--plan format must be node=point,point,...; got {item!r}")
         can_id = int(node)
         if not 1 <= can_id <= 127 or can_id in plans:
-            raise ValueError(f"--plan 节点需为 1–127 且不重复：{item!r}")
+            raise ValueError(f"--plan node ID must be unique in 1-127: {item!r}")
         plans[can_id] = [parse_point(p) for p in rest.split(",") if p.strip()]
         if not plans[can_id]:
-            raise ValueError(f"--plan 节点 {can_id} 没有点位")
+            raise ValueError(f"--plan node {can_id} has no points")
     return plans
 
 
@@ -190,9 +190,9 @@ def parse_labels(text, ids):
             continue
         node, sep, label = part.partition("=")
         if not sep or not node.strip().isdigit() or not label.strip():
-            raise ValueError(f"--labels 格式为 节点=实物标签,…，收到 {part!r}")
+            raise ValueError(f"--labels format must be node=label,...; got {part!r}")
         if int(node) not in ids:
-            raise ValueError(f"--labels 中节点 {node} 不在 --can-ids 内")
+            raise ValueError(f"Node {node} in --labels is not in --can-ids")
         labels[int(node)] = label.strip()
     return labels
 
@@ -219,17 +219,17 @@ def wait_criteria(args, session=None):
     tolerance = window if args.stable_tolerance is None else args.stable_tolerance
     speed = speed_tolerance(args, session)
     if window < 0 or tolerance < 0:
-        raise ValueError("--position-window 与 --stable-tolerance 不能为负")
+        raise ValueError("--position-window and --stable-tolerance cannot be negative")
     if not math.isfinite(seconds) or seconds < 0:
-        raise ValueError("--stable-seconds 需为非负有限数")
+        raise ValueError("--stable-seconds must be a finite non-negative number")
     if not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("--wait-timeout 需为正的有限秒数")
+        raise ValueError("--wait-timeout must be a finite positive number of seconds")
     if not math.isfinite(speed) or speed < 0:
-        raise ValueError("--stop-speed-tolerance 需为非负有限数")
+        raise ValueError("--stop-speed-tolerance must be a finite non-negative number")
     return {"position_window_count": window, "stable_tolerance_count": tolerance,
             "stable_seconds": seconds, "timeout_s": timeout, "speed_tolerance_count_s": speed,
-            "rule": "|Pos−目标| ≤ 窗口，且连续 stable_seconds 秒位置极差 ≤ 稳定阈值、每次读数 |SpdActual| ≤ "
-                    "--stop-speed-tolerance（与停稳确认同一速度阈值）；超时未到位即失败"}
+            "rule": "|Pos - target| <= window, with continuous position spread <= stable_tolerance over stable_seconds "
+                    "and every read |SpdActual| <= --stop-speed-tolerance (same speed threshold as standstill confirmation); timeout fails"}
 
 
 def point_plans(args, ids):
@@ -243,27 +243,27 @@ def point_plans(args, ids):
     points = [parse_point(p) for p in (args.point or [])]
     plans = parse_plan(args.plan)
     if points and plans:
-        raise ValueError("--point（各轴相同点位）与 --plan（逐轴点位）二选一")
+        raise ValueError("Choose either --point (shared across axes) or --plan (per-axis points), not both")
     if not points and not plans:
-        raise ValueError("需要 --point，或逐轴 --plan 节点=点位,…")
+        raise ValueError("Requires --point or per-axis --plan node=point,...")
     if plans:
         if set(plans) != set(ids):
-            raise ValueError("--plan 的节点必须与 --can-ids 完全一致")
+            raise ValueError("--plan nodes must match --can-ids exactly")
         return {can_id: plans[can_id] for can_id in ids}
     return {can_id: [dict(p) for p in points] for can_id in ids}
 
 
 def free_path(path):
     if path and Path(path).exists():
-        raise ValueError(f"输出文件已存在，不覆盖：{path}")
+        raise ValueError(f"Output file already exists; refusing to overwrite: {path}")
 
 
 def param_target(od, ref, value):
     obj = co.resolve(od, ref)
     if obj.index < 0x2000:
-        raise ValueError(f"{co.object_key(obj)} 属通讯参数区（含 PDO、保存/恢复），不做往返")
+        raise ValueError(f"{co.object_key(obj)} is in the communication parameter area (PDO, store/restore, etc.); roundtrip refused")
     if obj.index in CONTROL_OBJECTS:
-        raise ValueError(f"{CONTROL_OBJECTS[obj.index]}（{co.object_key(obj)}）是控制/运动目标对象，拒绝往返")
+        raise ValueError(f"{CONTROL_OBJECTS[obj.index]} ({co.object_key(obj)}) is a control/motion target object; roundtrip refused")
     co.check_value(obj, value)  # read-only object or outside the public EDS range -> refused
     return obj
 
@@ -308,10 +308,10 @@ def axis_health(session, can_id, phase="axis_health"):
         try:
             values = session.fault_check()
         except co.DriveAlarmError as exc:
-            raise JobFailure("fault", f"节点 {can_id} {exc}", can_id, exc.details) from exc
+            raise JobFailure("fault", f"Node {can_id} {exc}", can_id, exc.details) from exc
         status = values["Statusword"]
         if status & 0x6F != 0x27:
-            raise JobFailure("disabled", f"节点 {can_id} 已退出 Operation enabled（状态字 0x{status:04X}）", can_id)
+            raise JobFailure("disabled", f"Node {can_id} exited Operation enabled (Statusword 0x{status:04X})", can_id)
     return status
 
 
@@ -323,7 +323,7 @@ def target_for(point, q0, current, can_id):
     else:
         target = point["value"]
     if not -2 ** 31 <= target < 2 ** 31:
-        raise JobFailure("target_range", f"目标 {target} 超出 TargetPosition int32 范围", can_id)
+        raise JobFailure("target_range", f"Target {target} exceeds TargetPosition int32 range", can_id)
     return target
 
 
@@ -343,12 +343,15 @@ PP_START_CHECK_S = 1.0
 PP_MAX_RETRIGGERS = 2
 START_POSITION_FLOOR = 20  # count; above the 3-7 count standstill jitter recorded on 10-29 and 11-04
 DEMAND_REF = "0x6062:0"
-START_CHECK_RULE = (f"每段设定点确认后核对轨迹已启动：0x6062 内部规划位置从发送前的值朝目标方向变化，或实际位置朝目标前进超过"
-                    f"max(稳定阈值, {START_POSITION_FLOOR} count)；{PP_START_CHECK_S:g} 秒内未启动则按同一绝对目标补发，"
-                    f"最多 {PP_MAX_RETRIGGERS} 次，且只在离原段超时还剩至少 {PP_START_CHECK_S:g} 秒、轴仍在到位窗口外时；"
-                    "补发的 bit4 上升沿不会晚于原段期限，轴处于 Halt 或控制字已变时不补发（不会清除 Halt）。"
-                    "补发不新增失败期限：仍按原段超时判失败（从未启动记 pp_not_started）；补发握手本身失败则当场判 pp_not_started；"
-                    "失败时对全部轴 Halt。不去使能、不重跑已完成的段")
+START_CHECK_RULE = (f"After each set-point acknowledgement, confirm the trajectory actually started: 0x6062 position demand "
+                    f"moves from its pre-command value toward the target, or actual position advances toward the target by more than "
+                    f"max(stable_tolerance, {START_POSITION_FLOOR} count); if not started within {PP_START_CHECK_S:g} s, resend the same "
+                    f"absolute target at most {PP_MAX_RETRIGGERS} times while at least {PP_START_CHECK_S:g} s remains before the original "
+                    f"segment timeout and the axis is outside the position window; the resend bit4 rising edge is never raised after the "
+                    f"original deadline, and no resend is issued if Halt is active or the Controlword changed (never clearing Halt). "
+                    f"Resends add no new failure deadline: failure still triggers at the original segment timeout (pp_not_started if never "
+                    f"started), or immediately as pp_not_started if the resend handshake itself fails; any failure Halts all axes. "
+                    f"Never disables/re-enables and never repeats completed segments")
 
 
 def read_demand(session):
@@ -444,15 +447,16 @@ class Mover:
                    "since_accepted_s": at["monotonic_s"] - self.start["accepted_at"],
                    "position": position, "demand": demand, "statusword": status}
         attempts.append(attempt)  # recorded before the send, so a failed resend still shows up
-        where = f"节点 {self.can_id} 第 {segment['round']} 轮第 {segment['index']} 段"
+        where = f"Node {self.can_id} round {segment['round']} segment {segment['index']}"
         try:
             with session.focus(self.can_id), session.phase("pp_retrigger"):
                 control = session.read("Controlword")
                 attempt["controlword_before"] = control
                 if control & 0x100 or control & 0x0F != 0x0F:
                     raise JobFailure("halted" if control & 0x100 else "control_changed",
-                                     f"{where}等待轨迹启动时控制字为 0x{control:04X}（Halt 或已不是运行命令，并非本作业写入）；"
-                                     "不补发，也不改写控制字", self.can_id,
+                                     f"{where} found Controlword 0x{control:04X} while waiting for trajectory start "
+                                     "(Halt active or no longer commanding operation, not written by this job); "
+                                     "not resending and not modifying Controlword", self.can_id,
                                      {"target": segment["target"], "position": position, "controlword": control})
                 command = session.pp_setpoint(segment["target"], self.criteria["position_window_count"],
                                               deadline=self.t_command + self.criteria["timeout_s"])
@@ -460,7 +464,7 @@ class Mover:
             raise
         except Exception as exc:
             attempt["error"] = co.error_details(exc, session)
-            raise JobFailure("pp_not_started", f"{where}轨迹未启动；按同一目标补发时失败：{type(exc).__name__}: {exc}",
+            raise JobFailure("pp_not_started", f"{where} trajectory did not start; same-target resend failed: {type(exc).__name__}: {exc}",
                              self.can_id, {"target": segment["target"], "position": position, "demand": demand,
                                            "statusword": status, "retriggers": len(attempts),
                                            "resend_error": attempt["error"]}) from exc
@@ -500,14 +504,15 @@ class Mover:
                 session.cancel_pp_handoff(self.can_id, "segment_timeout")
                 if not self.start["confirmed"]:
                     raise JobFailure("pp_not_started",
-                                     f"节点 {self.can_id} 第 {segment['round']} 轮第 {segment['index']} 段 "
-                                     f"{self.criteria['timeout_s']} s 内轨迹始终没有启动：设定点已被确认，但 0x6062 内部规划位置"
-                                     f"和实际位置都没有朝目标前进；期间按同一目标补发 {len(segment['pp_retriggers'])} 次",
+                                     f"Node {self.can_id} round {segment['round']} segment {segment['index']} "
+                                     f"trajectory never started within {self.criteria['timeout_s']} s: set-point was acknowledged, "
+                                     f"but neither 0x6062 position demand nor actual position advanced toward target; "
+                                     f"resent same target {len(segment['pp_retriggers'])} time(s)",
                                      self.can_id, {"target": segment["target"], "position": position, "demand": demand,
                                                    "demand_before": self.start["demand"], "statusword": status,
                                                    "retriggers": len(segment["pp_retriggers"])})
-                raise JobFailure("timeout", f"节点 {self.can_id} 第 {segment['round']} 轮第 {segment['index']} 段 "
-                                 f"{self.criteria['timeout_s']} s 内未到位：位置 {position}，目标 {segment['target']}",
+                raise JobFailure("timeout", f"Node {self.can_id} round {segment['round']} segment {segment['index']} "
+                                 f"did not arrive within {self.criteria['timeout_s']} s: position {position}, target {segment['target']}",
                                  self.can_id, {"position": position, "target": segment["target"]})
             if not arrived:
                 return
@@ -566,7 +571,7 @@ class Observer:
         except can.CanError:
             raise
         except Exception as exc:
-            raise JobFailure("observer_read", f"旁观轴 {can_id} 读取位置失败：{type(exc).__name__}: {exc}",
+            raise JobFailure("observer_read", f"Failed to read position of non-target axis {can_id}: {type(exc).__name__}: {exc}",
                              can_id, co.error_details(exc, self.session)) from exc
 
     def start(self):
@@ -583,7 +588,7 @@ class Observer:
             row.update(last_position=position, max_abs_change=max(row["max_abs_change"], abs(change)),
                        samples=row["samples"] + 1)
             if abs(change) > self.tolerance:
-                raise JobFailure("other_axis_moved", f"非目标轴 {can_id} 位置变化 {change} count，超过阈值 "
+                raise JobFailure("other_axis_moved", f"Non-target axis {can_id} moved by {change} count, exceeding tolerance "
                                  f"{self.tolerance} count", can_id, {"position": position,
                                                                      "start_position": row["start_position"]})
 
@@ -664,7 +669,7 @@ class Recorder:
                     if self.stopping:
                         detail["recording_phase"] = "halt_and_confirm"
                     if self.strict:
-                        raise JobFailure("record_read", f"节点 {can_id} 读取 {ref} 失败：{type(exc).__name__}: {exc}",
+                        raise JobFailure("record_read", f"Failed to read {ref} from node {can_id}: {type(exc).__name__}: {exc}",
                                          can_id, detail) from exc
                     self.lost[can_id] = detail
                     return
@@ -702,7 +707,7 @@ class Recorder:
                   "time_base": {"monotonic_s": self.origin, "wall_time_s": self.wall_origin},
                   "channels": channels, "lost_nodes": list(self.lost.values()),
                   "output": str(self.path) if self.path else None,
-                  "note": "SDO 逐字段轮询，按节点和字段分别统计；达不到目标频率时如实给出实际值，不插值、不伪造同步"}
+                  "note": "Per-field SDO polling, summarized per node and field; actual achieved rate is reported honestly without interpolation or fake synchronization"}
         if self.stop_phase_error is not None:
             report["stop_phase_error"] = self.stop_phase_error
         return report
@@ -769,10 +774,10 @@ def halt_axes(session, ids, poll=None):
         axes.append(row)
     for row in axes:
         if not row["halt_sent"]:
-            row["stop_note"] = "Halt 未送达，无法确认停止"
+            row["stop_note"] = "Halt not delivered; cannot confirm standstill"
             continue
         if interrupted:
-            row.update(confirm_interrupted=True, stop_note="已中断（Ctrl+C），未做停稳确认")
+            row.update(confirm_interrupted=True, stop_note="Interrupted (Ctrl+C); standstill confirmation skipped")
             continue
         try:
             with session.focus(row["can_id"]):
@@ -784,7 +789,7 @@ def halt_axes(session, ids, poll=None):
         except KeyboardInterrupt as exc:
             interrupted = True
             row.update(confirm_interrupted=True, confirm_error=co.error_details(exc, session),
-                       stop_note="停稳确认被中断（Ctrl+C），未确认静止")
+                       stop_note="Standstill confirmation interrupted (Ctrl+C); standstill not confirmed")
         except Exception as exc:
             row["confirm_error"] = co.error_details(exc, session)
     result = {"action": "halt", "can_ids": list(ids),
@@ -855,7 +860,7 @@ def run_job(session, result, halt_ids, after, body, poll=None, *, final_poll=Non
         result["stop"] = halt_axes(session, order, stop_poll)
         text = co.stop_failure_text(result["stop"])
         if text:
-            result["error"] = f"{result['error']}；{text}"
+            result["error"] = f"{result['error']}; {text}"
 
     try:
         body()
@@ -863,13 +868,13 @@ def run_job(session, result, halt_ids, after, body, poll=None, *, final_poll=Non
             result["stop"] = halt_axes(session, halt_ids, poll)
             text = co.stop_failure_text(result["stop"])
             if text:
-                result.update(ok=False, error=f"作业已完成，但 {text}")
+                result.update(ok=False, error=f"Job completed, but {text}")
         else:
             result["final_state"] = final_states(session, halt_ids)
             failed_states = [row for row in result["final_state"] if "error" in row or row.get("ok") is False]
             if failed_states:
                 first = failed_states[0]
-                raise JobFailure("final_state", f"结束状态读取失败：{first.get('error', '状态未确认')}",
+                raise JobFailure("final_state", f"Failed to read final state: {first.get('error', 'state unconfirmed')}",
                                  first["can_id"], {"failed_states": failed_states})
     except BaseException as exc:
         fail_and_halt(exc, poll)
@@ -890,7 +895,7 @@ def run_job(session, result, halt_ids, after, body, poll=None, *, final_poll=Non
     if any(attempt.get("interrupted") for attempt in attempts):  # also retain an interrupted earlier attempt
         result.update(ok=False, cancelled=True)
         result.setdefault("failure", {"kind": "cancelled", "can_id": None,
-                                      "error": "Halt 或停稳确认阶段被中断（Ctrl+C）", "stage": "halt",
+                                      "error": "Interrupted during Halt or standstill confirmation (Ctrl+C)", "stage": "halt",
                                       "object": None, "operation": None, "details": {}})
     result["commands_by_node"] = count_commands(session.command_log[log_start:])
     return result
@@ -919,7 +924,7 @@ def drive(movers, poll_s, deadline=None, extras=(), total_timeout=None, health=N
             for extra in extras:
                 extra()
             if deadline is not None and time.perf_counter() > deadline:
-                raise JobFailure("total_timeout", f"作业总时长超过 {total_timeout} s")
+                raise JobFailure("total_timeout", f"Total job duration exceeded {total_timeout} s")
             time.sleep(poll_s)
     except BaseException as exc:
         kind = getattr(exc, "kind", None) or ("cancelled" if isinstance(exc, KeyboardInterrupt) else "error")
@@ -950,8 +955,8 @@ def prepare_pp(session, can_id, args, criteria):
         with session.phase("stale_target_check"):
             stale = session.stale_target(criteria["position_window_count"])
             if stale:
-                raise JobFailure("stale_target", f"节点 {can_id} 处于 Halt，旧目标 {stale['pending_target']} 与当前位置 "
-                                 f"{stale['position']} 不一致；清除 Halt 会继续旧目标，已拒绝。先 disable 再运行",
+                raise JobFailure("stale_target", f"Node {can_id} is in Halt and previous target {stale['pending_target']} differs from current position "
+                                 f"{stale['position']}; clearing Halt would resume the previous target; refused. Disable first then re-run",
                                  can_id, stale)
         with session.phase("prepare"):
             session.write("ProfileVelocity", args.speed)
@@ -999,7 +1004,7 @@ def monitor(session, ids, refs, seconds, interval_ms, output=None):
     result["commands_sent"] = len(session.command_log) - log_start
     if result["node_errors"] or result["commands_sent"] or len(ends) != len(ids):
         result["ok"] = False
-        result.setdefault("error", "部分节点读取失败，见 node_errors（已按节点归属）")
+        result.setdefault("error", "Some nodes failed to read; see node_errors (attributed per node)")
     return result
 
 
@@ -1062,11 +1067,11 @@ def identity(session, ids, args):
                           for n in nodes],
               "nodes": nodes, "full_joint_model": None, "model_note": MODEL_NOTE, "firmware_note": FIRMWARE_NOTE}
     if simulated:
-        result["identified_note"] = ("模拟器保留公开 EDS 的 VendorId 0x5A65726F 以走通识别流程；"
-                                     "identified 只表示模拟节点按流程被识别，不代表识别到实物零差设备")
+        result["identified_note"] = ("The simulator retains the public EDS VendorId 0x5A65726F so discovery flows run end-to-end; "
+                                     "'identified' only means simulated nodes were recognized by the flow, not physical ZeroErr hardware")
     co.mark_simulated(result, session)
     if not result["ok"]:
-        result["error"] = f"识别到 {len(found)} 台 ZeroErr 节点，期望正好 {args.expect_count} 台"
+        result["error"] = f"Identified {len(found)} ZeroErr node(s), expected exactly {args.expect_count}"
     if getattr(args, "full_identity", False):
         from multi_identity import read_full_identities, merge_full_identities
         batch = read_full_identities(session, nodes,
@@ -1088,7 +1093,7 @@ def stop_all(session, ids):
     result = {"ok": result["halt_sent"] and result["stopped"] and not result.get("interrupted"), **result}
     text = co.stop_failure_text(result)
     if result.get("interrupted"):
-        text = "停止过程中被中断（Ctrl+C），每个节点的 Halt 仍已尝试发送" + (f"；{text}" if text else "")
+        text = "Stop interrupted (Ctrl+C); Halt was still attempted for every node" + (f"; {text}" if text else "")
     if text:
         result["error"] = text
     return result
@@ -1125,7 +1130,7 @@ def point_job(session, kind, plans, args, mode="single", observe=()):
     result = {"ok": True, "job": kind, "can_ids": ids, "completion_action": args.after, "criteria": criteria,
               "rounds": rounds, "speed": args.speed, "accel": args.accel, "decel": args.decel,
               "points": {str(i): [p["spec"] for p in plans[i]] for i in ids}, "time_base": origin_stamp,
-              "pp_handshake": "立即更新（bit5=1，手册 V1.10 §5.6.1）", "pp_start_check": START_CHECK_RULE}
+              "pp_handshake": "Immediate update (bit5=1, manual V1.10 Section 5.6.1)", "pp_start_check": START_CHECK_RULE}
     if binding:
         result["identity_binding"] = binding
     movers = {}
@@ -1154,8 +1159,8 @@ def point_job(session, kind, plans, args, mode="single", observe=()):
             recorder.begin()
         motion_start = time.perf_counter()
         result["motion_started_elapsed_s"] = motion_start - origin
-        result["health_check"] = ("每个轮询周期读作业内全部轴的状态字（含已走完和排队中的轴）："
-                                  "bit3 故障或退出 Operation enabled 即判失败，并对全部轴 Halt")
+        result["health_check"] = ("Reads Statusword of all job axes every poll cycle (including finished and queued axes): "
+                                  "bit3 fault or leaving Operation enabled fails the job and Halts all axes")
         deadline = motion_start + total_timeout if total_timeout else None
         if mode == "queue":
             for round_number in range(1, rounds + 1):
@@ -1170,7 +1175,7 @@ def point_job(session, kind, plans, args, mode="single", observe=()):
 
     def finish_recording():
         result["recording"] = recorder.finish()
-        result["recording"]["coverage"] = "作业全程：运动阶段，以及结束或出错后的 Halt 与停稳确认阶段，直到作业返回"
+        result["recording"]["coverage"] = "Full job: motion phase plus post-completion or error Halt and standstill confirmation until job return"
 
     run_job(session, result, ids, args.after, body,
             recorder.stop_phase_poll if recorder else None,
@@ -1189,7 +1194,7 @@ def point_job(session, kind, plans, args, mode="single", observe=()):
         result["other_axes"] = observer.report()
         result["commands_to_other_axes"] = sum(result["commands_by_node"].get(str(i), 0) for i in observe)
         if result["commands_to_other_axes"]:
-            result.update(ok=False, error="向非目标轴发送了命令")
+            result.update(ok=False, error="Commands were sent to non-target axes")
     return result
 
 
@@ -1208,7 +1213,7 @@ def timing_report(axes):
         resent = {str(i): len(s["pp_retriggers"]) for i, s in segments.items() if s.get("pp_retriggers")}
         if resent:
             row["pp_retriggers"] = resent
-            row["note"] = "有补发的轴实际起步晚于 setpoint_sent_s（这里取首次发送时刻），时间差按首次发送计"
+            row["note"] = "Axes with resends started moving later than setpoint_sent_s (first send timestamp); spreads are computed from first send"
         rows.append(row)
     return rows
 
@@ -1232,9 +1237,9 @@ def velocity_run(session, can_id, args):
                             "position_guard_count": args.position_guard,
                             "mean_window_s": list(window) if window else None,
                             "accel": args.accel, "decel": args.decel, "interval_ms": args.interval_ms},
-              "t0_definition": "每段 t0 = 非零速度目标（0x60FF）的 SDO 下载请求发出时刻；解除 Halt 时目标速度已先置 0",
-              "rest_definition": ("静止从 Halt 后停稳确认完成起算（halt_to_standstill_s 与 standstill_rest_s 分开报告）；"
-                                  "最后一段停稳后不再静止，与 EtherCAT velocity-run 一致"),
+              "t0_definition": "Per-segment t0 = host send timestamp of the nonzero TargetVelocity (0x60FF) SDO download request; target speed is zeroed before clearing Halt",
+              "rest_definition": ("Rest time starts after Halt standstill confirmation completes (halt_to_standstill_s and standstill_rest_s reported separately); "
+                                  "no rest after the last segment, matching EtherCAT velocity-run"),
               "time_base": origin_stamp, "segments": []}
     state = {"q0": None, "max_excursion": 0}
     if binding:
@@ -1244,7 +1249,7 @@ def velocity_run(session, can_id, args):
         excursion = position - state["q0"]
         state["max_excursion"] = max(state["max_excursion"], abs(excursion))
         if abs(excursion) > args.position_guard:
-            raise JobFailure("position_guard", f"位置越界：相对起点 {excursion} count，限位 ±{args.position_guard} count",
+            raise JobFailure("position_guard", f"Position guard limit exceeded: excursion {excursion} count from origin, limit +/-{args.position_guard} count",
                              can_id, {"position": position, "origin": state["q0"], "excursion": excursion,
                                       "limit_count": args.position_guard, "at": co.stamp()})
 
@@ -1296,7 +1301,7 @@ def velocity_run(session, can_id, args):
                         segment["mean_window"] = co.mean_speed([(t, v) for t, v, _ in samples], *window, target)
                     if count == total and args.after == "preserve":
                         segment.update(result="ok", left_running=True,
-                                       note="--after preserve：最后一段到时不 Halt，保持速度；位置限位随作业结束失效")
+                                       note="--after preserve: last segment skips Halt at end and keeps velocity; position guard ends when the job returns")
                         break
                     with session.phase("velocity_halt"):
                         halt = session.send_halt()
@@ -1308,11 +1313,11 @@ def velocity_run(session, can_id, args):
                                        ("halt_sent", "stopped", "verification_elapsed_s", "drive_fault_seen", "criteria")}
                     segment["halt_to_standstill_s"] = standstill - halt["sent"]["monotonic_s"]
                     if not stop["stopped"]:
-                        raise JobFailure("not_stopped", f"第 {round_number} 轮 {segment['direction']} 段 Halt 后未确认停止",
+                        raise JobFailure("not_stopped", f"Round {round_number} {segment['direction']} segment did not confirm standstill after Halt",
                                          can_id)
                     if count == total:  # Last segment: no rest after it (as EtherCAT velocity-run).
                         segment.update(standstill_rest_s=None, rest_s=None, result="ok",
-                                       rest_note="最后一段停稳后不再静止")
+                                       rest_note="No rest after the final segment standstill")
                         continue
                     with session.phase("velocity_rest"):
                         while time.perf_counter() < standstill + args.rest_seconds:
@@ -1365,13 +1370,13 @@ def param_roundtrip(session, can_id, ref, test_value):
             status = session.read("Statusword")
             result["state_before"] = {"statusword": status, "state": drive_state(status)}
             if status & 0x6F == 0x27:
-                raise ValueError("参数往返需在失能状态下执行（当前 Operation enabled）")
+                raise ValueError("Parameter roundtrip must run while disabled (currently Operation enabled)")
             try:
                 mapped = rpdo_objects(session)
             except Exception as exc:
-                raise ValueError(f"无法读取 RxPDO 映射，不能确认该参数未被 PDO 使用，拒绝写入（{exc}）") from exc
+                raise ValueError(f"Unable to read RxPDO mappings to verify parameter is unused by PDOs; write refused ({exc})") from exc
             if key in mapped:
-                raise ValueError(f"{key} 正被启用的 RxPDO 映射使用，拒绝往返")
+                raise ValueError(f"{key} is mapped in an enabled RxPDO; roundtrip refused")
 
         def step(name, action):
             entry = {"step": name, "at": co.stamp()}
@@ -1400,11 +1405,11 @@ def param_roundtrip(session, can_id, ref, test_value):
             original = step("read_original", lambda: session.read(ref))
         except BaseException as exc:
             cancelled_by(exc)
-            result["error"] = f"读原值{'时取消' if result['cancelled'] else '失败'}，未写入：{type(exc).__name__}: {exc}"
+            result["error"] = f"Reading original value {'cancelled' if result['cancelled'] else 'failed'}, nothing written: {type(exc).__name__}: {exc}"
             return result
         result["original"] = original
         if original == test_value:
-            result["error"] = "测试值与原值相同，往返无法证明写入生效；换一个测试值"
+            result["error"] = "Test value equals original value, so roundtrip cannot verify write took effect; choose a different test value"
             return result
         failure = None
         try:
@@ -1412,23 +1417,23 @@ def param_roundtrip(session, can_id, ref, test_value):
             readback = step("read_test", lambda: session.read(ref))
             result["test_readback"] = readback
             if readback != test_value:
-                failure = f"测试值读回不一致：写入 {test_value}，读回 {readback}"
+                failure = f"Test value readback mismatch: wrote {test_value}, read {readback}"
         except BaseException as exc:
             # Cancelled (Ctrl+C) or failed: the test value may already be in the drive; restore below.
-            failure = (f"测试值写入/读回时取消，已尝试恢复原值：{type(exc).__name__}" if cancelled_by(exc)
-                       else f"测试值写入/读回失败：{type(exc).__name__}: {exc}")
+            failure = (f"Cancelled during test write/readback; attempted to restore original value: {type(exc).__name__}" if cancelled_by(exc)
+                       else f"Test write/readback failed: {type(exc).__name__}: {exc}")
         try:  # Always try to restore, whatever happened above.
             step("restore", lambda: write(original))
             restored = step("read_restored", lambda: session.read(ref))
             result["restored_readback"] = restored
             result["restored"] = restored == original
             if not result["restored"]:
-                failure = failure or f"恢复后读回 {restored}，原值 {original}"
+                failure = failure or f"Post-restore readback was {restored}, expected original {original}"
         except BaseException as exc:
             result["restored"] = False
-            failure = (failure or "") + (f"；恢复原值时再次取消（{type(exc).__name__}），测试值可能留在驱动里"
-                                         if cancelled_by(exc) else f"；恢复原值失败：{type(exc).__name__}: {exc}")
-            failure = failure.lstrip("；")
+            failure = (failure or "") + (f"; cancelled again while restoring original value ({type(exc).__name__}), test value may remain in drive"
+                                         if cancelled_by(exc) else f"; failed to restore original value: {type(exc).__name__}: {exc}")
+            failure = failure.lstrip("; ")
         writes = [c for c in session.command_log[log_start:] if c["kind"] == "sdo_download"]
         result["writes"] = [c["object"] for c in writes]
         result["store_parameters_written"] = any(c["object"].startswith("0x1010:") for c in writes)
@@ -1443,7 +1448,7 @@ def fault_reset(session, can_id, args):
     """J13: read fault before, reset (bit7 edge) once, read fault and state after; never enables."""
     log_start = len(session.command_log)
     result = {"ok": False, "action": "fault-reset", "can_id": can_id, "auto_enable": False,
-              "note": "只复位：Controlword 0 → 0x80（bit7 上升沿）→ 0；不使能、不下发运动目标"}
+              "note": "Reset only: Controlword 0 -> 0x80 (bit7 rising edge) -> 0; does not enable or issue motion targets"}
     result["before"] = snapshot(session, can_id, ("Statusword", "ErrorCode", "ModeDisplay"))
     with session.focus(can_id):
         with session.phase("fault_reset"):
@@ -1465,7 +1470,7 @@ def fault_reset(session, can_id, args):
     result["fault_cleared"] = cleared
     result["ok"] = cleared
     if not cleared:
-        result["error"] = "故障仍存在：按 after 中的 0x603F 故障码查官方手册处理"
+        result["error"] = "Fault is still active: look up 0x603F ErrorCode from 'after' in the official manual"
     observe = getattr(args, "observe_seconds", 0) or 0
     if observe > 0:
         observation = monitor(session, [can_id], split_refs(MONITOR_SOURCES), observe,
@@ -1475,7 +1480,7 @@ def fault_reset(session, can_id, args):
         result["auto_enable_seen"] = summary["enabled_seen"]
         result["ok"] = result["ok"] and observation["ok"] and not summary["enabled_seen"]
         if summary["enabled_seen"]:
-            result["error"] = "复位后的只读观察中出现 Operation enabled"
+            result["error"] = "Operation enabled was observed during post-reset read-only observation"
     result["controlword_writes"] = [c for c in session.command_log[log_start:] if c["object"] == "0x6040:0"]
     return result
 
@@ -1555,9 +1560,9 @@ def move_to(session, can_id, target, *, speed, position_window, stable_seconds, 
     Ctrl+C: Halt and standstill confirmation first, the call is logged, then Interrupted (a
     KeyboardInterrupt carrying .result) reaches the caller, so a customer loop does not go on."""
     if after not in ("stop", "preserve"):
-        raise ValueError("after 必须明确给出 'stop' 或 'preserve'")
+        raise ValueError("after must be explicitly set to 'stop' or 'preserve'")
     if speed <= 0:
-        raise ValueError("speed 需为正")
+        raise ValueError("speed must be positive")
     args = argparse.Namespace(action="move-wait", can_id=can_id, target=target, relative=relative, speed=speed,
                               accel=accel, decel=decel, position_window=position_window,
                               stable_seconds=stable_seconds, stable_tolerance=stable_tolerance,
@@ -1584,7 +1589,7 @@ def save_log(session, path, overwrite=False):
     An existing file is refused unless overwrite=True (evidence is never replaced silently)."""
     target = Path(path).resolve()
     if target.exists() and not overwrite:
-        raise FileExistsError(f"日志文件已存在，不覆盖：{target}（确需覆盖时传 overwrite=True）")
+        raise FileExistsError(f"Log file already exists; refusing to overwrite: {target} (pass overwrite=True to replace)")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(getattr(session, "api_log", []), ensure_ascii=False, indent=2) + "\n",
                       encoding="utf-8")
@@ -1593,125 +1598,125 @@ def save_log(session, path, overwrite=False):
 
 # ---------------------------------------------------------------- CLI
 def add_wait_arguments(sub):
-    sub.add_argument("--speed", type=int, required=True, help="0x6081 轮廓速度上限，count/s，正值")
-    sub.add_argument("--accel", type=int, help="0x6083 加速度 count/s²；省略则沿用驱动当前值并在结果中报告")
-    sub.add_argument("--decel", type=int, help="0x6084 减速度 count/s²；省略则沿用驱动当前值")
-    sub.add_argument("--position-window", type=int, required=True, help="到位窗口 W：|Pos−目标| ≤ W count")
+    sub.add_argument("--speed", type=int, required=True, help="0x6081 ProfileVelocity limit in count/s (positive)")
+    sub.add_argument("--accel", type=int, help="0x6083 acceleration in count/s^2; if omitted, keeps drive's current value and reports it")
+    sub.add_argument("--decel", type=int, help="0x6084 deceleration in count/s^2; if omitted, keeps drive's current value")
+    sub.add_argument("--position-window", type=int, required=True, help="Arrival window W: |Pos - target| <= W count")
     sub.add_argument("--stable-seconds", type=float, required=True,
-                     help="进入窗口后连续 S 秒位置极差 ≤ 稳定阈值、且每次读数 |SpdActual| ≤ --stop-speed-tolerance "
-                          "才判到位；0 表示进入窗口且该次速度达标即到位")
+                     help="After entering the window, requires continuous position spread <= stable tolerance for S seconds "
+                          "with every read |SpdActual| <= --stop-speed-tolerance to confirm arrival; 0 arrives as soon as inside window and within speed tolerance")
     sub.add_argument("--stable-tolerance", "--stable-window", dest="stable_tolerance", type=int,
-                     help="稳定阈值（S 秒内位置极差）count，默认等于 --position-window")
+                     help="Stability tolerance (max position spread over S seconds) in count; defaults to --position-window")
     sub.add_argument("--wait-timeout", type=float, required=True,
-                     help="单段到位超时，秒；超时即 Halt 并确认停止，ok=false")
-    sub.add_argument("--poll-ms", type=int, default=10, help="轮询周期 ms，默认 10")
+                     help="Per-segment arrival timeout in seconds; timeout triggers Halt, standstill confirmation, and ok=false")
+    sub.add_argument("--poll-ms", type=int, default=10, help="Poll interval in ms, default 10")
 
 
 def add_finish_arguments(sub, record=True):
     sub.add_argument("--after", choices=["stop", "preserve"], required=True,
-                     help="正常结束动作，必须明确：stop=Halt 并确认停止；preserve=保持当前目标，不发停止命令。"
-                          "出错、超时、取消时一律 Halt")
+                     help="Explicit normal-completion action: stop=Halt and confirm standstill; preserve=hold current target without sending stop. "
+                          "Errors, timeouts, and cancellations always Halt")
     co.add_stop_arguments(sub)
-    sub.add_argument("--output", help="把完整结果 JSON 另存到此文件（已存在则拒绝）")
+    sub.add_argument("--output", help="Save full result JSON to this new file (refuses existing files)")
     if record:
         sub.add_argument("--record-sources",
-                         help="作业期间按节点轮询记录的字段，如 Pos,SpdActual,CurrentActual,Statusword；默认不记录")
-        sub.add_argument("--record-interval-ms", type=int, default=100, help="记录周期 ms，默认 100（目标 10 Hz）")
-        sub.add_argument("--record-output", help="记录逐值 CSV（节点、字段、值、单调钟与墙钟时刻）")
+                         help="Fields polled per node during the job, e.g. Pos,SpdActual,CurrentActual,Statusword; disabled by default")
+        sub.add_argument("--record-interval-ms", type=int, default=100, help="Recording interval in ms, default 100 (target 10 Hz)")
+        sub.add_argument("--record-output", help="Per-sample recording CSV (node, field, value, monotonic and wall timestamps)")
 
 
 def add_parsers(actions):
-    item = actions.add_parser("monitor", help="只读周期读取：不写任何对象、不改 NMT；--can-id 单节点或 --can-ids 多节点。"
-                                               "GCAN-212 默认只读时可用（字段限身份/状态对象）")
-    item.add_argument("--seconds", type=co.positive, required=True, help="观察秒数")
-    item.add_argument("--interval-ms", type=int, default=100, help="每节点读取周期 ms，默认 100（10 Hz）")
-    item.add_argument("--sources", default=MONITOR_SOURCES, help=f"逗号分隔字段，默认 {MONITOR_SOURCES}")
-    item.add_argument("--output", help="逐值 CSV（含节点、主机时刻）；默认只输出汇总 JSON")
+    item = actions.add_parser("monitor", help="Read-only periodic polling: writes no objects and makes no NMT changes; --can-id for single node or --can-ids for multiple nodes. "
+                                               "Allowed in GCAN-212 default read-only mode (identity/status objects only)")
+    item.add_argument("--seconds", type=co.positive, required=True, help="Observation duration in seconds")
+    item.add_argument("--interval-ms", type=int, default=100, help="Per-node read interval in ms, default 100 (10 Hz)")
+    item.add_argument("--sources", default=MONITOR_SOURCES, help=f"Comma-separated fields, default {MONITOR_SOURCES}")
+    item.add_argument("--output", help="Per-sample CSV (with node and host timestamps); defaults to summary JSON only")
 
-    item = actions.add_parser("move-wait", help="位置模式（PP）运动到目标并等待到位；未到位/故障/超时/取消 → Halt 并确认停止，ok=false")
-    item.add_argument("--target", type=int, required=True, help="绝对目标 count；加 --relative 为相对当前位置的位移")
+    item = actions.add_parser("move-wait", help="Profile Position (PP) move to target and wait for arrival; non-arrival/fault/timeout/cancel -> Halt and confirm stop, ok=false")
+    item.add_argument("--target", type=int, required=True, help="Absolute target in count; add --relative for displacement from current position")
     item.add_argument("--relative", action="store_true")
     add_wait_arguments(item)
     add_finish_arguments(item)
 
-    item = actions.add_parser("sequence", help="点位序列（J03/J09/J10）：逐段按 move-wait 判据到位并停留，可多轮；"
-                                              "任一段失败即 Halt 并停止整个序列")
+    item = actions.add_parser("sequence", help="Point sequence (J03/J09/J10): move segment by segment with move-wait arrival and dwell, repeatable for multiple rounds; "
+                                              "any segment failure Halts and stops the sequence")
     item.add_argument("--point", action="append", required=True, metavar=POINT_METAVAR, help=POINT_HELP)
-    item.add_argument("--rounds", type=int, default=1, help="整个点位列表重复的轮数，默认 1")
-    item.add_argument("--total-timeout", type=float, help="可选：整个作业运动阶段的总时长上限，秒")
+    item.add_argument("--rounds", type=int, default=1, help="Number of rounds to repeat the full point list, default 1")
+    item.add_argument("--total-timeout", type=float, help="Optional: overall timeout in seconds for the job's motion phase")
     add_wait_arguments(item)
     add_finish_arguments(item)
 
-    item = actions.add_parser("velocity-run", help="速度模式分段运行（J04）：每段下发速度→运行→Halt→确认停稳→静止"
-                                                  "（最后一段停稳后不静止）；全程相对起点位置限位，越界立即 Halt")
-    item.add_argument("--speed", type=int, required=True, help="目标速度 count/s（非零，带符号）")
-    item.add_argument("--run-seconds", type=co.positive, required=True, help="每段从速度指令 t0 起算的运行秒数，到时 Halt")
+    item = actions.add_parser("velocity-run", help="Segmented Profile Velocity run (J04): per segment issue speed -> run -> Halt -> confirm standstill -> rest "
+                                                  "(no rest after final segment); relative-to-origin position guard throughout, Halts immediately if exceeded")
+    item.add_argument("--speed", type=int, required=True, help="Target velocity in count/s (nonzero, signed)")
+    item.add_argument("--run-seconds", type=co.positive, required=True, help="Run duration per segment in seconds from speed command t0 before Halt")
     item.add_argument("--rest-seconds", type=float, required=True,
-                      help="每段 Halt 并确认停稳之后的静止秒数（从停稳确认完成起算；最后一段之后不静止）")
-    item.add_argument("--rounds", type=int, default=1, help="轮数，默认 1")
-    item.add_argument("--reverse", action="store_true", help="每轮先正向再反向各一段")
-    item.add_argument("--position-guard", type=int, required=True, help="相对起点的位置限位 ±count，越界立即 Halt")
-    item.add_argument("--mean-window-start", type=float, help="平均速度窗口起点，秒，相对每段 t0")
-    item.add_argument("--mean-window-end", type=float, help="平均速度窗口终点，秒，相对每段 t0")
-    item.add_argument("--accel", type=int, help="0x6083 count/s²；省略沿用驱动当前值")
-    item.add_argument("--decel", type=int, help="0x6084 count/s²；省略沿用驱动当前值")
-    item.add_argument("--interval-ms", type=int, default=10, help="轮询周期 ms，默认 10")
+                      help="Rest duration in seconds after Halt standstill confirmation completes (no rest after the last segment)")
+    item.add_argument("--rounds", type=int, default=1, help="Number of rounds, default 1")
+    item.add_argument("--reverse", action="store_true", help="Run one forward and one reverse segment per round")
+    item.add_argument("--position-guard", type=int, required=True, help="Position guard +/-count relative to origin; Halts immediately if exceeded")
+    item.add_argument("--mean-window-start", type=float, help="Start of mean-velocity window in seconds relative to each segment's t0")
+    item.add_argument("--mean-window-end", type=float, help="End of mean-velocity window in seconds relative to each segment's t0")
+    item.add_argument("--accel", type=int, help="0x6083 count/s^2; if omitted, keeps drive's current value")
+    item.add_argument("--decel", type=int, help="0x6084 count/s^2; if omitted, keeps drive's current value")
+    item.add_argument("--interval-ms", type=int, default=10, help="Poll interval in ms, default 10")
     add_finish_arguments(item, record=False)
     item.set_defaults(record_sources=None)
 
-    item = actions.add_parser("param-roundtrip", help="失能状态下参数往返（J07）：读原值→写测试值→读回→恢复原值→读回；"
-                                                     "不保存（不写 0x1010）；拒绝控制/运动目标对象和通讯参数区")
-    item.add_argument("--object", required=True, help="公开可写参数，如 ProfileVelocity 或 0x6081")
-    item.add_argument("--value", type=lambda v: int(v, 0), required=True, help="测试值（整数，需与原值不同）")
+    item = actions.add_parser("param-roundtrip", help="Parameter roundtrip while disabled (J07): read original -> write test -> read back -> restore -> read back; "
+                                                     "never saves (no 0x1010); rejects control/motion target objects and communication area")
+    item.add_argument("--object", required=True, help="Public writable parameter, e.g. ProfileVelocity or 0x6081")
+    item.add_argument("--value", type=lambda v: int(v, 0), required=True, help="Test value (integer, must differ from original)")
 
-    item = actions.add_parser("identity", help="多节点识别（M01）：逐节点身份与状态映射表；识别数量与 --expect-count 不符则 ok=false")
-    item.add_argument("--expect-count", type=int, required=True, help="期望正好识别到的节点数")
-    item.add_argument("--output", help="保存完整身份结果及原始帧为新JSON文件，不覆盖")
-    item.add_argument("--labels", help="可选：节点=实物标签，如 1=J1,2=J2")
-    item.add_argument("--observe-seconds", type=float, default=0, help="识别后只读观察秒数，0 表示不观察")
-    item.add_argument("--interval-ms", type=int, default=100, help="观察读取周期 ms")
+    item = actions.add_parser("identity", help="Multi-node identification (M01): per-node identity and state map; ok=false if identified count differs from --expect-count")
+    item.add_argument("--expect-count", type=int, required=True, help="Exact expected number of identified nodes")
+    item.add_argument("--output", help="Save full identity result and raw frames to a new JSON file without overwriting")
+    item.add_argument("--labels", help="Optional: node=physical_label, e.g. 1=J1,2=J2")
+    item.add_argument("--observe-seconds", type=float, default=0, help="Read-only observation seconds after identification; 0 skips observation")
+    item.add_argument("--interval-ms", type=int, default=100, help="Observation read interval in ms")
     item.add_argument("--full-identity", action="store_true",
-                      help="逐轴读取完整型号、序列号和LoadEncRes；须声明完整隔离总线")
+                      help="Read per-axis full model, serial number, and LoadEncRes; requires declaring complete isolated bus")
     item.add_argument("--isolated-low-id-bus", action="store_true",
-                      help="确认清单涵盖全部物理参与者、没有冲突COB-ID或其他主站；旧厂家路径限1..63")
+                      help="Confirm list covers all physical bus participants with no conflicting COB-IDs or other masters; legacy vendor path limited to 1..63")
 
-    item = actions.add_parser("capture-many", help="临时PDO组采集；结束停机、失能并逐轴恢复，默认exact合同")
+    item = actions.add_parser("capture-many", help="Temporary PDO group capture; stops, disables, and restores per axis on exit, default exact contract")
     item.add_argument("--seconds", type=co.positive, required=True)
     item.add_argument("--interval-ms", type=int, default=100)
     item.add_argument("--sources", default=co.DEFAULT_SOURCES)
-    item.add_argument("--output-directory", required=True, help="不存在的新输出目录")
+    item.add_argument("--output-directory", required=True, help="New non-existing output directory")
     item.add_argument("--exclusive-pdo-bus", action="store_true", required=True,
-                      help="已核实独占和完整物理总线范围；并非程序自动证明")
+                      help="Confirm exclusive and complete physical bus scope; not automatically proven by software")
     item.add_argument("--pdo-restore-contract", choices=("exact", "effective"), default="exact")
     item.add_argument("--after", choices=("stop",), required=True)
     co.add_stop_arguments(item)
 
-    item = actions.add_parser("stop-all", help="对 --can-ids 列出的全部节点先逐个发 Halt，再逐个确认停止")
+    item = actions.add_parser("stop-all", help="Send Halt to every node in --can-ids first, then confirm standstill for each")
     co.add_stop_arguments(item)
-    actions.add_parser("disable-all", help="对 --can-ids 列出的全部节点逐个失能")
+    actions.add_parser("disable-all", help="Disable every node in --can-ids sequentially")
 
-    item = actions.add_parser("axis-move", help="只动一个轴（M02）：--axis 按点位往返，其余 --can-ids 节点只读位置；"
-                                               "报告非目标轴最大位置变化，保证不向非目标轴发任何写命令")
-    item.add_argument("--axis", type=int, required=True, help="唯一运动轴的 Node ID，须在 --can-ids 内")
+    item = actions.add_parser("axis-move", help="Move a single axis only (M02): --axis runs points while other --can-ids nodes only read position; "
+                                               "reports max excursion of non-target axes and guarantees zero writes to them")
+    item.add_argument("--axis", type=int, required=True, help="Node ID of the sole moving axis; must be in --can-ids")
     item.add_argument("--point", action="append", required=True, metavar=POINT_METAVAR, help=POINT_HELP)
     item.add_argument("--rounds", type=int, default=1)
     item.add_argument("--other-tolerance", type=int, required=True,
-                      help="非目标轴位置变化阈值 count；超过即判失败并 Halt 运动轴")
+                      help="Allowed position change tolerance in count for non-target axes; exceeding fails and Halts moving axis")
     item.add_argument("--total-timeout", type=float)
     add_wait_arguments(item)
     add_finish_arguments(item)
 
-    for name, text in (("queue", "逐轴顺序（M03）：按 --can-ids 顺序，前一轴到位稳定后再动下一轴，整个队列 --rounds 轮；"
-                                 "任一轴失败即对全部轴 Halt"),
-                       ("multi-move", "同一任务多轴（M05）：各轴独立点位在单线程轮询中推进，可设总超时；"
-                                      "任一异常对全部轴 Halt；报告各轴时间差，不是同步控制")):
+    for name, text in (("queue", "Sequential axis queue (M03): move axes in --can-ids order, starting the next only after the previous arrives and settles, "
+                                 "for --rounds rounds; any axis failure Halts all axes"),
+                       ("multi-move", "Multi-axis single job (M05): advance independent axis points in single-threaded polling with optional total timeout; "
+                                      "any error Halts all axes; reports per-axis timing spread (not synchronized control)")):
         item = actions.add_parser(name, help=text)
         item.add_argument("--point", action="append", metavar=POINT_METAVAR,
-                          help="各轴相同的点位；" + POINT_HELP)
-        item.add_argument("--plan", action="append", metavar="节点=点位,点位",
-                          help="逐轴点位，可重复，如 --plan 1=q0+3000,q0 --plan 2=q0-2000,q0；与 --point 二选一")
+                          help="Shared points for all axes; " + POINT_HELP)
+        item.add_argument("--plan", action="append", metavar="NODE=POINT,POINT",
+                          help="Per-axis points, repeatable, e.g. --plan 1=q0+3000,q0 --plan 2=q0-2000,q0; mutually exclusive with --point")
         item.add_argument("--rounds", type=int, default=1)
-        item.add_argument("--total-timeout", type=float, help="可选：运动阶段总时长上限，秒")
+        item.add_argument("--total-timeout", type=float, help="Optional: overall timeout in seconds for the motion phase")
         add_wait_arguments(item)
         add_finish_arguments(item)
 
@@ -1722,79 +1727,79 @@ def validate(args):
     ids = node_list(args.can_ids) if getattr(args, "can_ids", None) else None
     if action in MULTI_ACTIONS:
         if args.can_id is not None:
-            raise ValueError("多节点命令用 --can-ids 明确列出节点，不接受 --can-id")
+            raise ValueError("Multi-node commands list nodes with --can-ids and do not accept --can-id")
         if not ids:
-            raise ValueError("多节点命令需要 --can-ids，如 1,2,3")
+            raise ValueError("Multi-node commands require --can-ids, e.g. 1,2,3")
     if action == "capture-many":
         split_refs(args.sources)
         if not 1 <= args.interval_ms <= 6553:
-            raise ValueError("临时PDO周期须为1..6553毫秒")
+            raise ValueError("Temporary PDO period must be 1..6553 ms")
         if Path(args.output_directory).exists():
-            raise ValueError("组采集输出目录已存在，拒绝覆盖")
+            raise ValueError("Group capture output directory already exists; refusing to overwrite")
     if action == "monitor":
         if (args.can_id is None) == (ids is None):
-            raise ValueError("monitor 用 --can-id 指定一个节点，或用 --can-ids 列出多个节点，二选一")
+            raise ValueError("monitor requires either --can-id for one node or --can-ids for multiple nodes, not both")
         split_refs(args.sources)
         free_path(args.output)
     if action == "fault-reset" and (not math.isfinite(args.observe_seconds) or args.observe_seconds < 0):
-        raise ValueError("--observe-seconds 需为非负有限数")
+        raise ValueError("--observe-seconds must be a finite non-negative number")
     if action in POINT_JOBS:
         wait_criteria(args)
         if args.speed <= 0:
-            raise ValueError("--speed（0x6081 轮廓速度 count/s）需为正")
+            raise ValueError("--speed (0x6081 ProfileVelocity in count/s) must be positive")
         check_speed_tolerance(args)
         if getattr(args, "rounds", 1) < 1:
-            raise ValueError("--rounds 需 ≥ 1")
+            raise ValueError("--rounds must be >= 1")
         if not 1 <= args.poll_ms <= 1000:
-            raise ValueError("--poll-ms 范围 1–1000")
+            raise ValueError("--poll-ms must be in 1-1000")
         total = getattr(args, "total_timeout", None)
         if total is not None and (not math.isfinite(total) or total <= 0):
-            raise ValueError("--total-timeout 需为正的有限秒数")
+            raise ValueError("--total-timeout must be a finite positive number of seconds")
         if action == "axis-move":
             if args.axis not in ids:
-                raise ValueError("--axis 必须在 --can-ids 列表内")
+                raise ValueError("--axis must be in --can-ids")
             if args.other_tolerance < 0:
-                raise ValueError("--other-tolerance 不能为负")
+                raise ValueError("--other-tolerance cannot be negative")
         point_plans(args, ids)
     if action in POINT_JOBS + ("velocity-run",):
         if getattr(args, "record_sources", None):
             split_refs(args.record_sources)
             if not 1 <= args.record_interval_ms <= 65535:
-                raise ValueError("--record-interval-ms 范围 1–65535")
+                raise ValueError("--record-interval-ms must be in 1-65535")
         free_path(getattr(args, "record_output", None))
         free_path(args.output)
     if action == "velocity-run":
         if args.speed == 0:
-            raise ValueError("--speed 不能为 0")
+            raise ValueError("--speed cannot be 0")
         check_speed_tolerance(args)
         if not math.isfinite(args.rest_seconds) or args.rest_seconds < 0:
-            raise ValueError("--rest-seconds 需为非负有限数")
+            raise ValueError("--rest-seconds must be a finite non-negative number")
         if args.rounds < 1 or args.position_guard <= 0:
-            raise ValueError("--rounds 需 ≥ 1，--position-guard 需为正整数 count")
+            raise ValueError("--rounds must be >= 1 and --position-guard must be a positive integer count")
         if not 1 <= args.interval_ms <= 1000:
-            raise ValueError("--interval-ms 范围 1–1000")
+            raise ValueError("--interval-ms must be in 1-1000")
         start, end = args.mean_window_start, args.mean_window_end
         if (start is None) != (end is None):
-            raise ValueError("--mean-window-start 与 --mean-window-end 成对给出")
+            raise ValueError("--mean-window-start and --mean-window-end must be given as a pair")
         if start is not None and not (math.isfinite(start) and math.isfinite(end)
                                       and 0 <= start < end <= args.run_seconds):
-            raise ValueError("平均速度窗口需满足 0 ≤ 起点 < 终点 ≤ --run-seconds")
+            raise ValueError("Mean velocity window must satisfy 0 <= start < end <= --run-seconds")
     if action == "param-roundtrip":
         param_target(public_od(), args.object, args.value)
     if action == "identity":
         free_path(getattr(args, "output", None))
         if not 1 <= args.expect_count <= len(ids):
-            raise ValueError("--expect-count 需在 1 到 --can-ids 节点数之间")
+            raise ValueError("--expect-count must be between 1 and the number of nodes in --can-ids")
         parse_labels(args.labels, ids)
         if not math.isfinite(args.observe_seconds) or args.observe_seconds < 0:
-            raise ValueError("--observe-seconds 需为非负有限数")
+            raise ValueError("--observe-seconds must be a finite non-negative number")
         if getattr(args, "full_identity", False):
             from vendor_identity import validate_bus_scope
             validate_bus_scope(ids)
             if not args.isolated_low_id_bus or args.expect_count != len(ids):
-                raise ValueError("完整身份读取须声明 --isolated-low-id-bus，且 --expect-count 等于完整节点清单长度")
+                raise ValueError("Full identity read requires --isolated-low-id-bus and --expect-count equal to the full node list length")
         elif getattr(args, "isolated_low_id_bus", False):
-            raise ValueError("--isolated-low-id-bus 仅与 --full-identity 一起使用")
+            raise ValueError("--isolated-low-id-bus may only be used together with --full-identity")
 
 
 def finish_point_job(result, args):

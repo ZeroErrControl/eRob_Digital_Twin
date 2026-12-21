@@ -292,7 +292,7 @@ class StreamAndSessionTests(unittest.TestCase):
         with Gateway(respond) as gateway:
             session = co.Session(SimpleNamespace(can_id=1, timeout=.2), bus=gateway.bus())
             try:
-                with self.assertRaisesRegex(ValueError, "实际返回 4 字节"):
+                with self.assertRaisesRegex(ValueError, "returned 4 bytes"):
                     session.read("Statusword")
             finally:
                 session.close()
@@ -317,7 +317,7 @@ class StreamAndSessionTests(unittest.TestCase):
             bus = gateway.bus()
             gateway.client.sendall(b"\x08\x00")
             gateway.client.shutdown(socket.SHUT_WR)
-            with self.assertRaisesRegex(can.CanError, "未完成记录字节数=2"):
+            with self.assertRaisesRegex(can.CanError, "incomplete_record_bytes=2"):
                 bus.recv(.3)
             bus.shutdown()
             bus.shutdown()
@@ -330,7 +330,7 @@ class StreamAndSessionTests(unittest.TestCase):
 
     def test_wrong_gateway_channel_rejected(self):
         with Gateway() as gateway:
-            with self.assertRaisesRegex(can.CanError, "通道"):
+            with self.assertRaisesRegex(can.CanError, "gateway-channel"):
                 gateway.bus(gateway_channel=2)
             self.assertEqual(gateway.records, [])
 
@@ -478,7 +478,7 @@ class SendCounterTests(unittest.TestCase):
                 bus.shutdown()
 
 
-BINDING = {"local_address": "192.168.1.20", "interface_index": 16, "interface_name": "以太网 2",
+BINDING = {"local_address": "192.168.1.20", "interface_index": 16, "interface_name": "Ethernet 2",
            "method": "route_to_gateway", "candidates": [{"local_address": "192.168.1.20", "interface_index": 16}]}
 
 
@@ -503,7 +503,7 @@ class AutoBindingTests(unittest.TestCase):
                 self.assertEqual((opts["local_address"], opts["interface_index"]), ("192.168.1.20", 16))
                 self.assertFalse(opts["allow_control"])
                 binding = co.binding_report(args)
-                self.assertEqual((binding["method"], binding["interface_name"]), ("route_to_gateway", "以太网 2"))
+                self.assertEqual((binding["method"], binding["interface_name"]), ("route_to_gateway", "Ethernet 2"))
                 self.assertEqual(binding["candidates"], BINDING["candidates"])
 
     def test_explicit_binding_never_calls_netcheck(self):
@@ -516,8 +516,8 @@ class AutoBindingTests(unittest.TestCase):
         self.assertEqual(co.binding_report(args)["method"], "explicit")
 
     def test_auto_failure_and_index_conflict_are_refused(self):
-        failing = self.fake(side_effect=ValueError("没有唯一的有线网卡地址能直达网关；建议显式指定"))
-        with patch.dict(sys.modules, {"netcheck": failing}), self.assertRaisesRegex(ValueError, "唯一"):
+        failing = self.fake(side_effect=ValueError("No unique wired NIC address can reach the gateway; specify explicitly"))
+        with patch.dict(sys.modules, {"netcheck": failing}), self.assertRaisesRegex(ValueError, "unique"):
             co.bus_options(self.args("--local-address", "auto"))
         with patch.dict(sys.modules, {"netcheck": self.fake()}), self.assertRaisesRegex(ValueError, "16"):
             co.bus_options(self.args("--local-address", "auto", "--interface-index", "7"))
@@ -559,14 +559,14 @@ class AutoBindingTests(unittest.TestCase):
         self.assertEqual(result["gcan_binding"]["local_address"], "192.168.1.20")
 
     def test_main_auto_failure_reported_without_connecting(self):
-        failing = self.fake(side_effect=ValueError("找不到能直达网关的有线网卡；请检查网线或显式指定"))
+        failing = self.fake(side_effect=ValueError("No wired NIC found that can reach the gateway; check cable or specify explicitly"))
         with patch.dict(sys.modules, {"netcheck": failing}), patch.object(gc, "GCan212Bus") as bus_class, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             code = co.main(["--interface", "gcan212", "--channel", "192.168.1.10:4001",
                             "--can-ids", "1", "identity", "--expect-count", "1"])
         result = json.loads(output.getvalue())
         self.assertEqual(code, 1)
-        self.assertIn("有线网卡", result["error"])
+        self.assertIn("wired NIC", result["error"])
         bus_class.assert_not_called()
 
     def test_discover_backend_args_carry_resolved_binding(self):

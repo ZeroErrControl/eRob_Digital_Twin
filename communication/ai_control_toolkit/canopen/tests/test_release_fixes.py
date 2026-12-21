@@ -1,5 +1,6 @@
-"""V2.0 测试包收尾修复的离线回归（CANopen）：内存 CAN 总线 + 本目录的模拟驱动，不碰任何适配器。
-模拟驱动的数值都是模拟值，不代表实物关节。"""
+"""Offline regressions for V2.0 release closeout fixes (CANopen): in-memory CAN bus plus
+the simulated drive defined locally, never touching any physical adapter.
+All simulated drive values are synthetic and do not represent physical joints."""
 import contextlib
 import io
 import json
@@ -28,7 +29,7 @@ def run_job(session, *argv):
 
 
 class ArrivalNeedsSpeedTests(unittest.TestCase):
-    """停稳口径两协议一致：到位稳定判定期间每次读数 |SpdActual| ≤ --stop-speed-tolerance。"""
+    """Unified standstill rule across protocols: every sample during arrival hold must satisfy |SpdActual| <= --stop-speed-tolerance."""
 
     CRITERIA = {"position_window_count": 50, "stable_tolerance_count": 400, "stable_seconds": .1,
                 "speed_tolerance_count_s": 291}
@@ -60,7 +61,7 @@ class ArrivalNeedsSpeedTests(unittest.TestCase):
 
 
 class PreserveSettledTests(unittest.TestCase):
-    """CANopen 位置作业 --after preserve：宽窗口下轴仍在运动时不能判到位（与 EtherCAT 相同的复现）。"""
+    """CANopen position jobs with --after preserve must not declare arrival while still moving inside a wide window (matching EtherCAT)."""
 
     def setUp(self):
         self.bench = Bench()
@@ -81,12 +82,14 @@ class PreserveSettledTests(unittest.TestCase):
         self.assertLessEqual(result["segments"][0]["max_abs_speed_in_hold"], 291)
 
 
-INVALID_THRESHOLD = "速度阈值不小于运动速度，停稳判据无效；请给出明显小于运动速度的阈值"
+INVALID_THRESHOLD = ("Speed tolerance is not below motion speed, making standstill detection invalid; "
+                     "specify a threshold significantly smaller than motion speed")
 
 
 class SpeedThresholdBelowMotionSpeedTests(unittest.TestCase):
-    """release_wf_last-1（重要）：--stop-speed-tolerance（停稳确认与到位稳定判定共用）≥ 运动速度时判据无效，
-    在打开适配器、发任何命令前拒绝；默认值 10 count/s 同样参与比较。"""
+    """release_wf_last-1 (important): when --stop-speed-tolerance (shared by standstill confirmation and arrival hold)
+    is >= motion speed, the criterion is invalid and rejected before opening the adapter or sending any command;
+    the default 10 count/s is checked as well."""
 
     WAIT_ARGS = ["--position-window", 30000, "--stable-window", 400, "--stable-seconds", .1, "--wait-timeout", 5]
 
@@ -125,7 +128,7 @@ class SpeedThresholdBelowMotionSpeedTests(unittest.TestCase):
         jobs.validate(args)
 
     def main(self, *argv):
-        with patch.object(co, "Session", side_effect=AssertionError("不应打开适配器")) as session, \
+        with patch.object(co, "Session", side_effect=AssertionError("Must not open adapter")) as session, \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             code = co.main(["--interface", "virtual", "--channel", "3", *map(str, argv)])
         return code, json.loads(out.getvalue()), session
@@ -168,19 +171,20 @@ class SpeedThresholdBelowMotionSpeedTests(unittest.TestCase):
 
 
 class SimulationNoteTests(unittest.TestCase):
-    """cleanroom（建议）：模拟说明写明每条命令都是新上电的模拟驱动，前后命令不共享状态。"""
+    """cleanroom (suggestion): simulation note states that each command starts with freshly powered-up simulated drives and does not share state across commands."""
 
     def test_note_says_each_command_starts_fresh(self):
-        self.assertIn("新上电", co.SIMULATION_NOTE)
-        self.assertIn("不共享", co.SIMULATION_NOTE)
+        self.assertIn("freshly powered-up", co.SIMULATION_NOTE)
+        self.assertIn("does not share state", co.SIMULATION_NOTE)
 
 
 class OutputTests(unittest.TestCase):
     def test_emit_is_ascii(self):
+        sample = "Parameter error: missing --counts-per-rev (0\u00b0)"
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            co.emit({"error": "参数错误：缺少 --counts-per-rev"})
+            co.emit({"error": sample})
         out.getvalue().encode("ascii")
-        self.assertEqual(json.loads(out.getvalue())["error"], "参数错误：缺少 --counts-per-rev")
+        self.assertEqual(json.loads(out.getvalue())["error"], sample)
 
     def test_help_prog_follows_the_entry(self):
         with patch.dict(os.environ, {"ZEROERR_PROG": "zeroerr.py canopen"}):
@@ -188,8 +192,9 @@ class OutputTests(unittest.TestCase):
 
 
 class ZeroSpeedIsNotComparedTests(unittest.TestCase):
-    """收尾复核（建议）：速度为 0 时没有运动，阈值比较不适用。原先 motion velocity --speed 0 --after stop
-    被拒，提示“请给出明显小于运动速度的阈值”无法照做（阈值必须为正）。"""
+    """Closeout review (suggestion): speed 0 means no motion, so the threshold comparison does not apply.
+    Previously 'motion velocity --speed 0 --after stop' was rejected with an impossible prompt asking for a
+    positive tolerance below 0."""
 
     def test_zero_speed_is_not_compared(self):
         co.check_speed_threshold(10, 0)

@@ -1,7 +1,5 @@
 # Module Communication & AI Hardware Control (CANopen / EtherCAT)
 
-**English** | **[简体中文](README_zh.md)**
-
 This public release provides two industrial standard protocol interfaces—**CANopen** and **EtherCAT**—targeting baseline production firmware `X5072917X`. Choose the interface that matches your module's firmware and bus wiring. Proprietary Custom-CAN protocol documentation, on-board Recorder tooling, and dedicated runtime libraries are not distributed in this public repository and may be requested separately from ZeroErr.
 
 ## AI Standard-Protocol Hardware Control Toolkit (V2.1.0)

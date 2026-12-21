@@ -1,7 +1,5 @@
 # ZeroErr Module Standard-Protocol Communication Toolkit (Agent Edition · V2.1.0)
 
-**English** | **[简体中文](README_zh.md)**
-
 **Version: V2.1.0 (2026-11-09 official release)** — synced from `zeroerr-canopen-ethercat-toolkit-V2.1.0` (code-identical to engineering candidate `V2.1.0-rc4-can-pp-start-check` (2026-11-04)), sharing the repository's production firmware `X5072917X` standard-protocol dictionaries and device description files (`../reference/canopen.json` 250 entries, `../reference/ZeroErr Driver_V1.5.eds`, `../reference/ethercat.json` 236 entries, `../reference/ZeroErr Driver_V3.2.0.xml`).
 
 > Proprietary Custom-CAN protocol, on-board Recorder tooling, and closed-source third-party vendor DLLs / large PDF manuals are not distributed in this public repository; see [THIRD_PARTY.md](THIRD_PARTY.md) and [../vendor/README.md](../vendor/README.md).
@@ -39,8 +37,8 @@ Windows GCAN USB-CAN users should download official bitness-matched ECanVCI DLLs
 
 ## References & Examples
 
-- **AI Agent Skill**: [SKILL.md](SKILL.md) · [SKILL_zh.md](SKILL_zh.md)
-- **Changelog & Diagnostics**: [CHANGELOG.md](CHANGELOG.md) · [CHANGELOG_zh.md](CHANGELOG_zh.md) · [DIAGNOSTIC_zh.md](DIAGNOSTIC_zh.md)
+- **AI Agent Skill**: [SKILL.md](SKILL.md)
+- **Changelog & Diagnostics**: [CHANGELOG.md](CHANGELOG.md) · [DIAGNOSTIC.md](DIAGNOSTIC.md)
 - **CANopen**: [Communication Reference](canopen/references/communication.md) · [Full Identity & Temporary PDO](canopen/references/full_identity_and_pdo.md) · [Legacy Identity Decoder](canopen/references/legacy_identity.md) · [Shared Dictionary](../reference/canopen.json) · [EDS V1.5](<../reference/ZeroErr Driver_V1.5.eds>)
 - **EtherCAT**: [CoE Communication Reference](ethercat/references/communication.md) · [Cyclic Sample Mode](ethercat/references/cyclic.md) · [Shared Dictionary](../reference/ethercat.json) · [ESI V3.2.0](<../reference/ZeroErr Driver_V3.2.0.xml>)
 - **Guides & Examples**: [Units](references/units.md) · [GCAN-212](references/gcan212.md) · [macOS Guide](references/macos.md) · [Examples](examples/) · [Sources](SOURCES.md) · [Third-Party Notices](THIRD_PARTY.md)
@@ -53,4 +51,4 @@ python -B -m unittest discover -s canopen/tests -p "test_*.py"
 python -B -m unittest discover -s ethercat/tests -p "test_*.py"
 ```
 
-Note: Full three-suite execution takes ~3 minutes; `Transfer aborted` messages printed during `test_canopen.py` are expected error-path test output. See [CHANGELOG.md](CHANGELOG.md) and [CHANGELOG_zh.md](CHANGELOG_zh.md) for detailed test scope and known limitations.
+Note: Full three-suite execution takes ~3 minutes; `Transfer aborted` messages printed during `test_canopen.py` are expected error-path test output. See [CHANGELOG.md](CHANGELOG.md) and [DIAGNOSTIC.md](DIAGNOSTIC.md) for detailed test scope and known limitations.

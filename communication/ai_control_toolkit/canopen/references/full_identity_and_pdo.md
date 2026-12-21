@@ -1,63 +1,63 @@
-# 多关节完整身份与临时 PDO
+# Multi-Joint Full Identity & Temporary PDO
 
-本页适用于 V2.1.0-rc1。新能力待实机验证；离线模拟不能证明真实回程或固件恢复行为。
+This page applies to V2.1.0-rc1. New capabilities require on-hardware verification; offline simulation cannot prove actual return-stroke behavior or firmware restoration behavior.
 
-## 给接手 AI 的入口
+## Entry Point for AI Agents
 
-用户说“识别已连接的关节”时，应在已有授权范围内自行检查环境、发现节点，并读取每一台的完整型号、SN 和 LoadEncRes。不要要求用户填写技术开关、节点清单或型号表。节点号由标准 CANopen 只读发现取得；物理台数、总线是否独立以及是否有其他主站，来自用户场景或明确接线事实。缺少这些物理事实时只询问缺项，仍可完成标准只读状态读取。
+When a user asks to "identify connected joints", the agent should inspect the environment within existing authorization, discover nodes, and read the full model, serial number (SN), and `LoadEncRes` of every unit — without asking the user to supply technical flags, node lists, or model tables. Node IDs come from standard read-only CANopen discovery; physical unit count, bus isolation, and whether other masters exist come from user context or verified wiring facts. If any physical fact is missing, ask only for the missing item while still completing standard read-only status reads.
 
-完整身份的前提是已核实的独占、隔离总线，清单覆盖全部物理参与者，节点均为 1..63，当前命令表适配硬件 1005。发现结果必须按同一适配器/通道分组；同一总线上多个节点不是要用户任选一个的歧义。可用 `detect --can-candidates 1-63` 或带原连接参数的 `discover --candidates 1-63` 取得实际响应列表。不要主动扫描高地址来“证明”不存在冲突；发现范围不能替代物理范围确认，也无法发现静默同号设备。
+Full identity requires a verified exclusive, isolated bus where the node list covers all physical participants, all nodes are in `1..63`, and hardware matches the current command table (`HW 1005`). Discovery results must be grouped by adapter/channel; multiple nodes on the same bus are not an ambiguity requiring the user to pick one. Use `detect --can-candidates 1-63` or `discover --candidates 1-63` with the original connection flags to obtain responding nodes. Do not proactively scan high addresses to "prove" absence of conflicts; scan range cannot replace physical scope verification and cannot detect silent duplicate-ID devices.
 
-AI 根据实际响应与物理台数填入下列参数。示例 3/4/10/11 仅表示一种既有配置，不是默认节点：
+Populate the command below from actual responses and physical unit count (the example `3,4,10,11` illustrates one existing setup and is not a default node set):
 
 ```text
-python scripts/zeroerr.py canopen <原连接参数> --can-ids 3,4,10,11 identity --expect-count 4 --full-identity --isolated-low-id-bus --output identity.json
+python scripts/zeroerr.py canopen <connection_args> --can-ids 3,4,10,11 identity --expect-count 4 --full-identity --isolated-low-id-bus --output identity.json
 ```
 
-GCAN-212 此身份命令仍为只读，不加 `--gcan-allow-control`。高节点与厂家通道重叠：例如 0x640+3 等于节点 67 的 SDO 请求地址。节点超出范围或物理隔离事实不足时，保留标准结果并说明完整身份尚未读得，不自动改号、不猜型号或刻度。
+On GCAN-212, this identity command remains read-only and does not take `--gcan-allow-control`. High Node IDs overlap vendor channels: for example, `0x640+3` equals the SDO request address of Node 67. If any node is out of range or physical isolation is unverified, retain the standard read result and report that full identity was not read — never auto-reassign Node IDs or guess models or encoder scales.
 
-每轴依次进行两遍读取，第二遍先核对标准硬件/固件锚点，再反序读取其余字段；两遍全部字段的状态和值都须一致。对已声明节点的厂家回复通道进行观察，另查其已启用的 PDO 是否占用厂家通道。观察范围不是整个总线，也不证明排除了其他主站。协议不回显索引/事务号，任意迟到回复的绝对归属不能由软件证明；一致的两遍结果仍依赖物理前提。
+Each axis undergoes two sequential passes. Pass 2 first re-verifies the standard hardware/firmware anchor, then reads the remaining fields in reverse order; every field's status and value must match across both passes. The tool observes vendor reply channels for declared nodes and also checks whether their enabled PDOs occupy vendor channels. This observation does not cover the entire bus and cannot prove the absence of other masters. Because the vendor protocol does not echo indices or transaction IDs, software cannot mathematically prove attribution of arbitrary late replies; consistent two-pass results still rely on the physical isolation premise.
 
-超时、额外回复、格式异常或两遍不一致即停止本批后续请求；相关节点当前连接被标记失效，拒绝同连接重采。发现窗口外/其他节点回复时整批完整身份失效。原始帧、请求序列、两遍结果和失败原因保留。未测得厂商最大响应延迟，因此不提供“等若干秒即可安全重试”的保证；查明原因、重新核实物理范围后才另行开始新连接的读取。
+Any timeout, unexpected extra reply, format error, or two-pass mismatch immediately aborts subsequent requests in the batch; affected nodes are invalidated on the current connection, blocking re-acquisition on that same connection. Any reply outside the expected window or from another node invalidates the entire batch's full identity. Raw frames, request sequences, both pass results, and failure reasons are preserved. Because maximum vendor reply latency has not been characterized, the toolkit makes no "wait N seconds and safely retry" guarantee; determine the root cause and re-verify physical bus scope before starting a new connection.
 
-## 状态契约与刻度绑定
+## Status Contracts & Scale Binding
 
-| 输出 | 明确含义 |
+| Output Field | Exact Meaning |
 |---|---|
-| 旧 `identity.ok` / `ok_scope=standard_identity_count` | 标准身份识别数量满足期望；不证明完整型号或刻度已取得 |
-| 旧 `inspect --single-joint` 内 `vendor_identity.ok` / `ok_scope=legacy_model_and_serial` | 旧接口兼容：型号与 SN 解码成功，LoadEncRes 可缺失 |
-| `scale_read` | 当前厂家事务确实读得正整数 LoadEncRes；不是可跨连接复用许可 |
-| `vendor_identity.identity_fields_complete` | 单遍型号、SN 与 LoadEncRes 完整；不代表两遍核对成功 |
-| `vendor_identity.identity_complete` | 由新批次入口在两遍一致后设置；旧单遍接口始终为 false |
-| 旧 `inspect.ok` / `ok_scope=parameter_acquisition` | 参数采集未因传输错误中止；不代表全部参数可读或完整身份成功 |
-| 新 `identity --full-identity` 顶层 `ok` | 标准身份数量满足且所有声明节点通过两遍完整读取 |
-| `nodes[].identity_complete` / `full_identity_count` | 各轴完整读取状态与数量；失败节点的公开型号/SN/刻度为 null，原始证据仍在 |
-| `standard_identity_ok` | 新完整入口中独立保留旧标准数量结果 |
+| Legacy `identity.ok` / `ok_scope=standard_identity_count` | Number of standard-identified nodes matches expected count; does not prove full model or encoder scale was read |
+| Legacy `inspect --single-joint` `vendor_identity.ok` / `ok_scope=legacy_model_and_serial` | Legacy compatibility: model and SN decoded cleanly; `LoadEncRes` may be missing |
+| `scale_read` | Current vendor transaction actually read a positive integer `LoadEncRes`; not a license to reuse across connections |
+| `vendor_identity.identity_fields_complete` | Single-pass model, SN, and `LoadEncRes` are complete; does not mean two-pass verification succeeded |
+| `vendor_identity.identity_complete` | Set by the new batch entry only after two matching passes; always `false` on the legacy single-pass interface |
+| Legacy `inspect.ok` / `ok_scope=parameter_acquisition` | Parameter scan was not aborted by transport errors; does not prove all parameters were readable or full identity succeeded |
+| New `identity --full-identity` top-level `ok` | Standard identity count matched AND every declared node passed two-pass full identity verification |
+| `nodes[].identity_complete` / `full_identity_count` | Per-axis full-identity status and total count; failed nodes expose `null` for public model/SN/scale while preserving raw evidence |
+| `standard_identity_ok` | Preserves the legacy standard count result separately inside the new full-identity output |
 
-不根据同型号、ProductCode、铭牌或其他轴推算本轴 LoadEncRes。`units --counts-per-rev N` 是显式数值计算器，不自动验证设备身份，也不自动乘机械减速比。
+Never infer an axis's `LoadEncRes` from another axis, a nameplate, `ProductCode`, or sibling units of the same model. `units --counts-per-rev N` is an explicit numeric calculator: it neither validates device identity nor applies mechanical reduction ratios.
 
-对于基于身份记录换算角度的 CANopen 运动，AI 要按每轴 LoadEncRes 分别换算，并在原运动命令的子命令前加 `--identity-record identity.json --isolated-identity-bus`。运动连接在任何使能/临时 PDO 配置前重新读取该记录的完整物理清单；逐轴核对 CAN ID、标准 0x1018 已支持的身份字段、硬件/固件、完整型号、SN、LoadEncRes，并在结果中保存来源和当前 acquisition_id。失败时不运动。0x1018:4 尚未纳入公共接口；SN 来自已适配厂家字段。
+For CANopen motion converted from angles using an identity record, convert each axis individually using its own `LoadEncRes` and prepend `--identity-record identity.json --isolated-identity-bus` before the motion subcommand. Prior to any enable or temporary PDO configuration, the motion connection re-reads the complete physical roster from that record, verifies per-axis CAN ID, supported standard `0x1018` identity fields, hardware/firmware versions, full model, SN, and `LoadEncRes`, and records both the source and current `acquisition_id` in the output. Any mismatch blocks motion. `0x1018:4` is not yet part of the public interface; SN comes from the adapted vendor field.
 
-Python 同一 Session 可调用 `identity_binding.ensure_identity_binding(session, args, motion_ids)`；它只在同一连接内复用已成功绑定的记录。换连接必须重读。旧不带该选项的运动入口仍接受原始 count，不因此宣称完成角度身份绑定。此实现不提供跨 EtherCAT/CANopen 的刻度缓存。
+Within the same Python `Session`, call `identity_binding.ensure_identity_binding(session, args, motion_ids)` to reuse an already bound record on that connection only; any new connection must re-read. Legacy motion entry points without this option still accept raw counts without claiming angle-identity binding. This implementation provides no cross-protocol EtherCAT/CANopen scale cache.
 
-## 临时 TPDO 的实际入口
+## Temporary TPDO Entry Points
 
-只读监控优先用 `monitor`。需要临时 PDO 采集且已获配置/停止/失能授权时，在全部目标轴已经失能、完整物理范围已核实为独占的条件下使用：
+Prefer `monitor` for read-only observation. When temporary PDO capture is required and configuration/stop/disable authorization has been granted, run it only when all target axes are already disabled and complete physical bus exclusivity is verified:
 
 ```text
-python scripts/zeroerr.py canopen <原连接参数及必要控制许可> --can-ids 3,4,10,11 capture-many --seconds 5 --interval-ms 100 --sources Pos,SpdActual --exclusive-pdo-bus --after stop --output-directory capture_run_01
+python scripts/zeroerr.py canopen <connection_and_control_args> --can-ids 3,4,10,11 capture-many --seconds 5 --interval-ms 100 --sources Pos,SpdActual --exclusive-pdo-bus --after stop --output-directory capture_run_01
 ```
 
-单轴现有 `capture` / `motion --method pdo` 可加 `--temporary-pdo --exclusive-pdo-bus --pdo-evidence <新目录>`，并用 `--after stop`。单轴入口只适用于已核实的单轴完整物理总线范围；多轴范围用 `capture-many`。Python 公共接口为 `temporary_pdo.TemporaryPdo(session, ids, fields, period_ms, evidence_directory, restore_contract="exact", exclusive_bus=True)`，调用 `prepare()`、`activate()`，并在 `finally` 中 `close()`，或用上下文管理器。原 `pdo-config` / `--configure-pdo` 仍是原有显式配置行为，**不会自动恢复**，不能当作临时事务使用。
+Existing single-axis `capture` and `motion --method pdo` accept `--temporary-pdo --exclusive-pdo-bus --pdo-evidence <new_dir>` with `--after stop`. Single-axis entry points apply only to a verified single-axis exclusive physical bus; use `capture-many` for multi-axis buses. The Python public API is `temporary_pdo.TemporaryPdo(session, ids, fields, period_ms, evidence_directory, restore_contract="exact", exclusive_bus=True)` — invoke `prepare()`, `activate()`, and `close()` inside `finally` (or use it as a context manager). Existing `pdo-config` / `--configure-pdo` retain their explicit persistent-RAM configuration behavior — they **do not auto-restore** and must not be used as temporary transactions.
 
-执行器先读每轴四个 TPDO 的通信子项 1/2/3/5、映射计数及全部八槽，共 52 项，另读四个 RPDO COB-ID 与状态字；快照不完整即零配置写入。写前保存 before.json、plan.json，并再次读回验证原值与失能状态。先复用已有有效映射或非零连续槽，只在需要时修改。配置选用 0x181..0x57F 内的标准 11-bit COB-ID，避开本批其他默认 PDO 与已用通道，保证组内唯一；未知总线参与者仍依赖物理范围前提。
+The executor first reads all four TPDOs per axis — communication subindices `1/2/3/5`, mapping count, and all 8 mapping slots (52 items total) — plus the four RPDO COB-IDs and `Statusword`; any incomplete snapshot results in zero configuration writes. Before writing, it saves `before.json` and `plan.json`, then re-reads to verify original values and disabled state. It reuses existing valid mappings or non-zero contiguous slots first, modifying only what is necessary. Allocated COB-IDs are standard 11-bit IDs in `0x181..0x57F`, avoiding default PDOs and in-use channels across the batch to ensure intra-group uniqueness; unknown bus participants remain covered by the physical scope premise.
 
-默认 `exact` 要求这 52 项逐值相同。原零槽写入新非零映射后，部分固件拒绝写零，故默认在写前拒绝这种计划；不会尝试复位、保存或改成 effective。用户明确接受残留后才可选 `--pdo-restore-contract effective`：要求通信参数、计数及有效映射相同，禁用范围内的非零槽残留逐项列出。对本版尚未支持的零槽还原能力，如实报告不支持。
+The default `exact` contract requires all 52 items to match bit-for-bit after restoration. Because some firmware rejects writing zero back into a slot that was previously zero before receiving a non-zero mapping, the default mode rejects such plans prior to writing — it will not attempt reset, parameter save, or silent downgrade to `effective`. Only when the user explicitly accepts inactive-slot residue may `--pdo-restore-contract effective` be selected: communication parameters, mapping counts, and active mappings must match exactly, while any non-zero residue in disabled slots is enumerated item by item. Unsupported zero-slot restoration capabilities are reported transparently as unsupported.
 
-每次写入之前标记 touched，并保存对象、字节、时间与尝试状态；发送后异常也按可能已写处理。结束、异常或取消时先对已触及轴逐轴尝试 Halt，再逐轴失能和确认停稳；某轴失败不跳过其他轴。只有自身已确认安全的轴继续恢复。恢复顺序为停用 PDO、需要改映射时计数置零、还原非零原槽、原计数、通信参数、核对有效配置、最后还原原 COB-ID（含 bit31）。逐字段读回后分类；读取失败为 unknown，不是恢复成功。失败 PDO 尝试保持停用，其他 PDO/轴继续有界清理。
+Before every write, the object is marked `touched` and logged with object address, bytes, timestamp, and attempt status; exceptions occurring after transmission are treated as potentially written. On completion, exception, or cancellation, Halt is attempted per touched axis, followed by per-axis disable and standstill confirmation; failure on one axis never skips the remaining axes. Only axes confirmed safe proceed to restoration. Restoration order: disable PDO, zero mapping count if mappings changed, restore non-zero original slots, restore original count, restore communication parameters, verify effective configuration, and finally restore original COB-ID (including bit31). Every field is read back and classified; read failure is recorded as `unknown` (never as restored). Failed PDOs are left disabled where possible while bounded cleanup continues for remaining PDOs/axes.
 
-结果分别给 `prepare_ok`、`cleanup_ok`、`restoration[].exact_restored`、`effective_restored`、`inactive_residue` 和 `restore_contract_met`。采样失败但恢复成功，顶层仍失败。`exact` 只覆盖上述 52 项；结束保留失能/PRE-OP，不恢复原运行状态或未纳入快照的其他对象。断电、进程强杀、无法通讯或无法确认停稳时，软件无法保证恢复；落盘快照与日志供后续人工审查，不自动重连或重放。
+Results report `prepare_ok`, `cleanup_ok`, `restoration[].exact_restored`, `effective_restored`, `inactive_residue`, and `restore_contract_met` independently. If sampling fails while restoration succeeds, top-level status still fails. `exact` covers only the 52 items listed above; cleanup leaves axes disabled in PRE-OP and does not restore prior operational state or un-snapshotted objects. Under power loss, forced process termination, loss of communication, or unconfirmed standstill, software cannot guarantee restoration; persisted snapshots and logs support manual audit without auto-reconnecting or replaying.
 
-## 节点地址建议
+## Node ID Recommendations
 
-CANopen 有效节点为 1..127，同一总线每台必须唯一，同型号也一样。手册未要求连续；现有 3/4/10/11 可保留。新系统 1/2/3/4 只是便于记忆。1..63 仅是本工具包旧厂家身份通道的兼容建议。发现重复地址时按手册单独接入改号后再组网，工具不会自动改号。依据：用户手册 V3.44 §6.2、§26.1.2 与 CANopen 手册 V1.10 §8.2.10。
+Valid CANopen Node IDs span `1..127`; every device on the same bus must have a unique ID, even for identical models. Manuals do not require contiguous numbering, so existing IDs like `3/4/10/11` can be kept (`1/2/3/4` on new systems is purely for convenience). The `1..63` range is solely a compatibility recommendation for this toolkit's legacy vendor identity channel. If duplicate IDs are discovered, connect each module individually to reassign IDs per the manual before re-assembling the bus — this toolkit never auto-changes Node IDs. References: User Manual V3.44 §6.2, §26.1.2 and CANopen Manual V1.10 §8.2.10.

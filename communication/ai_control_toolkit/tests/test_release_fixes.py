@@ -1,4 +1,4 @@
-"""V2.0 测试包收尾修复的离线回归（入口、自检、网关检查与文档）。系统查询一律 Mock，不连设备、不改设置。"""
+"""Offline regression tests for V2.0/V2.1 release fixes (entrypoints, selfcheck, gateway-check, docs). All OS queries mocked."""
 import contextlib
 import io
 import json
@@ -33,10 +33,10 @@ def text(name):
 
 
 class AsciiJsonTests(unittest.TestCase):
-    """cleanroom-3.11/3.14（重要）：终端 JSON 纯 ASCII，中文 Windows 默认代码页 936 下也能解析。"""
+    """cleanroom-3.11/3.14: terminal JSON must be pure ASCII so legacy Windows code page 936 parses it cleanly."""
 
     def test_every_entry_prints_ascii_json(self):
-        for name, function in (("zeroerr", lambda: zeroerr.emit({"error": "参数错误"})),
+        for name, function in (("zeroerr", lambda: zeroerr.emit({"error": "Invalid argument: \u00b10.5\u00b0"})),
                                ("units", lambda: units.main(["--deg", "3"]))):
             with self.subTest(entry=name), contextlib.redirect_stdout(io.StringIO()) as out:
                 function()
@@ -54,18 +54,18 @@ class AsciiJsonTests(unittest.TestCase):
         out.getvalue().encode("ascii")
         self.assertTrue(json.loads(out.getvalue())["message"])
 
-    def test_cp936_subprocess_reads_the_chinese_error(self):
-        # 复现：默认 locale 为 cp936 的 Python 调用方（不设 PYTHONIOENCODING），按 cp936 解码 stdout。
+    def test_cp936_subprocess_reads_error_json(self):
+        # Reproduce a default cp936 caller (without PYTHONIOENCODING) decoding stdout as cp936.
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
         done = subprocess.run([sys.executable, "-B", SCRIPT, "units", "--deg", "3"], cwd=str(ROOT),
                               capture_output=True, env=env, timeout=60)
         payload = json.loads(done.stdout.decode("cp936"))
         self.assertIn("--counts-per-rev", payload["error"])
-        self.assertIn("参数错误", payload["error"])
+        self.assertIn("Invalid argument", payload["error"])
 
 
 class VirtualenvAndScopeTests(unittest.TestCase):
-    """cleanroom/docs-sweep（一般）：自检不把依赖装进系统 Python；只用 EtherCAT 时不要求 CANopen 依赖。"""
+    """cleanroom/docs-sweep: selfcheck never installs into system Python; EtherCAT-only checks do not require CANopen deps."""
 
     def test_outside_a_venv_the_first_step_is_creating_one(self):
         installed = {k: v for k, v in VERSIONS.items() if k != "canopen"}
@@ -123,7 +123,7 @@ class VirtualenvAndScopeTests(unittest.TestCase):
 
 
 class EthercatOnlySerialTests(unittest.TestCase):
-    """release_wf_last-2（一般）：只装 EtherCAT 依赖时 selfcheck --ethercat 不再提醒 pyserial（SLCAN 仅 CANopen 用）。"""
+    """release_wf_last-2: selfcheck --ethercat does not warn about pyserial (SLCAN is CANopen-only)."""
 
     def test_ethercat_only_does_not_warn_about_pyserial(self):
         with machine("win32", FakeNpcapHost(), installed={"pysoem": "1.1.13"}, files=("System32/wpcap.dll",)):
@@ -133,7 +133,7 @@ class EthercatOnlySerialTests(unittest.TestCase):
         self.assertFalse(row["required"])
         self.assertIn("SLCAN", row["detail"])
         self.assertEqual(report["verdict"], "ok")
-        self.assertEqual(report["conclusion"], "环境就绪")
+        self.assertEqual(report["conclusion"], "Environment ready")
 
     def test_without_ethercat_pyserial_still_warns(self):
         installed = {k: v for k, v in VERSIONS.items() if k != "pyserial"}
@@ -150,8 +150,8 @@ class EthercatOnlySerialTests(unittest.TestCase):
 
 
 class DetectPysoemInstallTests(unittest.TestCase):
-    """release_wf_last-3（一般）：detect 缺 pysoem 时的安装命令与 selfcheck 一致：不在虚拟环境先建 .venv、
-    用 .venv 解释器安装；在虚拟环境用当前解释器。只调用 ethercat_requirements，不运行 detect。"""
+    """release_wf_last-3: missing-pysoem install command in detect matches selfcheck (create .venv first when outside
+    a venv; use current interpreter when inside one). Calls ethercat_requirements only without running detect."""
 
     REQUIREMENT = str(ROOT / "ethercat" / "requirements.txt")
 
@@ -189,7 +189,7 @@ class DetectPysoemInstallTests(unittest.TestCase):
 
 
 class CommandTextTests(unittest.TestCase):
-    """cleanroom（一般）：next_command 用绝对脚本路径；Windows 同时给 PowerShell 与 cmd 写法。"""
+    """cleanroom: next_command uses absolute script path; Windows provides both PowerShell and cmd forms."""
 
     def test_tool_command_uses_the_absolute_script(self):
         self.assertEqual(netcheck.tool_command("detect")[1], SCRIPT)
@@ -197,15 +197,15 @@ class CommandTextTests(unittest.TestCase):
 
     def test_powershell_form_is_consistent(self):
         plain = netcheck.command_text([r"C:\Python\python.exe", r"C:\pkg\scripts\zeroerr.py", "detect"], "win32")
-        spaced = netcheck.command_text([r"C:\客户 目录\python.exe", r"C:\客户 目录\scripts\zeroerr.py", "detect"],
+        spaced = netcheck.command_text([r"C:\Customer Dir\python.exe", r"C:\Customer Dir\scripts\zeroerr.py", "detect"],
                                        "win32")
         self.assertTrue(plain.startswith("& "))
-        self.assertTrue(spaced.startswith('& "C:\\客户 目录\\python.exe"'))
+        self.assertTrue(spaced.startswith('& "C:\\Customer Dir\\python.exe"'))
 
     def test_cmd_form_has_no_call_operator(self):
-        line = netcheck.command_text_cmd([r"C:\客户 目录\python.exe", r"C:\客户 目录\scripts\zeroerr.py", "detect"])
+        line = netcheck.command_text_cmd([r"C:\Customer Dir\python.exe", r"C:\Customer Dir\scripts\zeroerr.py", "detect"])
         self.assertFalse(line.startswith("&"))
-        self.assertEqual(line, r'"C:\客户 目录\python.exe" "C:\客户 目录\scripts\zeroerr.py" detect')
+        self.assertEqual(line, r'"C:\Customer Dir\python.exe" "C:\Customer Dir\scripts\zeroerr.py" detect')
 
     def test_reports_carry_the_cmd_form_on_windows_only(self):
         with machine("win32", FakeNpcapHost(), files=("System32/wpcap.dll",)):
@@ -222,7 +222,7 @@ class CommandTextTests(unittest.TestCase):
 
 
 class MacGuideAndBpfTests(unittest.TestCase):
-    """docs-sweep：雷电口 UP 时 setup_guide 仍填实际连通的网口；BPF 修复命令与 sudo connect 衔接。"""
+    """docs-sweep: setup_guide selects the linked Ethernet port even when Thunderbolt ports are UP; BPF command chains with sudo connect."""
 
     def test_setup_guide_picks_the_linked_port(self):
         interfaces = [
@@ -273,28 +273,26 @@ class EntryTests(unittest.TestCase):
 
 
 class DocumentTests(unittest.TestCase):
-    """docs-sweep / cleanroom：文档与版本口径。"""
+    """docs-sweep / cleanroom: documentation and version consistency."""
 
     # Intentional diagnostic version change; no motion/protocol assertion is relaxed.
     STATUS = "V2.1.0"
 
     def test_version_and_status_are_one(self):
         self.assertEqual(text("VERSION").split(), [self.STATUS, "2026-11-09"])
-        for name in ("README.md", "README_zh.md", "SKILL.md", "SKILL_zh.md",
+        for name in ("README.md", "SKILL.md", "CHANGELOG.md", "DIAGNOSTIC.md",
                      "references/macos.md", "references/gcan212.md", "SOURCES.md"):
             with self.subTest(name=name):
                 body = text(name)
-                self.assertNotIn("暂定", body)
                 self.assertNotIn("provisional", body)
         self.assertIn(self.STATUS, text("README.md"))
         self.assertIn(self.STATUS, text("SKILL.md"))
-        for name in ("README_zh.md", "SKILL_zh.md"):
-            self.assertIn("（2026-11-04）", text(name))
-            self.assertIn("DIAGNOSTIC_zh.md", text(name))
-        self.assertIn("回程根因尚未确定", text("README_zh.md"))
-        changelog = text("CHANGELOG_zh.md")
+        for name in ("README.md", "SKILL.md"):
+            self.assertIn("2026-11-04", text(name))
+            self.assertIn("DIAGNOSTIC.md", text(name))
+        changelog = text("CHANGELOG.md")
         self.assertIn("V2.0", changelog)
-        self.assertIn("已知限制", changelog)
+        self.assertIn("DIAGNOSTIC.md", changelog)
 
     def test_skill_frontmatter_is_valid(self):
         body = text("SKILL.md")
@@ -307,24 +305,13 @@ class DocumentTests(unittest.TestCase):
 
     def test_skill_first_use_covers_install_encoding_and_connect(self):
         body_en = text("SKILL.md")
-        body_zh = text("SKILL_zh.md")
         for token in (".venv", "requirements", "ConvertFrom-Json", "connect", "stop.halt_sent",
-                      "next_command_text_cmd", "final_error_count"):
+                      "next_command_text_cmd", "final_error_count", "freshly powered"):
             with self.subTest(token=token):
                 self.assertIn(token, body_en)
-        self.assertIn("新上电", body_zh)
-
-    def test_readme_section6_output_files_are_unique(self):
-        body = text("README_zh.md")
-        if "## 6." not in body or "## 7." not in body:
-            return
-        section = body[body.index("## 6."):body.index("## 7.")]
-        paths = re.findall(r"--(?:output|record-output) (\S+)", section)
-        duplicated = sorted({p for p in paths if paths.count(p) > 1})
-        self.assertEqual(duplicated, [])
 
     def test_readme_notes_test_time_and_mac_python3(self):
-        self.assertIn("约 3 分钟", text("README_zh.md"))
+        self.assertIn("~3 minutes", text("README.md"))
         self.assertIn("Transfer aborted", text("README.md"))
         self.assertIn("python3 -m venv .venv", text("README.md"))
 

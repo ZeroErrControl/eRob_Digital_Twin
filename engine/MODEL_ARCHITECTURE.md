@@ -1,7 +1,5 @@
 # Simulation Architecture & Newton Integration Guide
 
-**English** | **[简体中文](MODEL_ARCHITECTURE_zh.md)**
-
 ## Single Joint
 
 This package applies one unified, purely physics-based closed-loop simulation architecture across all 44 actuator models and the full six-axis arm assembly. Different models and installed units are distinguished solely through their parameter sets; uncalibrated or disabled extension terms are explicitly zeroed or disabled in the parameter set (`"harmonic_mechanics": {"enable": false}`).

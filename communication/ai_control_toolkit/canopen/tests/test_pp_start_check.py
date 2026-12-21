@@ -171,7 +171,7 @@ class StartCheckTests(unittest.TestCase):
     def test_bit4_is_never_raised_after_the_deadline(self):
         c = Clock(); s, p = fixture(c)
         with patch.object(co, 'time', c):
-            with self.assertRaisesRegex(TimeoutError, '未拉高 bit4'):
+            with self.assertRaisesRegex(TimeoutError, 'bit4 was not raised'):
                 s.pp_setpoint(1500, 1, deadline=c.now)
         self.assertNotIn(63, controls(p[11]))
         self.assertEqual(p[11].target, 1000)

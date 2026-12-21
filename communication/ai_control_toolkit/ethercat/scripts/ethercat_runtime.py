@@ -56,13 +56,14 @@ MAX_CYCLIC_SAMPLES = 50000
 MAX_CYCLIC_SECONDS = 600.0
 CYCLIC_MODES = {"csp": (8, 0x607A, "count"), "csv": (9, 0x60FF, "count/s"),
                 "cst": (10, 0x6071, "mA")}
-NOT_SYNCHRONIZED = "各轴独立规划、独立判定到位，同一周期下发目标；不是同步插补控制"
-AFTER_HELP = "需要 --after stop|preserve（正常结束动作必须明确给出）"
+NOT_SYNCHRONIZED = "Each axis plans and confirms arrival independently, with targets issued in the same cycle; this is not synchronized interpolated control"
+AFTER_HELP = "--after stop|preserve is required (normal completion action must be specified explicitly)"
 # Position jobs: arrived = in the window, then for --stable-seconds both the position spread and every frame's speed
 # stay small (2026-10-22 release review: a spread alone also passes an axis that still moves through a wide window).
-ARRIVAL_RULE = ("|Pos−目标| ≤ position_window，且连续 stable_seconds 秒内位置极差 ≤ stable_window、"
-                "每帧 |SpdActual| ≤ stop_speed_window（--stop-speed-window）；--after preserve 成功时顶层 stopped "
-                "按此判据并核对结束帧速度，stable_seconds 为 0 时为 null")
+ARRIVAL_RULE = ("|Pos - target| <= position_window, and for stable_seconds consecutive seconds both position spread "
+                "<= stable_window and every frame |SpdActual| <= stop_speed_window (--stop-speed-window); "
+                "on --after preserve success, top-level stopped uses this criterion and verifies end-frame speed "
+                "(null when stable_seconds is 0)")
 
 
 def request(port, payload):
@@ -73,9 +74,11 @@ def request(port, payload):
         with urllib.request.urlopen(req, timeout=15) as response:
             return json.load(response)
     except urllib.error.URLError as exc:
-        raise RuntimeError(f"持续通讯服务不可用（127.0.0.1:{port}）；新建 connect 会初始化整条 EtherCAT 链，"
-                           "并非只读。先说明影响并获操作者授权，再用 --allow-init connect（--interface 与 --port "
-                           "与本命令一致）。serve 是前台常驻命令，会一直占住终端，不要直接运行") from exc
+        raise RuntimeError(f"Persistent communication service unavailable (127.0.0.1:{port}); starting a new connect "
+                           "initializes the entire EtherCAT chain and is not read-only. Explain the impact and obtain "
+                           "operator authorization first, then run --allow-init connect (with the same --interface "
+                           "and --port as this command). Note: serve runs in the foreground and blocks the terminal; "
+                           "do not invoke it directly") from exc
 
 
 def service_available(port):
@@ -87,7 +90,7 @@ def service_available(port):
 
 def connect_service(args):
     if not args.interface:
-        raise ValueError("connect 需要 --interface")
+        raise ValueError("connect requires --interface")
     slave = getattr(args, "slave", None)
     if service_available(args.port):
         payload = {"action": "status", "interface": args.interface}
@@ -110,7 +113,7 @@ def connect_service(args):
     line = process.stdout.readline()
     process.stdout.close()
     if not line:
-        raise RuntimeError(f"通讯服务启动失败，退出码 {process.wait()}")
+        raise RuntimeError(f"Communication service failed to start, exit code {process.wait()}")
     result = json.loads(line)
     if not result.get("ok"):
         raise RuntimeError(result.get("error", line))
@@ -126,15 +129,15 @@ def poll_result(port, payload, seconds, label):
         if not result.get("pending"):
             return result
         time.sleep(0.2)
-    raise TimeoutError(f"{label}结果未返回")
+    raise TimeoutError(f"{label} result did not return")
 
 
 def wait_capture(port, capture_id, seconds):
-    return poll_result(port, {"action": "capture-result", "capture_id": capture_id}, seconds, "采集")
+    return poll_result(port, {"action": "capture-result", "capture_id": capture_id}, seconds, "Capture")
 
 
 def wait_job(port, job_id, seconds):
-    return poll_result(port, {"action": "job-result", "job_id": job_id}, seconds, "作业")
+    return poll_result(port, {"action": "job-result", "job_id": job_id}, seconds, "Job")
 
 
 def position_target(current, target, relative):
@@ -144,12 +147,12 @@ def position_target(current, target, relative):
 def point_reference(point):
     reference = point.get("reference") or ("relative" if point.get("relative") else "absolute")
     if reference not in ("absolute", "relative", "q0"):
-        raise ValueError(f"点位参考只能是 absolute / relative / q0，收到 {reference!r}")
+        raise ValueError(f"Point reference must be absolute, relative, or q0, got {reference!r}")
     return reference
 
 
 def point_target(point, current, q0):
-    """absolute: 目标即位置；relative: 段起点 + 位移；q0: 作业开始时该从站位置 + 偏移。"""
+    """absolute: target as position; relative: segment start + displacement; q0: slave start position at job launch + offset."""
     base = {"absolute": 0, "relative": current, "q0": q0}[point_reference(point)]
     return base + point["target"]
 
@@ -169,7 +172,7 @@ def pdo_layout(indices):
             sub = number(field.findtext("SubIndex", "0"))
             bits = number(field.findtext("BitLen"))
             if bits % 8:
-                raise ValueError("PDO 字段需按字节对齐")
+                raise ValueError("PDO entries must be byte-aligned")
             layout.append((idx, sub, bits // 8))
     return tuple(layout)
 
@@ -184,72 +187,72 @@ def finite(value, label, optional=False):
     if value is None and optional:
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{label}须为有限数，收到 {value!r}")
+        raise ValueError(f"{label} must be a finite number, got {value!r}")
     return value
 
 
 def finish_action(payload):
     after = payload.get("after")
     if after not in ("stop", "preserve"):
-        raise ValueError(f"{AFTER_HELP}；收到 {after!r}")
+        raise ValueError(f"{AFTER_HELP}; got {after!r}")
     return after
 
 
 def cyclic_settings(payload, owner_period=None):
     """Validate the complete finite program before changing any output. No trajectory generation here."""
     if payload.get("after") != "disable":
-        raise ValueError("cyclic-run 只支持明确给出 after='disable'")
+        raise ValueError("cyclic-run only supports explicit after='disable'")
     mode = payload.get("mode")
     if mode not in CYCLIC_MODES:
-        raise ValueError("cyclic-run mode 须为 csp / csv / cst")
+        raise ValueError("cyclic-run mode must be csp, csv, or cst")
     trajectory = payload.get("trajectory")
     if not isinstance(trajectory, dict):
-        raise ValueError("trajectory 须为含 period_ms、samples 的 JSON 对象")
+        raise ValueError("trajectory must be a JSON object containing period_ms and samples")
     period = finite(trajectory.get("period_ms"), "trajectory.period_ms") / 1000
     if period <= 0 or (owner_period is not None and not math.isclose(period, owner_period, rel_tol=0, abs_tol=1e-12)):
-        raise ValueError("trajectory.period_ms 必须为正且与当前 owner 周期一致（绝对容差 1e-12 s）")
+        raise ValueError("trajectory.period_ms must be positive and match the current owner period (abs_tol 1e-12 s)")
     samples = trajectory.get("samples")
     if not isinstance(samples, list) or not 2 <= len(samples) <= MAX_CYCLIC_SAMPLES:
-        raise ValueError(f"samples 须含 2～{MAX_CYCLIC_SAMPLES} 个有限样本")
+        raise ValueError(f"samples must contain 2..{MAX_CYCLIC_SAMPLES} finite samples")
     if len(samples) * period > MAX_CYCLIC_SECONDS:
-        raise ValueError(f"样本持续时间不得超过 {MAX_CYCLIC_SECONDS:g} s（软件资源边界）")
+        raise ValueError(f"Sample duration must not exceed {MAX_CYCLIC_SECONDS:g} s (software resource limit)")
     if mode == "csp" and trajectory.get("reference", "q0") != "q0":
-        raise ValueError("cyclic CSP 仅接受 reference='q0'：相对新鲜失能位置的 count 偏移")
+        raise ValueError("cyclic CSP only accepts reference='q0' (count offset relative to fresh disabled position)")
     if mode != "csp" and "reference" in trajectory:
-        raise ValueError("CSV/CST 不使用 reference，样本为原生速度/电流")
+        raise ValueError("CSV/CST do not use reference; samples are native velocity/current")
     limit = finite(payload.get("limit_count"), "--limit-count")
     step = finite(payload.get("max_step"), "--max-step")
     if limit <= 0 or step <= 0:
-        raise ValueError("limit_count、max_step 须为正")
+        raise ValueError("limit_count and max_step must be positive")
     maximum = finite(payload.get("max_target"), "--max-target") if mode != "csp" else limit
     if maximum <= 0:
-        raise ValueError("max_target 须为正（CSV count/s，CST mA）")
+        raise ValueError("max_target must be positive (CSV count/s, CST mA)")
     for i, value in enumerate(samples):
         finite(value, f"samples[{i}]")
         if mode != "cst":
             if not isinstance(value, int):
-                raise ValueError("CSP/CSV 样本须为整数 count/count/s")
+                raise ValueError("CSP/CSV samples must be integer count / count/s")
             encode(value, resolve("TargetPosition" if mode == "csp" else "Speed"))
         if abs(value) > maximum or (i and abs(value - samples[i - 1]) > step):
-            raise ValueError(f"samples[{i}] 超过明确的目标/步长边界（单位 {CYCLIC_MODES[mode][2]}）")
+            raise ValueError(f"samples[{i}] exceeds explicit target/step bounds (unit {CYCLIC_MODES[mode][2]})")
     if samples[0] != 0 or (mode != "csp" and samples[-1] != 0):
-        raise ValueError("CSP 首偏移须为0；CSV/CST 首末样本须为0")
+        raise ValueError("CSP first offset must be 0; CSV/CST first and last samples must be 0")
     stop = stop_settings(payload)
     if stop["window"] is None or stop["speed_window"] is None or stop["seconds"] <= 0:
-        raise ValueError("cyclic-run 需要 stop_window、stop_speed_window 和正的 stop_seconds")
+        raise ValueError("cyclic-run requires stop_window, stop_speed_window, and positive stop_seconds")
     window = finite(payload.get("position_window"), "--position-window") if mode == "csp" else None
     if window is not None and window < 0:
-        raise ValueError("position_window 不能为负")
+        raise ValueError("position_window cannot be negative")
     gap_ms = payload.get("max_cycle_ms")
     gap_ms = max(5 * period * 1000, 100.0) if gap_ms is None else finite(gap_ms, "--max-cycle-ms")
     if gap_ms / 1000 < period - 1e-12:
-        raise ValueError("max_cycle_ms 不能小于 owner 周期")
+        raise ValueError("max_cycle_ms cannot be smaller than owner period")
     total = payload.get("total_timeout")
     total = MAX_CYCLIC_SECONDS if total is None else finite(total, "--total-timeout")
     if not 0 < total <= MAX_CYCLIC_SECONDS:
-        raise ValueError(f"total_timeout 须在 (0,{MAX_CYCLIC_SECONDS:g}] s 内")
+        raise ValueError(f"total_timeout must be within (0, {MAX_CYCLIC_SECONDS:g}] s")
     if payload.get("record_interval_ms", 0) not in (None, 0):
-        raise ValueError("cyclic-run 的录制逐帧保存，record_interval_ms 须为0")
+        raise ValueError("cyclic-run records every frame; record_interval_ms must be 0")
     return dict(mode=mode, mode_number=CYCLIC_MODES[mode][0], target_index=CYCLIC_MODES[mode][1],
                 unit=CYCLIC_MODES[mode][2], samples=list(samples), period=period, limit=limit,
                 max_step=step, max_target=maximum, position_window=window, max_gap=gap_ms / 1000,
@@ -260,34 +263,34 @@ def wait_settings(payload):
     """Arrival criterion for position jobs: window W, stable spread X (default W), stable time S, timeout T."""
     window, stable_s, timeout = payload.get("position_window"), payload.get("stable_seconds"), payload.get("timeout")
     if window is None or stable_s is None or timeout is None:
-        raise ValueError("需要 --position-window、--stable-seconds 和 --timeout")
+        raise ValueError("--position-window, --stable-seconds, and --timeout are required")
     stable_window = payload.get("stable_window")
     if stable_window is None:
         stable_window = window
-    finite(window, "位置窗口")
-    finite(stable_window, "稳定阈值")
-    finite(stable_s, "稳定时间")
-    finite(timeout, "超时")
+    finite(window, "position_window")
+    finite(stable_window, "stable_window")
+    finite(stable_s, "stable_seconds")
+    finite(timeout, "timeout")
     if window < 0 or stable_window < 0 or stable_s < 0:
-        raise ValueError("位置窗口、稳定阈值和稳定时间不能为负")
+        raise ValueError("position_window, stable_window, and stable_seconds cannot be negative")
     if timeout <= 0:
-        raise ValueError("超时必须大于 0")
-    others = finite(payload.get("others_window"), "非目标从站阈值", optional=True)
+        raise ValueError("timeout must be greater than 0")
+    others = finite(payload.get("others_window"), "others_window", optional=True)
     if others is not None and others < 0:
-        raise ValueError("非目标从站阈值不能为负")
-    total = finite(payload.get("total_timeout"), "总超时", optional=True)
+        raise ValueError("others_window cannot be negative")
+    total = finite(payload.get("total_timeout"), "total_timeout", optional=True)
     if total is not None and total <= 0:
-        raise ValueError("总超时必须大于 0")
+        raise ValueError("total_timeout must be greater than 0")
     return {"window": window, "stable_window": stable_window, "stable_s": stable_s, "timeout": timeout,
             "others_window": others, "total_timeout": total}
 
 
 def stop_settings(payload, default_window=None):
-    """Standstill after Halt: position spread ≤ window and every frame |SpdActual| ≤ speed_window
+    """Standstill after Halt: position spread <= window and every frame |SpdActual| <= speed_window
     (--stop-speed-window), held together for `seconds`, within `timeout`. R2-1 decision (2026-10-22): a window in
     force (given, or a job's default = the stable window) needs the speed threshold too, which has no safe default;
-    the old fallback (only the confirming frame ≤ window / seconds) never refused an axis that was still braking and
-    is gone. Refused here, before any command. No window and no speed → not checked (stop / stop-all: Halt only)."""
+    the old fallback (only the confirming frame <= window / seconds) never refused an axis that was still braking and
+    is gone. Refused here, before any command. No window and no speed -> not checked (stop / stop-all: Halt only)."""
     window = payload.get("stop_window")
     defaulted = window is None and default_window is not None
     if window is None:
@@ -297,24 +300,24 @@ def stop_settings(payload, default_window=None):
     seconds = STOP_SECONDS if seconds is None else seconds
     timeout = STOP_TIMEOUT if timeout is None else timeout
     speed_window = payload.get("stop_speed_window")
-    finite(window, "停止确认窗口", optional=True)
-    finite(speed_window, "停稳速度阈值 --stop-speed-window", optional=True)
-    finite(seconds, "停止确认时间")
-    finite(timeout, "停止确认超时")
+    finite(window, "stop_window", optional=True)
+    finite(speed_window, "standstill speed threshold --stop-speed-window", optional=True)
+    finite(seconds, "stop_seconds")
+    finite(timeout, "stop_timeout")
     if window is not None and window < 0:
-        raise ValueError("停止确认窗口不能为负")
+        raise ValueError("stop_window cannot be negative")
     if speed_window is not None and speed_window < 0:
-        raise ValueError("停稳速度阈值 --stop-speed-window 不能为负")
+        raise ValueError("standstill speed threshold --stop-speed-window cannot be negative")
     if speed_window is not None and window is None:
-        raise ValueError("--stop-speed-window 需与 --stop-window 一起给出（停稳确认同时看位置极差和速度）")
+        raise ValueError("--stop-speed-window must be provided together with --stop-window (standstill confirmation checks both position spread and speed)")
     if window is not None and speed_window is None:
-        raise ValueError(f"{STOP_SPEED_REQUIRED}；{STOP_SPEED_DEFAULT_HINT}" if defaulted else STOP_SPEED_REQUIRED)
+        raise ValueError(f"{STOP_SPEED_REQUIRED}; {STOP_SPEED_DEFAULT_HINT}" if defaulted else STOP_SPEED_REQUIRED)
     if seconds <= 0 or timeout <= 0:
-        raise ValueError("停止确认时间和超时必须大于 0")
+        raise ValueError("stop_seconds and stop_timeout must be greater than 0")
     if timeout < seconds:
-        raise ValueError("停止确认超时不能小于确认时间")
+        raise ValueError("stop_timeout cannot be smaller than stop_seconds")
     if timeout > SYNC_LIMIT:
-        raise ValueError(f"停止确认超时不能超过 {SYNC_LIMIT:g} s")
+        raise ValueError(f"stop_timeout cannot exceed {SYNC_LIMIT:g} s")
     return {"window": window, "seconds": seconds, "timeout": timeout, "speed_window": speed_window}
 
 
@@ -326,12 +329,12 @@ def stop_rule(check):
         raise ValueError(STOP_SPEED_REQUIRED)  # stop_settings refuses this before any command; never reached
     return {"speed_rule": "stop_speed_window", "speed_window_count_s": speed_window,
             "speed_limit_count_s": speed_window,
-            "criterion": f"位置极差 ≤ {window} count 且每帧 |SpdActual| ≤ {speed_window:g} count/s"
-                         f"（--stop-speed-window），连续保持 {hold:g} s"}
+            "criterion": f"position spread <= {window} count and every frame |SpdActual| <= {speed_window:g} count/s "
+                         f"(--stop-speed-window), held continuously for {hold:g} s"}
 
 
 def all_stopped(stops):
-    """“And” of standstill results: any False → False; else any unchecked (None, Halt only) → None; else True."""
+    """Logical AND of standstill results: any False -> False; else any unchecked (None, Halt only) -> None; else True."""
     values = [s["stopped"] for s in stops]
     if any(v is False for v in values):
         return False
@@ -340,16 +343,16 @@ def all_stopped(stops):
 
 def check_points(points):
     if not points:
-        raise ValueError("至少需要一个点位")
+        raise ValueError("At least one point is required")
     for point in points:
         target = point.get("target")
         if isinstance(target, bool) or not isinstance(target, int):
-            raise ValueError("点位目标须为整数 count")
+            raise ValueError("Point target must be an integer count")
         point_reference(point)
         encode(target, resolve("TargetPosition"))
-        finite(point.get("dwell_s", 0), "停留时间")
+        finite(point.get("dwell_s", 0), "dwell_s")
         if point.get("dwell_s", 0) < 0:
-            raise ValueError("停留时间不能为负")
+            raise ValueError("dwell_s cannot be negative")
 
 
 def record_sources():
@@ -365,16 +368,16 @@ def record_sources():
 def prepare_output(path_text, label):
     """Evidence file checks at request time (never inside the cycle): not existing, parent directory usable."""
     if not path_text:
-        raise ValueError(f"{label}需要输出路径")
+        raise ValueError(f"{label}requires an output path")
     path = Path(path_text)
     if path.exists():
-        raise ValueError(f"{label}输出文件已存在：{path}；换一个文件名，不覆盖已有结果")
+        raise ValueError(f"{label}output file already exists: {path}; choose another filename instead of overwriting existing results")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise ValueError(f"{label}输出目录不可用：{path.parent}（{type(exc).__name__}: {exc}）") from None
+        raise ValueError(f"{label}output directory is unusable: {path.parent} ({type(exc).__name__}: {exc})") from None
     if not path.parent.is_dir():
-        raise ValueError(f"{label}输出目录不可用：{path.parent}")
+        raise ValueError(f"{label}output directory is unusable: {path.parent}")
     return path
 
 
@@ -406,22 +409,23 @@ class Interrupted(KeyboardInterrupt):
     """Ctrl+C after the cleanup (restore) already ran; carries the result so callers can still report it."""
 
     def __init__(self, result):
-        super().__init__("已中断")
+        super().__init__("Interrupted")
         self.result = result
 
 
 def check_rounds(rounds):
     if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1:
-        raise ValueError("轮数必须是 ≥ 1 的整数")
+        raise ValueError("rounds must be an integer >= 1")
 
 
 def roundtrip(read, write, ref, value):
-    """备份→写测试值→读回→恢复原值→再读回；从不保存。任一步失败仍尽力恢复，结果逐步记录。"""
+    """Backup -> write test value -> readback -> restore original -> verify readback; never saves.
+    Attempts restore on any failure and records each step."""
     obj = resolve(ref)
     if obj["index"] in pdo_managed():
-        raise ValueError("此对象由周期 PDO 管理，不能用 SDO 往返；使用 motion/stop/disable")
+        raise ValueError("This object is managed by cyclic PDO and cannot use SDO roundtrip; use motion/stop/disable")
     if obj["index"] in NEVER_ROUNDTRIP:
-        raise ValueError("保存/恢复参数对象不做往返")
+        raise ValueError("Parameter store/restore objects are not allowed for roundtrip")
     wanted = encode(value, obj)  # read-only and range errors before anything is written
     steps = []
     interrupted = []
@@ -433,7 +437,7 @@ def roundtrip(read, write, ref, value):
             steps.append({"step": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
             return False, None
         except BaseException as exc:  # Ctrl+C: note it, still restore below, re-raise at the end
-            steps.append({"step": name, "ok": False, "error": f"{type(exc).__name__}: 已中断"})
+            steps.append({"step": name, "ok": False, "error": f"{type(exc).__name__}: Interrupted"})
             interrupted.append(exc)
             return False, None
         steps.append({"step": name, "ok": True, "value": result})
@@ -445,34 +449,35 @@ def roundtrip(read, write, ref, value):
     result["original"] = original
     if interrupted:
         raise Interrupted({"ok": False, **result, "cancelled": True, "restore_ok": None,
-                           "error": "备份读取时被中断（Ctrl+C），未写入"})
+                           "error": "Interrupted (Ctrl+C) during backup read; nothing written"})
     if not ok:
-        return {"ok": False, **result, "error": "备份读取失败，未写入"}
+        return {"ok": False, **result, "error": "Backup read failed; nothing written"}
     if encode(original, obj) == wanted:
-        return {"ok": False, **result, "error": "测试值与原值相同，无法验证写入；换一个测试值"}
+        return {"ok": False, **result, "error": "Test value equals the original value and cannot verify writes; choose a different test value"}
     written, _ = step("write", write, ref, value)
     readback, matched = None, False
     if written and not interrupted:
         got, readback = step("readback", read, ref)
         matched = got and encode(readback, obj) == wanted
         if got and not matched:
-            steps[-1].update(ok=False, error=f"读回 {readback} 与写入值 {value} 不同")
+            steps[-1].update(ok=False, error=f"Readback {readback} does not match written value {value}")
     step("restore", write, ref, original)  # always, also after Ctrl+C or a failed write
     got, restored = step("verify", read, ref)
     restore_ok = got and encode(restored, obj) == encode(original, obj)
     if got and not restore_ok:
-        steps[-1].update(ok=False, error=f"恢复后读回 {restored}，原值 {original}")
+        steps[-1].update(ok=False, error=f"Post-restore readback {restored}, original {original}")
     result.update(readback=readback, readback_matched=matched, restored=restored, restore_ok=restore_ok)
     ok = written and matched and restore_ok and not interrupted
     if not ok:
         errors = [s["error"] for s in steps if not s["ok"]]
         if not restore_ok:
-            errors.append("原值未确认恢复，需人工核对")
-        result["error"] = "；".join(errors)
+            errors.append("Original value restoration not confirmed; manual verification required")
+        result["error"] = "; ".join(errors)
     if interrupted:
-        result.update(cancelled=True, error="被中断（Ctrl+C）；" + ("原值已恢复并读回确认" if restore_ok
-                                                                   else "原值未确认恢复，需人工核对") +
-                      "；" + result.get("error", ""))
+        result.update(cancelled=True, error="Interrupted (Ctrl+C); " + (
+            "original value restored and verified" if restore_ok
+            else "original value restoration not confirmed; manual verification required") +
+                      "; " + result.get("error", ""))
         raise Interrupted({"ok": False, **result})
     return {"ok": ok, **result}
 
@@ -519,7 +524,7 @@ class Axis:
     def decode_inputs(self):
         raw = self.device.input
         if len(raw) != sum(size for _, _, size in self.tx):
-            raise ValueError("PDO 输入长度与已配置映射不符")
+            raise ValueError("PDO input length does not match configured mapping")
         offset = 0
         result = {}
         for index, sub, size in self.tx:
@@ -552,7 +557,7 @@ class Axis:
         self.motion = None
 
     def powered_off(self):
-        """Switch on disabled, or Fault (manual: 驱动功能已禁用). An invalid frame carries no Statusword."""
+        """Switch on disabled, or Fault (manual: drive function disabled). An invalid frame carries no Statusword."""
         word = self.snapshot.get("Statusword")
         return word is not None and word & 0x4F in (0x40, 0x08)
 
@@ -574,10 +579,10 @@ class Runtime:
         self.simulated = bool(getattr(connection, "simulated", False))
         self.abandoned = []
         if not math.isfinite(period_ms) or period_ms <= 0:
-            raise ValueError("周期必须大于 0")
+            raise ValueError("Cycle period must be greater than 0")
         count = len(self.master.slaves)
         if slave is not None and not 1 <= slave <= count:
-            raise ValueError(f"仅发现 {count} 个从站，--slave {slave} 超出范围")
+            raise ValueError(f"Only {count} slave(s) found; --slave {slave} is out of range")
         self.period = period_ms / 1000
         self.sync = sync
         self.origin = time.perf_counter()
@@ -619,7 +624,7 @@ class Runtime:
     def axis(self, number):
         """1-based topology number -> Axis; anything else is an error, never a default slave."""
         if isinstance(number, bool) or not isinstance(number, int) or not 1 <= number <= len(self.axes):
-            raise ValueError(f"从站序号须为 1～{len(self.axes)} 的整数，收到 {number!r}")
+            raise ValueError(f"Slave index must be an integer in 1..{len(self.axes)}, got {number!r}")
         return self.axes[number - 1]
 
     def job_of(self, number):
@@ -629,7 +634,7 @@ class Runtime:
     def ensure_idle(self, numbers):
         busy = [n for n in numbers if self.job_of(n)]
         if busy:
-            raise RuntimeError(f"从站 {'、'.join(map(str, busy))} 已有作业运行；先 stop 或等待其结束")
+            raise RuntimeError(f"Slave {', '.join(map(str, busy))} already has a running job; stop or wait for completion first")
 
     def axis_status(self, axis):
         job = self.job_of(axis.number)
@@ -647,7 +652,7 @@ class Runtime:
                 # Single-slave chains keep the flat fields older clients read (slave, enabled, pdo, ...).
                 result.update(self.axis_status(self.axes[0]))
         if expect_count is not None and expect_count != len(self.axes):
-            result.update(ok=False, error=f"发现 {len(self.axes)} 个从站，期望 {expect_count} 个")
+            result.update(ok=False, error=f"Found {len(self.axes)} slaves, expected {expect_count}")
         if getattr(self, "abandoned", None):
             result["abandoned_requests"] = self.abandoned[-10:]
         return result
@@ -694,7 +699,7 @@ class Runtime:
             job = self.active_cyclic()
             if job is None:
                 raise
-            self.cyclic_release(job, start, "error", f"样本准备失败: {type(exc).__name__}: {exc}")
+            self.cyclic_release(job, start, "error", f"Sample preparation failed: {type(exc).__name__}: {exc}")
         frame_outputs = {}
         for axis in self.axes:
             axis.device.output = axis.encode_outputs()
@@ -715,7 +720,7 @@ class Runtime:
             job = self.active_cyclic()
             if job is None:
                 raise
-            self.cyclic_release(job, start, "transport", f"PDO 传输失败: {type(exc).__name__}: {exc}")
+            self.cyclic_release(job, start, "transport", f"PDO transport failed: {type(exc).__name__}: {exc}")
             wkc = 0
         end = time.perf_counter()
         # Phase-lock host send times to the slave DC clock; one frame per DC period.
@@ -760,7 +765,7 @@ class Runtime:
                 axis.enabled = enabled
             if axis.missing_wkc == 3:
                 axis.clear_targets()
-                axis.last_error = "连续 PDO 通讯失败"
+                axis.last_error = "Consecutive PDO communication failures"
                 lost = True
         if lost:
             # WKC is frame-wide; the per-slave EtherCAT state tells which node actually dropped out.
@@ -796,7 +801,7 @@ class Runtime:
                 return
         self.master.read_state()
         states = {a.number: f"state={a.device.state}, AL=0x{a.device.al_status:04X}" for a in self.axes}
-        raise TimeoutError(f"{label} 未完成；{states}, PDO={[a.snapshot for a in self.axes]}")
+        raise TimeoutError(f"{label} did not complete; {states}, PDO={[a.snapshot for a in self.axes]}")
 
     def pump_for(self, seconds):
         end = time.perf_counter() + seconds
@@ -818,7 +823,7 @@ class Runtime:
             # Only a timed motion --after preserve without --stop-window gets here (its failure / cancel Halt):
             # Halt only, nothing to check against; reported as unchecked (stopped None), never as stopped.
             axis.stop_check["result"] = {"stopped": None, "confirm_s": None, "speed_rule": None,
-                                         "reason": "未给 --stop-window 与 --stop-speed-window：只发 Halt，未做停稳确认",
+                                         "reason": "Neither --stop-window nor --stop-speed-window was provided: Halt sent only, standstill not confirmed",
                                          "position": axis.snapshot.get("Pos"),
                                          "speed_count_s": axis.snapshot.get("SpdActual")}
             return axis.stop_check
@@ -854,11 +859,11 @@ class Runtime:
         if now - check["since"] > check["timeout"]:
             timeout, speed = check["timeout"], snap.get("SpdActual")
             if not snap.get("valid"):
-                reason = "无有效 PDO 反馈，无法确认"
+                reason = "No valid PDO feedback; cannot confirm standstill"
             elif check["blocked_by"] == "speed":
-                reason = f"{timeout:g} s 内 |SpdActual| 未降到 ≤ {limit:g} count/s（--stop-speed-window），当前 {speed}"
+                reason = f"|SpdActual| did not drop to <= {limit:g} count/s (--stop-speed-window) within {timeout:g} s; current {speed}"
             else:
-                reason = f"{timeout:g} s 内位置未稳定"
+                reason = f"Position did not stabilize within {timeout:g} s"
             check["result"] = {"stopped": False, "confirm_s": None, "reason": reason,
                                "spread_count": None if check["low"] is None else check["high"] - check["low"],
                                "position": snap.get("Pos"), "speed_count_s": speed,
@@ -870,7 +875,7 @@ class Runtime:
         for axis in axes:
             axis.outputs.update({0x60FF: 0, 0x6071: 0, 0x6040: 0})
             axis.off_at = time.perf_counter()
-        self.pump_until(lambda: all(axis.powered_off() for axis in axes), 2, "CiA402 失能")
+        self.pump_until(lambda: all(axis.powered_off() for axis in axes), 2, "CiA402 disable")
         for axis in axes:
             axis.enabled = False
             axis.motion = None
@@ -899,16 +904,16 @@ class Runtime:
         if axis.enabled and axis.snapshot.get("ModeDisplay") == mode:
             return
         self.disable_drive(axis)
-        self.wait_feedback([axis], f"从站 {axis.number} PDO 反馈")
+        self.wait_feedback([axis], f"Slave {axis.number} PDO feedback")
         axis.outputs.update({0x6060: mode, 0x60FF: 0, 0x6071: 0, 0x607A: axis.snapshot["Pos"]})
         self.pump_until(lambda: axis.snapshot.get("ModeDisplay") == mode, STATE_WAIT,
-                        f"从站 {axis.number} 运行模式确认")
+                        f"Slave {axis.number} operation mode confirmation")
         self.pump_for(0.05)
         self.wait_enable_interval(axis)
         for control, state in ((6, 0x21), (7, 0x23), (15, 0x27)):
             axis.outputs[0x6040] = control
             self.pump_until(lambda: axis.snapshot.get("Statusword", 0) & 0x6F == state, STATE_WAIT,
-                            f"从站 {axis.number} CiA402 0x{control:04X}")
+                            f"Slave {axis.number} CiA402 0x{control:04X}")
         axis.enabled = True
         axis.last_error = None
         self.pump_for(0.5)  # Public manual: motion starts >=500 ms after servo on.
@@ -920,8 +925,9 @@ class Runtime:
             return
         pending, position = axis.outputs.get(0x607A), axis.snapshot.get("Pos")
         if position is None or abs(pending - position) > window:
-            raise RuntimeError(f"从站 {axis.number} 处于 Halt，旧目标 {pending} 与当前位置 {position} 相差超过 "
-                               f"{window} count；清除 Halt 会先继续旧目标，已拒绝。先 disable 再运行")
+            raise RuntimeError(f"Slave {axis.number} is in Halt with stale target {pending} differing from current "
+                               f"position {position} by more than {window} count; clearing Halt would resume the "
+                               "old target, so the request was refused. Run disable first")
 
     def write_profile(self, axis, payload):
         for name, alias in (("accel", "Accel"), ("decel", "Decel")):
@@ -946,11 +952,11 @@ class Runtime:
         axis.outputs.update({0x6040: 15, 0x607A: target})
         self.pump_for(PP_ARM_S)
         self.pump_until(lambda: axis.has_feedback() and not axis.snapshot.get("Statusword", 0) & 0x1000,
-                        STATE_WAIT, f"从站 {axis.number} PP 设定点应答位 bit12 清零")
+                        STATE_WAIT, f"Slave {axis.number} PP setpoint acknowledge bit12 clear")
         axis.outputs[0x6040] = 0x3F
         sent = self.mark(axis, "trigger")
         self.pump_until(lambda: axis.has_feedback() and axis.snapshot.get("Statusword", 0) & 0x1000,
-                        STATE_WAIT, f"从站 {axis.number} PP 设定点确认 bit12")
+                        STATE_WAIT, f"Slave {axis.number} PP setpoint acknowledge bit12 set")
         acknowledged = self.stamp(time.perf_counter())
         axis.outputs[0x6040] = 0x2F
         return sent, acknowledged
@@ -960,7 +966,7 @@ class Runtime:
         if not isinstance(number, bool) and isinstance(number, int) and 1 <= number <= len(self.axes):
             job = self.job_of(number)
             if job and job["type"] == "cyclic-run":
-                self.cyclic_release(job, time.perf_counter(), "error", "请求异常，撤销周期目标")
+                self.cyclic_release(job, time.perf_counter(), "error", "Request failed; withdrawing cyclic targets")
             self.axes[number - 1].clear_targets()
             self.pump_for(0.05)
 
@@ -1051,31 +1057,31 @@ class Runtime:
         result = {"ok": confirmed and error is None, "control_cleanup_confirmed": confirmed,
                   "slaves": rows, "cancelled_jobs": [j["id"] for j in jobs]}
         if error or not confirmed:
-            result["error"] = error or "控制收尾未完整确认：最终去使能反馈或周期作业停稳结果缺失/失败"
+            result["error"] = error or "Control cleanup not fully confirmed: final disable feedback or cyclic job standstill result missing/failed"
         return result
 
     def start_cyclic(self, axis, payload):
         settings = cyclic_settings(payload, self.period)
         if self.capture or any(not j["done"] and j["type"] != "observe" for j in self.jobs.values()) or \
                 any(a.enabled for a in self.axes if a is not axis):
-            raise ValueError("cyclic-run 启动前需结束现有采集/其他运动作业并使其他轴失能；预检 SDO 不插入运行中的周期")
+            raise ValueError("Finish active capture/other motion jobs and disable other axes before starting cyclic-run; precheck SDOs are not interleaved into an active cycle")
         supported = axis.read_value("0x6502")
         if not isinstance(supported, int) or not supported & (1 << (settings["mode_number"] - 1)):
-            raise ValueError(f"0x6502 未声明支持 {settings['mode']}（模式 {settings['mode_number']}）")
+            raise ValueError(f"0x6502 does not report support for {settings['mode']} (mode {settings['mode_number']})")
         offsets = (0x60B1, 0x60B2) if settings["mode"] in ("csp", "csv") else (0x60B2,)
         for index in offsets:
             if axis.read_value(f"0x{index:04X}") != 0:
-                raise ValueError(f"0x{index:04X} 前馈偏移非0，cyclic-run 拒绝隐式叠加")
+                raise ValueError(f"Feedforward offset 0x{index:04X} is non-zero; cyclic-run refuses implicit superposition")
         encoded = list(settings["samples"])
         if settings["mode"] == "cst":
             rated = finite(axis.read_value("RatedCurrent"), "RatedCurrent")
             if rated <= 0:
-                raise ValueError("RatedCurrent 必须为正，不能猜测电流换算")
+                raise ValueError("RatedCurrent must be positive; cannot guess current scaling")
             encoded = [round(value * 1000 / rated) for value in settings["samples"]]
             for value in encoded:
                 encode(value, resolve("TargetTorque"))
                 if abs(value * rated / 1000) > settings["max_target"] + 1e-12:
-                    raise ValueError("CST 量化后的实际 mA 超出 max_target，需明确有效边界")
+                    raise ValueError("Quantized CST mA exceeds max_target; provide a valid explicit bound")
             axis.rated_ma = rated  # feedback CurrentActual_mA uses this same read-back
         record_payload = dict(payload)
         if record_payload.get("record_sources"):
@@ -1110,7 +1116,7 @@ class Runtime:
     @staticmethod
     def cyclic_limits():
         return {"max_samples": MAX_CYCLIC_SAMPLES, "max_seconds": MAX_CYCLIC_SECONDS,
-                "note": "SDK 软件资源边界，不是设备额定参数"}
+                "note": "SDK software resource limits, not device ratings"}
 
     def cyclic_seed(self, job, axis):
         pos = axis.snapshot["Pos"]
@@ -1145,12 +1151,12 @@ class Runtime:
         if job["phase"] != "samples":
             return
         if now >= job["deadline"] - STATE_WAIT - job["stop"]["timeout"]:
-            self.cyclic_release(job, now, "timeout", "cyclic-run 总时长预算已到，保留有界去使能确认时间")
+            self.cyclic_release(job, now, "timeout", "cyclic-run total time budget reached; reserving bounded disable confirmation window")
         elif self.previous_tick is not None and gap > job["max_gap"] + 1e-12:
-            self.cyclic_release(job, now, "cycle-timeout", f"发送间隔 {gap:g}s 超过明确边界 {job['max_gap']:g}s")
+            self.cyclic_release(job, now, "cycle-timeout", f"Send interval {gap:g} s exceeded explicit limit {job['max_gap']:g} s")
         elif not axis.has_feedback() or axis.snapshot.get("ModeDisplay") != job["mode_number"] or \
                 axis.snapshot.get("Statusword", 0) & 0x6F != 0x27:
-            self.cyclic_release(job, now, "feedback", "下一样本发送前的有效反馈/模式/使能条件不满足")
+            self.cyclic_release(job, now, "feedback", "Valid feedback, mode, or enable requirement not met before sending next sample")
         else:
             i = job["samples_sent"]
             if i < len(job["samples"]):
@@ -1196,18 +1202,18 @@ class Runtime:
                 excursion = abs(snap["Pos"] - job["seed"]["position"])
                 job["max_excursion_count"] = max(job["max_excursion_count"], excursion)
                 if excursion > job["limit"]:
-                    self.cyclic_release(job, now, "limit", "实际位置超过 limit_count 原生行程边界")
+                    self.cyclic_release(job, now, "limit", "Actual position exceeded limit_count native excursion bound")
                 if job["mode"] == "csp":
                     job["max_follow_error_count"] = max(job["max_follow_error_count"],
                                                         abs(snap["Pos"] - snap["TargetPosition"]))
         if not fresh:
-            self.cyclic_release(job, now, "feedback", "首个无效/不完整 PDO 反馈：停止推进样本，不能使用旧位置确认")
+            self.cyclic_release(job, now, "feedback", "First invalid/incomplete PDO feedback: halted sample advancement; stale position cannot be used for confirmation")
         elif snap["Statusword"] & 8:
-            self.cyclic_release(job, now, "fault", f"驱动故障 0x{snap.get('ErrorCode', 0):04X}")
+            self.cyclic_release(job, now, "fault", f"Drive fault 0x{snap.get('ErrorCode', 0):04X}")
         elif phase not in ("precheck", "mode") and snap["ModeDisplay"] != job["mode_number"]:
-            self.cyclic_release(job, now, "mode", "运行模式反馈不匹配请求模式")
+            self.cyclic_release(job, now, "mode", "ModeDisplay feedback does not match requested mode")
         elif phase in ("ready", "samples", "settling") and snap["Statusword"] & 0x6F != 0x27:
-            self.cyclic_release(job, now, "state", "周期作业意外退出 Operation Enabled")
+            self.cyclic_release(job, now, "state", "Cyclic job unexpectedly exited Operation Enabled")
         if job["phase"] in ("disabling", "postcheck"):
             command = job["disable_command"]
             if job["phase"] == "disabling" and fresh and command and snap["sample"] > command["sample"] \
@@ -1217,7 +1223,7 @@ class Runtime:
             if job["phase"] == "postcheck":
                 if fresh and not axis.powered_off():
                     job["disable_confirmed"] = False
-                    self.cyclic_release(job, now, "state", "去使能确认后状态再次改变")
+                    self.cyclic_release(job, now, "state", "Drive state changed again after disable confirmation")
                 check = axis.stop_check
                 if check and check["result"] is not None:
                     job["post_stop"] = dict(check["result"])
@@ -1227,11 +1233,11 @@ class Runtime:
                 if job["disable_confirmed"] is None and fresh:
                     job["disable_confirmed"] = False
                 job["post_stop"] = {"stopped": False if fresh else None,
-                                    "reason": "有界收尾结束；停稳或去使能未获完整新鲜反馈确认"}
+                                    "reason": "Bounded cleanup ended; standstill or disable was not confirmed with complete fresh feedback"}
                 self.finish_cyclic(job, now)
             return
         if now >= job["deadline"] - STATE_WAIT - job["stop"]["timeout"]:
-            self.cyclic_release(job, now, "timeout", "作业总时长预算已到")
+            self.cyclic_release(job, now, "timeout", "Job total time budget reached")
             return
         if phase == "precheck":
             check = axis.stop_check
@@ -1240,13 +1246,13 @@ class Runtime:
                 axis.outputs.update({0x6060: job["mode_number"], 0x6040: 0})
                 job.update(phase="mode", phase_since=now)
             elif now - job["phase_since"] > job["stop"]["timeout"]:
-                self.cyclic_release(job, now, "precheck", "启动前未确认去使能与停稳")
+                self.cyclic_release(job, now, "precheck", "Disabled and standstill state not confirmed before startup")
         elif phase == "mode":
             if fresh and snap["ModeDisplay"] == job["mode_number"] and now - axis.off_at >= ENABLE_INTERVAL:
                 axis.outputs[0x6040] = 6
                 job.update(phase="enable6", phase_since=now)
             elif now - job["phase_since"] > STATE_WAIT:
-                self.cyclic_release(job, now, "mode", "启动模式反馈超时")
+                self.cyclic_release(job, now, "mode", "Startup mode feedback timed out")
         elif phase in ("enable6", "enable7", "enable15"):
             expected = {"enable6": 0x21, "enable7": 0x23, "enable15": 0x27}[phase]
             if fresh and snap["Statusword"] & 0x6F == expected:
@@ -1261,11 +1267,11 @@ class Runtime:
                     job.update(phase="ready", phase_since=now)
                     axis.motion = job["mode"]
             elif now - job["phase_since"] > STATE_WAIT:
-                self.cyclic_release(job, now, "state", f"启动 {phase} 状态反馈超时")
+                self.cyclic_release(job, now, "state", f"Startup {phase} state feedback timed out")
         elif phase == "ready" and now - job["phase_since"] >= 0.5:
             if abs(snap["Pos"] - job["seed"]["position"]) > job["stop"]["window"] or \
                     abs(snap["SpdActual"]) > job["stop"]["speed_window"]:
-                self.cyclic_release(job, now, "seed", "首样本前位置/速度未在明确静止窗口内")
+                self.cyclic_release(job, now, "seed", "Position/speed before first sample was outside explicit standstill window")
             else:
                 job.update(phase="samples", phase_since=now)
         elif phase == "samples" and job["samples_sent"] == len(job["samples"]):
@@ -1280,7 +1286,7 @@ class Runtime:
                 job["pre_stop"] = dict(check["result"])
                 self.cyclic_release(job, now)
             elif now - job["phase_since"] >= job["stop"]["timeout"]:
-                self.cyclic_release(job, now, "stop-timeout", "末目标保持后未确认终点/停稳；CST零电流不保证制动")
+                self.cyclic_release(job, now, "stop-timeout", "Endpoint/standstill not confirmed after final target hold; CST zero current does not guarantee braking")
 
     def finish_cyclic(self, job, now):
         axis = self.axes[job["slaves"][0] - 1]
@@ -1313,7 +1319,7 @@ class Runtime:
                   "software_limits": self.cyclic_limits(),
                   "non_target": [{k:v for k,v in w.items() if k != "outputs"} for w in job["watch"].values()]}
         if not ok:
-            result["error"] = job.get("error") or "周期作业未满足完整停稳与去使能确认"
+            result["error"] = job.get("error") or "Cyclic job did not satisfy full standstill and disable confirmation"
         job.update(done=True, ok=ok, state="done", phase="done", result=mark_simulated(result, self.simulated))
         if job["record"]:
             self.save_recording(job)
@@ -1347,27 +1353,27 @@ class Runtime:
         sources = payload.get("record_sources") or allowed
         unknown = [name for name in sources if name not in allowed]
         if unknown:
-            raise ValueError(f"--record-sources 不认识 {', '.join(map(str, unknown))}；可用：{', '.join(allowed)}")
+            raise ValueError(f"Unknown --record-sources: {', '.join(map(str, unknown))}; available: {', '.join(allowed)}")
         interval = finite(payload.get("record_interval_ms") or 0, "--record-interval-ms")
         if interval < 0:
-            raise ValueError("--record-interval-ms 不能为负")
+            raise ValueError("--record-interval-ms cannot be negative")
         path = prepare_output(output, "--record-output ")
         return {"path": path, "sources": list(dict.fromkeys(sources)), "slaves": list(slaves),
                 "interval": interval / 1000, "next": None, "rows": []}
 
     def position_job(self, kind, lanes_spec, payload, rounds, serial):
-        """lanes_spec: [(slave, points)]. serial → one lane that walks every slave in turn (queue)."""
+        """lanes_spec: [(slave, points)]. serial -> one lane that walks every slave in turn (queue)."""
         after = finish_action(payload)
         settings = wait_settings(payload)
         stop = stop_settings(payload, settings["stable_window"])
         check_rounds(rounds)
         slaves = [self.axis(number).number for number, _ in lanes_spec]
         if len(set(slaves)) != len(slaves):
-            raise ValueError("同一作业中从站不能重复")
+            raise ValueError("Duplicate slaves are not allowed in the same job")
         for _, points in lanes_spec:
             check_points(points)
         if payload.get("speed") is None:
-            raise ValueError("需要 --speed（0x6081 轮廓速度）")
+            raise ValueError("--speed (0x6081 ProfileVelocity) is required")
         encode(payload["speed"], resolve("ProfileVelocity"))
         check_speed_threshold(stop["speed_window"], payload["speed"])  # arrival and standstill share it
         self.ensure_idle(slaves)
@@ -1393,29 +1399,29 @@ class Runtime:
         limit, rest = payload.get("limit"), payload.get("rest") or 0
         rounds = payload.get("rounds", 1)
         if isinstance(speed, bool) or not isinstance(speed, int) or speed == 0:
-            raise ValueError("velocity-run 需要非零整数 --speed（count/s）")
+            raise ValueError("velocity-run requires a non-zero integer --speed (count/s)")
         encode(speed, resolve("Speed"))
         encode(-speed, resolve("Speed"))
-        finite(duration, "运行时长", optional=True)
+        finite(duration, "duration", optional=True)
         finite(limit, "--limit", optional=True)
-        finite(rest, "静止时间")
+        finite(rest, "rest")
         if duration is None or duration <= 0:
-            raise ValueError("运行时长必须大于 0")
+            raise ValueError("duration must be greater than 0")
         if limit is None or limit <= 0:
-            raise ValueError("velocity-run 需要正的 --limit（相对起点的位置限位 count）")
+            raise ValueError("velocity-run requires a positive --limit (position limit relative to start, count)")
         if rest < 0:
-            raise ValueError("静止时间不能为负")
+            raise ValueError("rest duration cannot be negative")
         check_rounds(rounds)
-        measure_start = finite(payload.get("measure_start"), "统计区间起点", optional=True)
-        measure_end = finite(payload.get("measure_end"), "统计区间终点", optional=True)
+        measure_start = finite(payload.get("measure_start"), "measure_start", optional=True)
+        measure_end = finite(payload.get("measure_end"), "measure_end", optional=True)
         measure_start = duration * 0.75 if measure_start is None else measure_start
         measure_end = duration if measure_end is None else measure_end
         if not 0 <= measure_start < measure_end <= duration:
-            raise ValueError("平均速度统计区间须满足 0 ≤ 开始 < 结束 ≤ 运行时长")
+            raise ValueError("Mean-speed measurement window must satisfy 0 <= start < end <= duration")
         stop = stop_settings(payload)
         if stop["window"] is None:
-            raise ValueError("velocity-run 需要 --stop-window 与 --stop-speed-window"
-                             "（Halt 后停稳判定的位置窗口 count 与速度阈值 count/s）")
+            raise ValueError("velocity-run requires --stop-window and --stop-speed-window "
+                             "(position window in count and speed threshold in count/s for standstill check after Halt)")
         check_speed_threshold(stop["speed_window"], speed)
         self.ensure_idle([axis.number])
         record = self.recording(payload, [axis.number])
@@ -1437,20 +1443,20 @@ class Runtime:
         try:
             after = finish_action(payload)
         except ValueError as exc:
-            raise ValueError(f"motion {exc}；preserve=下发后保持运动（可不给 --seconds），"
-                             "stop=运行 --seconds 秒后 Halt 并确认停稳"
-                             "（需 --stop-window 与 --stop-speed-window）") from None
+            raise ValueError(f"motion: {exc}; preserve=keep moving after issuing (--seconds optional), "
+                             "stop=run for --seconds then Halt and confirm standstill "
+                             "(requires --stop-window and --stop-speed-window)") from None
         if seconds is not None:
             finite(seconds, "--seconds")
             if seconds <= 0:
-                raise ValueError("--seconds 必须大于 0")
+                raise ValueError("--seconds must be greater than 0")
         if after == "stop" and seconds is None:
-            raise ValueError("motion --after stop 需要 --seconds（运行秒数，到时 Halt 并确认停稳）")
+            raise ValueError("motion --after stop requires --seconds (run duration before Halt and standstill check)")
         stop = stop_settings(payload)
         if after == "stop":
             if stop["window"] is None:
-                raise ValueError("motion --after stop 需要 --stop-window 与 --stop-speed-window"
-                                 "（Halt 后停稳判定的位置窗口 count 与速度阈值 count/s）")
+                raise ValueError("motion --after stop requires --stop-window and --stop-speed-window "
+                                 "(position window in count and speed threshold in count/s for standstill check after Halt)")
         if payload.get("mode") in ("velocity", "position"):
             check_speed_threshold(stop["speed_window"], payload.get("speed"))
         if seconds is None:
@@ -1572,7 +1578,7 @@ class Runtime:
                 self.job_crashed(job, now, exc)
 
     def job_crashed(self, job, now, exc):
-        error = f"作业推进异常 {type(exc).__name__}: {exc}"
+        error = f"Job progression exception {type(exc).__name__}: {exc}"
         if job["type"] == "cyclic-run":
             self.cyclic_release(job, now, "error", error)
             if now >= job["release_deadline"]:
@@ -1629,7 +1635,7 @@ class Runtime:
         if abs(excursion) > job["limit"] and job["limit_exceeded"] is None:
             job["limit_exceeded"] = {"slave": number, "position": snap["Pos"], "excursion_count": excursion,
                                      **self.stamp(now)}
-            return ("limit", f"从站 {number} 位置越界：相对起点 {excursion} count，限位 ±{job['limit']}", [number])
+            return ("limit", f"Slave {number} position limit exceeded: excursion {excursion} count from start, limit +/-{job['limit']}", [number])
         return None
 
     def axis_failure(self, axis):
@@ -1637,9 +1643,9 @@ class Runtime:
             suspects = (self.bus_fault or {}).get("suspects") or []
             message = axis.last_error
             if suspects:
-                message += f"；疑似异常从站 {'、'.join(map(str, suspects))}"
+                message += f"; suspected faulty slave(s): {', '.join(map(str, suspects))}"
             return ("bus", message, suspects or [axis.number])
-        return ("fault", axis.last_error or "驱动已退出使能状态", [axis.number])
+        return ("fault", axis.last_error or "Drive exited Operation Enabled", [axis.number])
 
     def check_health(self, job):
         """Every slave of the job, every cycle: finished lanes and slaves still queued included (S2)."""
@@ -1657,8 +1663,8 @@ class Runtime:
             return None
         for watch in job["watch"].values():
             if watch["max_abs_change_count"] > limit:
-                return ("others", f"非目标从站 {watch['slave']} 位置变化 {watch['max_abs_change_count']} count，"
-                                  f"超过 --others-window {limit}", [watch["slave"]])
+                return ("others", f"Non-target slave {watch['slave']} position changed by {watch['max_abs_change_count']} count, "
+                                  f"exceeding --others-window {limit}", [watch["slave"]])
         return None
 
     def record_frame(self, job, now):
@@ -1702,7 +1708,7 @@ class Runtime:
                         and not all(stop["stopped"] for stop in job["stops"]):
                     unconfirmed = [s["slave"] for s in job["stops"] if not s["stopped"]]
                     job.update(ok=False, fail_tag="stop-timeout", failed_slaves=unconfirmed,
-                               error=f"作业已完成，但 Halt 后从站 {'、'.join(map(str, unconfirmed))} 未确认停稳")
+                               error=f"Job completed, but slave(s) {', '.join(map(str, unconfirmed))} did not confirm standstill after Halt")
                 self.finish_job(job, now)
             return
         if failure is None:
@@ -1710,7 +1716,7 @@ class Runtime:
         if failure is None:
             failure = self.check_others(job)
         if failure is None and job.get("total_timeout") and now - job["start"] > job["total_timeout"]:
-            failure = ("timeout", f"作业总时长超过 {job['total_timeout']:g} s", list(job["slaves"]))
+            failure = ("timeout", f"Job total duration exceeded {job['total_timeout']:g} s", list(job["slaves"]))
         steppers = {"velocity": self.step_run, "timed": self.step_timed, "position": self.step_segment}
         for lane in job["lanes"]:
             if failure is not None:
@@ -1753,7 +1759,7 @@ class Runtime:
         if not axis.enabled:
             return self.axis_failure(axis)
         word = axis.snapshot.get("Statusword") if axis.has_feedback() else None
-        where = f"从站 {segment['slave']} 第 {segment['round']} 轮第 {segment['index']} 段"
+        where = f"Slave {segment['slave']} round {segment['round']} segment {segment['index']}"
         if lane["phase"] == "arm":
             # Rising edge of bit4 only when the drive can take a new set-point (bit12 = 0).
             if now - lane["armed_at"] >= PP_ARM_S and word is not None and not word & 0x1000:
@@ -1761,7 +1767,7 @@ class Runtime:
                 segment["command"] = self.mark(axis, "trigger")
                 lane.update(phase="ack", triggered_at=now)
             elif now - lane["armed_at"] > STATE_WAIT:
-                return ("setpoint", f"{where}：设定点应答位 bit12 在 {STATE_WAIT:g} s 内未清零，无法下发新目标",
+                return ("setpoint", f"{where}: setpoint acknowledge bit12 did not clear within {STATE_WAIT:g} s; cannot issue new target",
                         [segment["slave"]])
             return None
         if lane["phase"] == "ack":
@@ -1770,7 +1776,7 @@ class Runtime:
                 axis.outputs[0x6040] = 0x2F  # release bit4 (bit5 kept): the running set-point is not interrupted
                 lane["phase"] = "moving"
             elif now - lane["triggered_at"] > STATE_WAIT:
-                return ("setpoint", f"{where}：设定点未确认（bit12 在 {STATE_WAIT:g} s 内未置 1），目标 {lane['target']}",
+                return ("setpoint", f"{where}: setpoint not acknowledged (bit12 did not set to 1 within {STATE_WAIT:g} s), target {lane['target']}",
                         [segment["slave"]])
             if lane["phase"] == "ack":
                 return None
@@ -1792,7 +1798,7 @@ class Runtime:
                     lane["window_since"] = None
                 spread = max(h[1] for h in history) - min(h[1] for h in history)
                 # Stable = settled (2026-10-22 release review): over the same S seconds every frame's |SpdActual|
-                # must also be ≤ the job's --stop-speed-window, or an axis still passing through a wide window
+                # must also be <= the job's --stop-speed-window, or an axis still passing through a wide window
                 # would count as arrived and a preserve job would report stopped while it moves.
                 speeds = [h[2] for h in history]
                 fastest = None if any(s is None for s in speeds) else max(abs(s) for s in speeds)
@@ -1804,8 +1810,8 @@ class Runtime:
                     lane["arrived_at"] = now
                     lane["phase"] = "dwell"
             if lane["phase"] == "moving" and elapsed > job["timeout"]:
-                return ("timeout", f"{where} {job['timeout']} s 内未到位：位置 {segment['position']}，"
-                                   f"目标 {lane['target']}", [segment["slave"]])
+                return ("timeout", f"{where} did not arrive within {job['timeout']} s: position {segment['position']}, "
+                                   f"target {lane['target']}", [segment["slave"]])
             return None
         if lane["phase"] == "dwell" and now - lane["arrived_at"] >= segment["dwell_s"]:
             segment["dwell_actual_s"] = now - lane["arrived_at"]
@@ -1838,7 +1844,7 @@ class Runtime:
                 run["run_s"] = t
                 if lane["cursor"] + 1 >= len(lane["items"]) and job.get("after") == "preserve":
                     run.update(result="ok", left_running=True, end_position=snap.get("Pos"),
-                               note="--after preserve：最后一段到时不 Halt，保持速度；位置限位随作业结束失效")
+                               note="--after preserve: last segment keeps speed without Halt; position limit supervision ends with the job")
                     self.advance_lane(job, lane, now)
                     return None
                 axis.halt()
@@ -1853,7 +1859,7 @@ class Runtime:
                 return None
             run.update(stop=result, end_position=snap.get("Pos"))
             if not result["stopped"]:
-                return ("stop-timeout", f"从站 {run['slave']} Halt 后 {job['stop']['timeout']:g} s 内未确认静止",
+                return ("stop-timeout", f"Slave {run['slave']} did not confirm standstill within {job['stop']['timeout']:g} s after Halt",
                         [run["slave"]])
             run["result"] = "ok"
             if lane["cursor"] + 1 >= len(lane["items"]):
@@ -1881,7 +1887,7 @@ class Runtime:
             run["run_s"] = t
             if job["after"] == "preserve":
                 run.update(result="ok", left_running=True, end_position=axis.snapshot.get("Pos"),
-                           note="--after preserve：到时不发停止命令，运动保持")
+                           note="--after preserve: no stop command sent at timeout; motion preserved")
                 self.advance_lane(job, lane, now)
                 return None
             axis.halt()
@@ -1895,7 +1901,7 @@ class Runtime:
                 return None
             run.update(stop=result, end_position=axis.snapshot.get("Pos"))
             if not result["stopped"]:
-                return ("stop-timeout", f"从站 {run['slave']} Halt 后 {job['stop']['timeout']:g} s 内未确认静止",
+                return ("stop-timeout", f"Slave {run['slave']} did not confirm standstill within {job['stop']['timeout']:g} s after Halt",
                         [run["slave"]])
             run["result"] = "ok"
             self.advance_lane(job, lane, now)
@@ -1941,7 +1947,7 @@ class Runtime:
             if job["done"] or job["type"] == "observe" or not numbers & set(job["slaves"]):
                 continue
             if job["state"] == "running" or job["type"] == "cyclic-run":
-                self.fail_job(job, now, "cancelled", f"作业被 {reason} 中断", list(job["slaves"]))
+                self.fail_job(job, now, "cancelled", f"Job interrupted by {reason}", list(job["slaves"]))
                 job["cancel_reason"] = reason
             affected.append(job)
         return affected
@@ -1953,7 +1959,7 @@ class Runtime:
         if job["done"]:
             return {**(job["result"] or {}), "already_done": True}
         if job["type"] == "cyclic-run":
-            self.cyclic_release(job, now, "cancelled", f"作业被 {reason} 取消")
+            self.cyclic_release(job, now, "cancelled", f"Job cancelled by {reason}")
             job["cancel_reason"] = reason
             self.settle([job], min(STATE_WAIT + job["stop"]["timeout"] + 0.1, SYNC_LIMIT))
             if job["done"] and not job.get("saving"):
@@ -1962,20 +1968,20 @@ class Runtime:
                     "cancelled": True, "cancel_reason": reason, "halt_sent": None,
                     "disable_sent": job["disable_command"] is not None,
                     "disable_confirmed": job["disable_confirmed"], "stopped": None,
-                    "error": "已撤销周期样本；去使能/停稳确认或保存仍在进行"}
+                    "error": "Cyclic samples withdrawn; disable/standstill confirmation or recording save still in progress"}
         if job["type"] == "observe":
             self.finish_observe(job, now)
             job["result"].update(cancelled=True, cancel_reason=reason)
             return job["result"]
         if job["state"] == "running":
-            self.fail_job(job, now, "cancelled", f"作业被 {reason} 取消", list(job["slaves"]))
+            self.fail_job(job, now, "cancelled", f"Job cancelled by {reason}", list(job["slaves"]))
             job["cancel_reason"] = reason
         self.settle([job], min(job["stop"]["timeout"] + 0.5, SYNC_LIMIT))
         if job["done"] and not job.get("saving"):
             return job["result"]
         return {"ok": False, "pending": True, "job_id": job["id"], "cancelled": True, "cancel_reason": reason,
                 "halt_sent": any(halt_on_wire(h["time"]) for h in job["halts"]),
-                "error": "已发 Halt，停稳确认仍在进行；用 job-result 查询"}
+                "error": "Halt sent; standstill confirmation still in progress; query with job-result"}
 
     def settle(self, jobs, limit):
         self.pump_while(lambda: any(not job["done"] for job in jobs), limit)
@@ -2037,7 +2043,7 @@ class Runtime:
         if job["stops"]:
             result["stopped_job"] = all_stopped(job["stops"])
         if result.get("stopped_segment") is False and result.get("stopped_job"):
-            result["stop_note"] = "段内 Halt 后首次停稳确认未通过；作业级 Halt 后复查通过，顶层 stopped 仍按首次结果为 false"
+            result["stop_note"] = "Initial standstill confirmation after segment Halt failed; job-level Halt recheck passed, so top-level stopped remains false per initial result"
         if left_running:
             result["left_running"] = True
         if not ok:
@@ -2076,7 +2082,7 @@ class Runtime:
                           distance=final_error)
         elif job["type"] == "queue":
             result["order"] = job["order"]
-            result["note"] = "逐轴顺序：前一轴到位并稳定、停留结束后才下发下一轴目标"
+            result["note"] = "Sequential per-axis order: next slave target is issued only after previous slave arrives, stabilizes, and completes dwell"
         elif job["type"] == "multi-move":
             result.update(self.lane_timing(job), synchronized=False, note=NOT_SYNCHRONIZED)
         elif job["type"] == "velocity-run":
@@ -2101,12 +2107,12 @@ class Runtime:
                 write_csv(record["path"], record["rows"])
                 summary = {"ok": True, "output": str(record["path"]), "sources": record["sources"],
                            "slaves": record["slaves"], **rate_summary(record["rows"], record["interval"]),
-                           "time_basis": "每行一个 EtherCAT 帧：host_time_s/wall_time_s 为主机收到该帧的时刻"}
+                           "time_basis": "One EtherCAT frame per row: host_time_s/wall_time_s is when the host received that frame"}
             except Exception as exc:
                 summary = {"ok": False, "output": str(record["path"]), "error": f"{type(exc).__name__}: {exc}"}
                 if job["type"] == "cyclic-run":
                     job["ok"] = job["result"]["ok"] = False
-                    job["result"]["error"] = (job["result"].get("error", "") + "; 录制保存失败: " + summary["error"]).strip("; ")
+                    job["result"]["error"] = (job["result"].get("error", "") + "; recording save failed: " + summary["error"]).strip("; ")
             job["result"]["recording"] = summary
             job["saving"] = False
 
@@ -2144,7 +2150,7 @@ class Runtime:
     def job_result(self, job_id):
         job = self.jobs.get(job_id)
         if job is None:
-            raise ValueError(f"未知作业: {job_id}")
+            raise ValueError(f"Unknown job: {job_id}")
         if job["done"] and not job.get("saving"):
             return job["result"]
         now = time.perf_counter()
@@ -2178,13 +2184,13 @@ class Runtime:
                 "outputs": {f"0x{k:04X}": axis.outputs.get(k) for k in OUTPUT_KEYS}}
 
     def start_observe(self, payload):
-        seconds = finite(payload.get("seconds"), "观察时长", optional=True)
+        seconds = finite(payload.get("seconds"), "observe duration", optional=True)
         if seconds is None or seconds <= 0:
-            raise ValueError("观察时长必须大于 0")
+            raise ValueError("Observe duration must be greater than 0")
         observed = payload.get("slaves") or [axis.number for axis in self.axes]
         observed = [self.axis(number).number for number in observed]
         if len(set(observed)) != len(observed):
-            raise ValueError("--slaves 不能重复")
+            raise ValueError("--slaves cannot contain duplicates")
         now = time.perf_counter()
         self.job_counter += 1
         stats = {}
@@ -2323,16 +2329,17 @@ class Runtime:
                     "max_cycle_interval_ms": 1000 * max(r["cycle_interval_s"] for r in rows),
                     "completion_action": "stop" if cap["stop"] else "preserve_motion",
                     "halt_sent": any(halt_on_wire(h["time"]) for h in halts), "halts": halts,
-                    "time_basis": "每行一个 EtherCAT 帧：host_time_s/wall_time_s 为主机收到该帧的时刻，"
-                                  "同行各从站数据来自同一帧；free-run 下各从站内部采样不同步",
+                    "time_basis": "One EtherCAT frame per row: host_time_s/wall_time_s is when the host received that frame; "
+                                  "all slaves in the same row come from the same frame (internal slave sampling is unsynchronized in free-run)",
                     "slaves": summaries,
                 }
                 if cap["stop"]:
                     unconfirmed = [s["slave"] for s in summaries if not s["stopped"]]
                     result.update(stopped=not unconfirmed, stop_criteria=cap["stop_criteria"])
                     if unconfirmed or not result["halt_sent"]:
-                        result.update(ok=False, error=f"采集完成；Halt 后从站 {'、'.join(map(str, unconfirmed))} "
-                                                      "未确认停稳" if unconfirmed else "采集完成；Halt 未确认送出")
+                        result.update(ok=False, error=f"Capture completed; slave(s) {', '.join(map(str, unconfirmed))} "
+                                                      "did not confirm standstill after Halt" if unconfirmed
+                                                      else "Capture completed; Halt transmission was not confirmed")
                 if len(summaries) == 1:
                     # One captured slave keeps the flat summary fields older clients read.
                     result.update({k: v for k, v in summaries[0].items()
@@ -2348,7 +2355,7 @@ class Runtime:
     # ---- command interface ----
     def param_roundtrip(self, axis, payload):
         if axis.enabled:
-            raise ValueError(f"从站 {axis.number} 处于使能状态；先失能（disable）再做参数往返")
+            raise ValueError(f"Slave {axis.number} is enabled; disable it before running param-roundtrip")
         self.ensure_idle([axis.number])
 
         def read(ref):
@@ -2381,7 +2388,7 @@ class Runtime:
         if payload.get("interface"):
             from zeroerr_ethercat import normalize_interface
             if normalize_interface(payload["interface"]) != self.connection.interface:
-                raise ValueError("请求网卡与服务连接网卡不同")
+                raise ValueError("Requested interface differs from the service interface")
         axis = self.axis(payload["slave"]) if payload.get("slave") is not None else None
         if action == "ping":
             return {"ok": True, "service": "zeroerr-ethercat"}
@@ -2394,13 +2401,13 @@ class Runtime:
         if action == "job-cancel":
             job = self.jobs.get(payload.get("job_id"))
             if job is None:
-                raise ValueError(f"未知作业: {payload.get('job_id')}")
+                raise ValueError(f"Unknown job: {payload.get('job_id')}")
             return self.cancel_job(job, payload.get("reason") or "job-cancel")
         if action in SLAVE_ACTIONS and axis is None:
-            raise ValueError(f"{action} 需要 --slave（1～{len(self.axes)}）")
+            raise ValueError(f"{action} requires --slave (1..{len(self.axes)})")
         active = self.active_cyclic()
         if active and action not in QUERY_ACTIONS + SAFETY_ACTIONS:
-            raise ValueError("周期样本作业运行中，仅接受快照查询与停止/去使能/取消；不插入 SDO 或新运动")
+            raise ValueError("Cyclic sample job is running; only snapshot queries and stop/disable/cancel are accepted (no SDO or new motion)")
         if action == "cyclic-run":
             return self.start_cyclic(axis, payload)
         if action == "state":
@@ -2410,22 +2417,22 @@ class Runtime:
                     try:
                         rows.extend(self.connection.read(axis.number, [ref]))
                     except Exception as exc:
-                        raise RuntimeError(f"从站 {axis.number} 读取 {ref} 失败：{type(exc).__name__}: {exc}") from exc
+                        raise RuntimeError(f"Failed to read {ref} on slave {axis.number}: {type(exc).__name__}: {exc}") from exc
                     self.cycle()
                 return {"ok": True, "slave": axis.number, "rows": rows}
             rows = []
             for item in payload["items"]:
                 ref, sep, value = item.partition("=")
                 if not sep:
-                    raise ValueError("写入格式: 对象=值")
+                    raise ValueError("Write format: object=value")
                 obj = resolve(ref)
                 if obj["index"] in axis.outputs:
-                    raise ValueError("此对象由周期 PDO 管理，请使用 motion/stop/disable")
+                    raise ValueError("This object is managed by cyclic PDO; use motion/stop/disable")
                 before = axis.read_value(ref)
                 axis.write_value(ref, value)
                 after = axis.read_value(ref)
                 if encode(after, obj) != encode(value, obj):
-                    raise RuntimeError(f"读回不同: {ref}={after}")
+                    raise RuntimeError(f"Readback mismatch: {ref}={after}")
                 rows.append({"ref": ref, "before": before, "after": after})
                 self.cycle()
             return {"ok": True, "slave": axis.number, "rows": rows}
@@ -2435,10 +2442,10 @@ class Runtime:
             self.ensure_idle([axis.number])
             mode = payload["mode"]
             if mode not in ("velocity", "position", "current"):
-                raise ValueError(f"未知模式: {mode}")
+                raise ValueError(f"Unknown mode: {mode}")
             timed = self.timed_settings(payload)  # validated before the drive is touched
             if payload.get("record_output"):
-                raise ValueError("motion 不支持 --record-output；用 capture 或作业命令记录")
+                raise ValueError("motion does not support --record-output; use capture or a job command to record")
             acknowledged = None
             if mode == "position":
                 self.check_stale_target(axis, 0)  # no arrival window here: any old target under Halt is refused
@@ -2451,14 +2458,14 @@ class Runtime:
             elif mode == "position":
                 axis.write_value("ProfileVelocity", payload["speed"])
                 self.enable(axis, 1)
-                self.wait_feedback([axis], f"从站 {axis.number} PDO 反馈")
+                self.wait_feedback([axis], f"Slave {axis.number} PDO feedback")
                 # This drive implements absolute PP; relative requests become absolute targets.
                 target = position_target(axis.snapshot["Pos"], payload["target"], payload.get("relative"))
                 encode(target, resolve("TargetPosition"))
                 sent, acknowledged = self.pp_trigger(axis, target)
             else:
                 if axis.rated_ma <= 0 or not math.isfinite(payload["ma"]):
-                    raise ValueError("额定电流必须为正，目标电流必须为有限数")
+                    raise ValueError("RatedCurrent must be positive and target current must be finite")
                 target = round(payload["ma"] * 1000 / axis.rated_ma)
                 encode(target, resolve("TargetTorque"))
                 self.enable(axis, 4)
@@ -2469,7 +2476,7 @@ class Runtime:
                 job = self.make_job("motion", [axis.number], [self.new_lane("timed", [
                     {"slave": axis.number, "round": 1, "index": 1}])], 1, timed["stop"],
                     seconds=timed["seconds"], after=timed["after"], mode=mode, command=sent)
-                self.wait_feedback([axis], f"从站 {axis.number} PDO 反馈")
+                self.wait_feedback([axis], f"Slave {axis.number} PDO feedback")
                 self.begin_job(job, time.perf_counter())
                 self.jobs[job["id"]] = job
             self.pump_for(0.02)
@@ -2481,8 +2488,8 @@ class Runtime:
                               completion_action=timed["after"])
             else:
                 result.update(completion_action="preserve", left_running=True,
-                              note="--after preserve 且未给 --seconds：下发后立即返回，运动保持；"
-                                   "需另行 stop / stop-all 停止")
+                              note="--after preserve without --seconds: returned immediately after issuing with motion kept; "
+                                   "run stop / stop-all separately to stop")
             return result
         if action in POSITION_JOBS:
             if action == "move-wait":
@@ -2494,10 +2501,10 @@ class Runtime:
             else:
                 lanes = payload.get("lanes") or []
                 if not lanes:
-                    raise ValueError(f"{action} 需要 --lane 或 --slaves 加 --point")
+                    raise ValueError(f"{action} requires --lane, or --slaves with --point")
                 lanes_spec, rounds = [(lane["slave"], lane["points"]) for lane in lanes], payload.get("rounds", 1)
                 if action == "multi-move" and not payload.get("total_timeout"):
-                    raise ValueError("multi-move 需要 --total-timeout（整体最长时间）")
+                    raise ValueError("multi-move requires --total-timeout (overall maximum duration)")
             job = self.position_job(action, lanes_spec, payload, rounds, serial=action != "multi-move")
             axes = [self.axes[n - 1] for n in job["slaves"]]  # validated before any drive is touched
             for each in axes:
@@ -2506,7 +2513,7 @@ class Runtime:
             job["profile"] = {each.number: self.read_profile(each) for each in axes}  # what the drives will use
             for each in axes:
                 self.enable(each, 1)
-            self.wait_feedback(axes, "作业从站 PDO 反馈")
+            self.wait_feedback(axes, "Job slave PDO feedback")
             self.begin_job(job, time.perf_counter())
             self.jobs[job["id"]] = job
             self.pump_for(0.02)
@@ -2521,7 +2528,7 @@ class Runtime:
             self.write_profile(axis, payload)
             job["profile"] = {axis.number: self.read_profile(axis)}
             self.enable(axis, 3)
-            self.wait_feedback([axis], f"从站 {axis.number} PDO 反馈")
+            self.wait_feedback([axis], f"Slave {axis.number} PDO feedback")
             self.begin_job(job, time.perf_counter())
             self.jobs[job["id"]] = job
             self.pump_for(0.02)
@@ -2542,12 +2549,12 @@ class Runtime:
                 value = axis.read_value("StoreParameters")
                 if value == 2:
                     return {"ok": True, "slave": axis.number, "command": "save", "value": value, "saved": True}
-            raise TimeoutError(f"保存状态未到 2，当前 {value}")
+            raise TimeoutError(f"StoreParameters status did not reach 2; current {value}")
         if action in ("stop", "stop-all"):
             try:
                 stop_settings(payload)  # refused before any Halt: say so, the axes keep doing what they did
             except ValueError as exc:
-                raise ValueError(f"{exc}；{NO_HALT_NOTE}") from exc
+                raise ValueError(f"{exc}; {NO_HALT_NOTE}") from exc
         if action == "stop":
             entries, cancelled = self.stop_axes([axis], payload, action)
             entry = entries[0][1]
@@ -2558,13 +2565,13 @@ class Runtime:
                       "confirmed": confirmed, "cancelled_jobs": cancelled}
             if "disable_sent" in entry:
                 if not result["ok"]:
-                    result["error"] = "周期目标已撤销；去使能或停稳未完整确认"
+                    result["error"] = "Cyclic targets withdrawn; disable or standstill confirmation incomplete"
             elif entry["stopped"] is False:
-                result["error"] = f"Halt 已发送，从站 {axis.number} 未确认静止"
+                result["error"] = f"Halt sent, but slave {axis.number} did not confirm standstill"
             elif entry["stopped"] is None:
-                result["error"] = "Halt 已发送；未给 --stop-window 与 --stop-speed-window，未做停稳确认"
+                result["error"] = "Halt sent; --stop-window and --stop-speed-window were not provided, so standstill was not confirmed"
             elif not entry["halt_sent"]:
-                result["error"] = "Halt 未确认送出"
+                result["error"] = "Halt transmission was not confirmed"
             return result
         if action == "stop-all":
             entries, cancelled = self.stop_axes(self.axes, payload, action)
@@ -2577,11 +2584,11 @@ class Runtime:
                       "confirmed": not unconfirmed and not unchecked, "stopped": all_stopped(slaves),
                       "slaves": slaves, "cancelled_jobs": cancelled}
             if not result["ok"] and any("disable_sent" in s for s in slaves):
-                result["error"] = "停止收尾未完整确认；请核对各从站的去使能与停稳字段"
+                result["error"] = "Stop cleanup not fully confirmed; check per-slave disable and standstill fields"
             elif unconfirmed:
-                result["error"] = f"Halt 已发送，从站 {'、'.join(map(str, unconfirmed))} 未确认静止"
+                result["error"] = f"Halt sent, but slave(s) {', '.join(map(str, unconfirmed))} did not confirm standstill"
             elif unchecked:
-                result["error"] = "Halt 已发送；未给 --stop-window 与 --stop-speed-window，未做停稳确认"
+                result["error"] = "Halt sent; --stop-window and --stop-speed-window were not provided, so standstill was not confirmed"
             return result
         if action in ("disable", "disable-all"):
             targets = [axis] if action == "disable" else self.axes
@@ -2592,7 +2599,7 @@ class Runtime:
             try:
                 self.disable_drives(targets)
             except TimeoutError as exc:
-                error = f"去使能未确认：{exc}"
+                error = f"Disable not confirmed: {exc}"
             self.settle(jobs, 8)
             result = self.disabled_result(targets, jobs, marks, error)
             if action == "disable":
@@ -2602,7 +2609,7 @@ class Runtime:
             reset_timeout = payload.get("reset_timeout")
             reset_timeout = RESET_TIMEOUT if reset_timeout is None else finite(reset_timeout, "--reset-timeout")
             if not 0 < reset_timeout <= SYNC_LIMIT:
-                raise ValueError(f"--reset-timeout 须在 (0, {SYNC_LIMIT:g}] s 内")
+                raise ValueError(f"--reset-timeout must be within (0, {SYNC_LIMIT:g}] s")
             jobs = self.cancel_jobs([axis], action)
             self.flush_halts(jobs)
             word, code = axis.snapshot.get("Statusword"), axis.snapshot.get("ErrorCode")
@@ -2628,9 +2635,9 @@ class Runtime:
                       "fault_after": None if after is None else bool(after & 8), "error_code_after": hexed(code_after),
                       "fault_cleared": cleared}
             if cleared is False:
-                result["error"] = "故障仍存在：按 error_code_after 中的 0x603F 故障码查官方手册处理"
+                result["error"] = "Fault still present: inspect 0x603F in error_code_after against the official manual"
             elif cleared is None:
-                result["error"] = "无有效 PDO 反馈，无法确认故障是否清除"
+                result["error"] = "No valid PDO feedback; cannot confirm whether fault cleared"
             return result
         if action == "close":
             jobs = self.cancel_jobs(self.axes, action)
@@ -2640,7 +2647,7 @@ class Runtime:
             try:
                 self.disable_drives(self.axes)
             except TimeoutError as exc:
-                error = f"失能未全部确认；服务仍关闭并撤销全部目标：{exc}"
+                error = f"Disable not confirmed for all slaves; service still closing and withdrawing all targets: {exc}"
             self.settle([j for j in jobs if j["type"] == "cyclic-run"], SYNC_LIMIT)
             self.running = False
             result = self.disabled_result(self.axes, jobs, marks, error)
@@ -2649,22 +2656,22 @@ class Runtime:
             return result
         if action == "capture":
             if self.capture:
-                raise RuntimeError("已有采集运行")
-            seconds = finite(payload.get("seconds"), "采集时长", optional=True)
-            interval_ms = finite(payload.get("interval_ms") or 0, "采集间隔")
+                raise RuntimeError("A capture is already running")
+            seconds = finite(payload.get("seconds"), "capture duration", optional=True)
+            interval_ms = finite(payload.get("interval_ms") or 0, "capture interval")
             if seconds is None or seconds <= 0:
-                raise ValueError("采集时长必须大于 0")
+                raise ValueError("Capture duration must be greater than 0")
             if interval_ms < 0:
-                raise ValueError("采集间隔不能为负")
+                raise ValueError("Capture interval cannot be negative")
             after = finish_action(payload)
             criteria = stop_settings(payload)
             if after == "stop" and criteria["window"] is None:
-                raise ValueError("capture --after stop 需要 --stop-window 与 --stop-speed-window"
-                                 "（Halt 后逐台确认停稳的位置窗口 count 与速度阈值 count/s）")
+                raise ValueError("capture --after stop requires --stop-window and --stop-speed-window "
+                                 "(position window in count and speed threshold in count/s for per-slave standstill confirmation after Halt)")
             slaves = payload.get("slaves") or ([axis.number] if axis else [a.number for a in self.axes])
             slaves = [self.axis(number).number for number in slaves]
             if len(set(slaves)) != len(slaves):
-                raise ValueError("--slaves 不能重复")
+                raise ValueError("--slaves cannot contain duplicates")
             path = prepare_output(payload.get("output"), "capture ")  # checked here, never inside the cycle
             now = time.perf_counter()
             capture_id = str(time.time_ns())
@@ -2673,14 +2680,14 @@ class Runtime:
                             "stop": after == "stop", "stop_criteria": criteria, "state": "recording",
                             "halts": [], "checks": {}}
             return {"ok": True, "capture_id": capture_id, "slaves": slaves, "completion_action": after}
-        raise ValueError(f"未知命令: {action}")
+        raise ValueError(f"Unknown command: {action}")
 
     def shutdown(self):
         """Service exit: Halt whatever still moves (best effort), withdraw every target, flush a capture, leave OP."""
         cyclic = self.active_cyclic()
         if cyclic:
             try:
-                self.cyclic_release(cyclic, time.perf_counter(), "cancelled", "owner 退出，撤销周期目标")
+                self.cyclic_release(cyclic, time.perf_counter(), "cancelled", "Owner exiting; withdrawing cyclic targets")
                 self.settle([cyclic], STATE_WAIT + cyclic["stop"]["timeout"] + 0.1)
             except BaseException:
                 pass
@@ -2751,36 +2758,36 @@ class Client:
                 result["interrupted"] = True
                 raise Interrupted(result)
             return result
-        cause = cause or f"作业中断（{reason}）"
+        cause = cause or f"Job interrupted ({reason})"
         if "halt_sent" not in reply and not reply.get("read_only"):
             return report(self.mark({
                 "ok": False, "job_id": job_id, "cancelled": None, "cancel_reason": reason,
                 "cancel_delivered": None if reply.get("transport_error") else True,
                 "halt_sent": None, "stopped": None, "cancel_reply": reply,
-                "error": f"{cause}；取消请求未获有效确认（{reply.get('error') or '服务未应答'}）：Halt 是否发出未知，"
-                         "立即 stop/stop-all 并用 status 核对"}))
+                "error": f"{cause}; cancel request did not receive valid confirmation ({reply.get('error') or 'no reply from service'}): "
+                         "unknown whether Halt was sent; run stop/stop-all immediately and check with status"}))
         result = dict(reply)
         result.update(ok=False, cancelled=reply.get("cancelled"), cancel_reason=reason, cancel_delivered=True)
         halt, stopped = reply.get("halt_sent"), reply.get("stopped")
-        cancel_note = "已取消作业，" if reply.get("cancelled") is True else ""
+        cancel_note = "job cancelled, " if reply.get("cancelled") is True else ""
         if reply.get("read_only"):
-            status = "只读作业已结束"
+            status = "read-only job finished"
         elif "disable_sent" in reply:
-            status = (f"周期目标已撤销；去使能命令发送={reply.get('disable_sent')}，"
-                      f"去使能确认={reply.get('disable_confirmed')}，停稳确认={stopped}")
+            status = (f"cyclic targets withdrawn; disable_sent={reply.get('disable_sent')}, "
+                      f"disable_confirmed={reply.get('disable_confirmed')}, stopped={stopped}")
         elif halt is not True:
-            status = "取消请求已送达，但 Halt 未确认送出：立即 stop/stop-all 并用 status 核对"
+            status = "cancel request delivered, but Halt transmission was not confirmed: run stop/stop-all immediately and check with status"
         elif reply.get("pending"):
-            status = "已发 Halt，停稳确认未在等待时间内完成：用 job-result / status 核对"
+            status = "Halt sent; standstill confirmation did not finish within the wait time: check with job-result / status"
         elif stopped is True:
-            status = f"{cancel_note}已发 Halt，已确认停稳"
+            status = f"{cancel_note}Halt sent and standstill confirmed"
         elif stopped is False:
-            status = f"{cancel_note}已发 Halt，但未确认停稳：用 status 核对"
+            status = f"{cancel_note}Halt sent, but standstill was not confirmed: check with status"
         else:
-            status = f"{cancel_note}已发 Halt，未做停稳确认：用 status 核对"
+            status = f"{cancel_note}Halt sent, standstill not checked: check with status"
         if reply.get("error"):
             result["job_error"] = reply["error"]  # the service's own words stay in the result
-        result["error"] = f"{cause}；{status}"
+        result["error"] = f"{cause}; {status}"
         return report(result)
 
     def settle_cancel(self, job_id, reply):
@@ -2828,8 +2835,8 @@ class Client:
         result = self.mark({
             "ok": False, "cancelled": None, "cancel_reason": reason, "stops": stops,
             **stop_attempt_status(stops),
-            "error": f"{cause}；启动请求可能已被受理，已尝试向涉及的从站发送停止请求；"
-                     "发送和停稳状态见 stops，用 status 核对"})
+            "error": f"{cause}; start request may have been accepted; attempted to send stop requests to the involved "
+                     "slaves; see stops for send/standstill status and verify with status"})
         if any(stop.get("interrupted") for stop in stops):
             result["interrupted"] = True
             raise Interrupted(result)
@@ -2842,10 +2849,10 @@ class Client:
         request reaches the service."""
         if fields.get("stop_speed_window") is None:
             if fields.get("stop_window") is not None:
-                raise ValueError(f"{STOP_SPEED_REQUIRED}；{NO_HALT_NOTE}" if action in ("stop", "stop-all")
+                raise ValueError(f"{STOP_SPEED_REQUIRED}; {NO_HALT_NOTE}" if action in ("stop", "stop-all")
                                  else STOP_SPEED_REQUIRED)
             if action in POSITION_JOBS:
-                raise ValueError(f"{STOP_SPEED_REQUIRED}；{STOP_SPEED_DEFAULT_HINT}")
+                raise ValueError(f"{STOP_SPEED_REQUIRED}; {STOP_SPEED_DEFAULT_HINT}")
         check_motion_speed_threshold(action, fields)
 
     def mark(self, result):
@@ -2865,9 +2872,9 @@ class Client:
             cyclic_settings(fields)
         elif action == "observe":
             if after is not None:
-                raise ValueError("observe 是只读作业，after 须为 None")
+                raise ValueError("observe is a read-only job; after must be None")
         elif after not in ("stop", "preserve"):
-            raise ValueError(f"after 必须明确给出 'stop' 或 'preserve'，收到 {after!r}")
+            raise ValueError(f"after must be explicitly 'stop' or 'preserve', got {after!r}")
         else:
             fields["after"] = after
             self.check_stop_speed(action, fields)
@@ -2875,7 +2882,7 @@ class Client:
         try:
             started = self.call(action, **fields)
             if started.get("transport_error") and action in MOTION_ACTIONS:
-                return self.abort_start(fields, "启动请求失败", started["error"], action)
+                return self.abort_start(fields, "start request failed", started["error"], action)
             if not started.get("ok") or "job_id" not in started:
                 return started
             job_id = started["job_id"]
@@ -2885,20 +2892,20 @@ class Client:
                 try:
                     result = request(self.port, payload)
                 except Exception as exc:
-                    return self.cancel(job_id, "轮询失败", f"作业结果轮询失败（{type(exc).__name__}: {exc}）")
+                    return self.cancel(job_id, "poll failed", f"Job result polling failed ({type(exc).__name__}: {exc})")
                 if not result.get("pending"):
                     self.log.append({"wall_time_s": time.time(), "request": payload, "response": result})
                     return result
                 time.sleep(0.2)
-            return self.cancel(job_id, "客户端等待超时", "作业结果未在时限内返回")
+            return self.cancel(job_id, "client wait timeout", "Job result did not return within the time limit")
         except Interrupted:
             raise  # cancellation already attempted; preserve its evidence without sending twice
         except BaseException as exc:
-            reason = "Ctrl+C" if isinstance(exc, KeyboardInterrupt) else f"客户端异常 {type(exc).__name__}"
+            reason = "Ctrl+C" if isinstance(exc, KeyboardInterrupt) else f"client exception {type(exc).__name__}"
             if job_id is not None:
-                result = self.cancel(job_id, reason, f"作业被中断（{reason}）")
+                result = self.cancel(job_id, reason, f"Job interrupted ({reason})")
             elif action in MOTION_ACTIONS:
-                result = self.abort_start(fields, reason, f"作业被中断（{reason}）", action)
+                result = self.abort_start(fields, reason, f"Job interrupted ({reason})", action)
             else:
                 result = None
             if isinstance(exc, KeyboardInterrupt) and result is not None:
@@ -2957,8 +2964,9 @@ def make_server(port, requests):
                         entry["abandoned"] = True
                 if entry["abandoned"]:
                     response = {"ok": False, "abandoned": True,
-                                "error": f"通讯线程 {REQUEST_WAIT_S:g} s 内未处理完该请求，请求已作废：运动类请求不会再执行，"
-                                         "已开始的作业会被取消并 Halt；停止/失能类请求仍会执行。用 status 核对"}
+                                "error": f"Communication thread did not finish handling this request within {REQUEST_WAIT_S:g} s; "
+                                         "request abandoned: motion requests will not execute, started jobs will be cancelled with Halt, "
+                                         "while stop/disable requests still run. Check with status"}
                 else:
                     response = entry["response"]
                 data = json.dumps(response, ensure_ascii=False).encode()
@@ -2990,13 +2998,13 @@ def withdraw_abandoned(runtime, payload, response):
               "halted": []}
     job = runtime.jobs.get(response.get("job_id")) if isinstance(response, dict) else None
     if job is not None and not job["done"] and job["type"] != "observe":
-        runtime.cancel_jobs([runtime.axes[n - 1] for n in job["slaves"]], "请求超时作废（客户端已放弃等待）")
-        job["error"] = ("请求超时作废（客户端已放弃等待），周期目标已撤销" if job["type"] == "cyclic-run"
-                        else "请求超时作废（客户端已放弃等待），作业已取消并 Halt")
+        runtime.cancel_jobs([runtime.axes[n - 1] for n in job["slaves"]], "request timed out and abandoned (client stopped waiting)")
+        job["error"] = ("Request timed out and abandoned (client stopped waiting); cyclic targets withdrawn" if job["type"] == "cyclic-run"
+                        else "Request timed out and abandoned (client stopped waiting); job cancelled and Halted")
         record["cancelled_job"] = job["id"]
     elif action == "motion" and isinstance(response, dict) and response.get("ok"):
         axis = runtime.axes[response["slave"] - 1]
-        runtime.cancel_jobs([axis], "请求超时作废（客户端已放弃等待）")
+        runtime.cancel_jobs([axis], "request timed out and abandoned (client stopped waiting)")
         axis.halt()
         record["halted"].append(axis.number)
     runtime.abandoned.append(record)
@@ -3015,7 +3023,7 @@ def run_loop(runtime, requests):
             action = payload.get("action")
             if is_abandoned(entry) and action not in SAFETY_ACTIONS + QUERY_ACTIONS:
                 runtime.abandoned.append({"action": action, **runtime.stamp(time.perf_counter()), "handled": False})
-                entry["response"] = {"ok": False, "abandoned": True, "error": "请求已作废（客户端已放弃等待），未执行"}
+                entry["response"] = {"ok": False, "abandoned": True, "error": "Request abandoned (client stopped waiting); not executed"}
                 done.set()
                 continue
             interrupt = None

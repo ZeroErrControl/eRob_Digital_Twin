@@ -99,7 +99,7 @@ class CrtScopeTests(unittest.TestCase):
         crt, body = self.crt(), Mock()
         crt._dup2.side_effect = [-1, 0]
         with patch.object(ecan_bus, "_sdk_crt", return_value=crt):
-            with self.assertRaisesRegex(RuntimeError, "未打开设备"):
+            with self.assertRaisesRegex(RuntimeError, "device not opened"):
                 with ecan_bus.sdk_stdout_to_stderr():
                     body()
         body.assert_not_called()
@@ -110,7 +110,7 @@ class CrtScopeTests(unittest.TestCase):
         crt = self.crt()
         crt.fflush.side_effect = [0, -1]
         with patch.object(ecan_bus, "_sdk_crt", return_value=crt):
-            with self.assertRaisesRegex(RuntimeError, "刷新原生输出失败"):
+            with self.assertRaisesRegex(RuntimeError, "failed to flush native output"):
                 with ecan_bus.sdk_stdout_to_stderr():
                     pass
         self.assertEqual(crt._dup2.call_args_list[-1].args, (9, 1))
@@ -123,7 +123,7 @@ class CrtScopeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "InitCAN failed") as caught:
                 with ecan_bus.sdk_stdout_to_stderr():
                     raise ValueError("InitCAN failed")
-        self.assertIn("恢复原生 stdout 失败", str(caught.exception))
+        self.assertIn("failed to restore native stdout", str(caught.exception))
         self.assertIsInstance(caught.exception.__cause__, ValueError)
         crt._close.assert_called_once_with(9)
 

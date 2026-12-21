@@ -1,7 +1,5 @@
 # Worked Calibration Example: ZeroErr `eRob142-120 V4` (39 Bench Cases)
 
-**English** | **[简体中文](README_zh.md)**
-
 > **Actuator:** `eRob142-120 V4` (`N = 120`, exact kinematic ratio `Nkin = 121`, `PolePrs = 5`, standard `iC-MU FILT 5`)  
 > **Dataset:** 27 no-load cases ([data/noload/manifest.json](data/noload/manifest.json), `5.9 min`) + 12 gravity-loaded cases ([data/loaded_133nm/manifest.json](data/loaded_133nm/manifest.json), `TauG = 133.023 N·m` = `83.1%` rated, `6.5 min`) — **12.4 min total bench capture**  
 > **Workflow Reference:** [../CALIBRATION_WORKFLOW.md](../CALIBRATION_WORKFLOW.md)  

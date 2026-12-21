@@ -1,10 +1,8 @@
 # GCAN Windows USB-CAN Runtime Setup Guide
 
-**English** | **[简体中文](README_zh.md)**
-
 This public repository does not include third-party closed-source vendor binaries (`ECanVci64.dll`, `CHUSBDLL64.dll`, `ECanVci.dll`, `CHUSBDLL.dll`).
 
-You only need to install the GCAN driver and SDK runtime libraries separately if you are connecting to a physical module via **CANopen** using a **GCAN (广成科技) USB-CAN adapter** on **Windows**. The following workflows do **not** require GCAN runtime libraries:
+You only need to install the GCAN driver and SDK runtime libraries separately if you are connecting to a physical module via **CANopen** using a **GCAN USB-CAN adapter** on **Windows**. The following workflows do **not** require GCAN runtime libraries:
 
 - Offline single-joint digital twin simulation and six-axis Newton arm examples
 - EtherCAT communication (Windows uses Npcap; macOS uses native system BPF)
@@ -28,4 +26,4 @@ You only need to install the GCAN driver and SDK runtime libraries separately if
 
 ## Copyright & License Notice
 
-The GCAN driver and ECanVCI SDK runtime libraries are owned by GCAN (广成科技). Follow the terms on GCAN's official download page and software license; this public repository does not redistribute them.
+The GCAN driver and ECanVCI SDK runtime libraries are owned by GCAN. Follow the terms on GCAN's official download page and software license; this public repository does not redistribute them.

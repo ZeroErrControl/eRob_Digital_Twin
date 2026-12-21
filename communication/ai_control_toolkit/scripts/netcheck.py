@@ -1,15 +1,21 @@
-"""GCAN-212 直连检查（gateway-check）：只读判断本机有线网卡能否直接连上网关。
+"""GCAN-212 direct-link check (gateway-check): read-only check of whether a local
+wired NIC can reach the gateway directly.
 
-GCAN-212 是网口转 CAN 网关。电脑直连它时没有 DHCP，有线网口会自动得到 169.254.x.x
-（Windows APIPA / macOS 自分配地址）。网关预先配置为 169.254.212.10/16 时，任何电脑直连
-即与它同网段，无需改电脑设置；网关仍为出厂地址 192.168.1.10 时，电脑需要临时设置地址，
-只能由客户本人确认后执行，本模块只给出说明和命令示例，从不执行。
+GCAN-212 is an Ethernet-to-CAN gateway. When a computer connects directly without
+DHCP, the wired Ethernet port automatically obtains a 169.254.x.x link-local
+address (Windows APIPA / macOS self-assigned IP). When the gateway is preconfigured
+to 169.254.212.10/16, any directly attached host shares the subnet without changing
+host settings. When the gateway is still at its factory IP (192.168.1.10), the host
+needs a temporary static IP that must be confirmed and applied by the user; this
+module only outputs guidance and command examples and never modifies system settings.
 
-系统查询全部只读：Windows 用 Get-NetAdapter / Get-NetIPAddress，macOS 用
-networksetup -listallhardwareports 与 ifconfig。TCP 连通测试只在选中的有线网卡上建立连接后
-立即关闭，不发送任何数据；--no-connect 可跳过。
+All OS queries are read-only: Windows uses Get-NetAdapter / Get-NetIPAddress, and
+macOS uses networksetup -listallhardwareports and ifconfig. The TCP connectivity
+check opens a socket bound to the selected wired NIC and closes it immediately
+without sending any payload; --no-connect skips it.
 
-公开函数 resolve_binding(gateway_ip) 供 canopen 的 --local-address auto 调用，签名保持不变。
+The public helper resolve_binding(gateway_ip) is called by CANopen's
+--local-address auto option and preserves its signature.
 """
 from __future__ import annotations
 
@@ -29,14 +35,14 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PORT = 4001  # 广成 GCAN-212 手册出厂值：CAN1 端口 4001（CAN2 为 4002），见 references/gcan212.md
-PLANNED_GATEWAY = "169.254.212.10"  # 项目约定的网关预配置地址（掩码 255.255.0.0）；以网关实际配置为准
-FACTORY_GATEWAY = "192.168.1.10"  # 广成 GCAN-212 手册出厂地址
-EXAMPLE_HOST_NUMBER = 20  # 2026-10-20 现场直连实测用过 192.168.1.20；仅作临时设置示例的主机号
+DEFAULT_PORT = 4001  # GCAN-212 factory default: CAN1 port 4001 (CAN2 is 4002), see references/gcan212.md
+PLANNED_GATEWAY = "169.254.212.10"  # Project preconfigured gateway IP (mask 255.255.0.0); verify actual gateway config
+FACTORY_GATEWAY = "192.168.1.10"  # GCAN-212 factory default IP
+EXAMPLE_HOST_NUMBER = 20  # 192.168.1.20 used in 2026-10-20 direct-link bench test; example host octet only
 LINK_LOCAL = ipaddress.IPv4Network("169.254.0.0/16")
 CONNECT_TIMEOUT = 3.0
 STATUSES = ("ready", "no_wired_link", "no_matching_address", "ambiguous", "unreachable")
-NO_CHANGES = "本工具只读查询，不会修改任何系统或网络设置；下列设置由客户本人确认后自行执行。"
+NO_CHANGES = "This tool is read-only and never modifies system or network settings; confirm and run any commands below manually."
 
 WINDOWS_QUERY = r"""
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -68,9 +74,9 @@ def _run(command, timeout=15):
         done = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
                               timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"查询超时（{timeout} s）：{command[0]}") from exc
+        raise RuntimeError(f"Query timed out ({timeout} s): {command[0]}") from exc
     except OSError as exc:
-        raise RuntimeError(f"无法运行 {command[0]}：{exc}") from exc
+        raise RuntimeError(f"Failed to run {command[0]}: {exc}") from exc
     return done.returncode, done.stdout or "", done.stderr or ""
 
 
@@ -79,7 +85,7 @@ def unicast(value):
     address = ipaddress.IPv4Address(str(value).strip())
     if (address.is_multicast or address.is_unspecified or address.is_loopback
             or int(address) == 0xFFFFFFFF):
-        raise ValueError(f"网关地址 {value} 不是可直连的单播 IPv4 地址")
+        raise ValueError(f"Gateway address {value} is not a directly reachable unicast IPv4 address")
     return address
 
 
@@ -90,11 +96,11 @@ def parse_gateway(value):
     if not sep:
         host, port = text, str(DEFAULT_PORT)
     if not port.isdecimal() or not 1 <= int(port) <= 65535:
-        raise ValueError(f"网关格式为 IPv4[:端口]，例如 {PLANNED_GATEWAY} 或 {FACTORY_GATEWAY}:4001")
+        raise ValueError(f"Gateway format must be IPv4[:port], e.g. {PLANNED_GATEWAY} or {FACTORY_GATEWAY}:4001")
     try:
         return unicast(host), int(port)
     except ipaddress.AddressValueError as exc:
-        raise ValueError(f"网关格式为 IPv4[:端口]，例如 {PLANNED_GATEWAY} 或 {FACTORY_GATEWAY}:4001") from exc
+        raise ValueError(f"Gateway format must be IPv4[:port], e.g. {PLANNED_GATEWAY} or {FACTORY_GATEWAY}:4001") from exc
 
 
 def prefix_from_netmask(text):
@@ -161,13 +167,13 @@ def windows_inventory():
                        "v1.0", "powershell.exe")
     code, out, err = _run([exe, "-NoProfile", "-NonInteractive", "-Command", WINDOWS_QUERY])
     if code:
-        raise RuntimeError((err or out).strip() or f"PowerShell 退出码 {code}")
+        raise RuntimeError((err or out).strip() or f"PowerShell exit code {code}")
     for line in reversed(out.splitlines()):
         try:
             return windows_interfaces(json.loads(line))
         except (json.JSONDecodeError, AttributeError):
             continue
-    raise RuntimeError("PowerShell 没有返回网卡清单")
+    raise RuntimeError("PowerShell did not return a network adapter list")
 
 
 def parse_hardware_ports(text):
@@ -234,10 +240,10 @@ def macos_interfaces(ports_text, ifconfig_text, nametoindex=None):
 def macos_inventory():
     code, ports, err = _run(["/usr/sbin/networksetup", "-listallhardwareports"], 10)
     if code:
-        raise RuntimeError(err.strip() or "无法列出网口（networksetup）")
+        raise RuntimeError(err.strip() or "Failed to list hardware ports (networksetup)")
     code, listing, err = _run(["/sbin/ifconfig"], 10)
     if code:
-        raise RuntimeError(err.strip() or "无法读取网口地址（ifconfig）")
+        raise RuntimeError(err.strip() or "Failed to read interface addresses (ifconfig)")
     return macos_interfaces(ports, listing)
 
 
@@ -247,7 +253,7 @@ def list_interfaces(platform_name=None):
         return windows_inventory()
     if platform_name == "darwin":
         return macos_inventory()
-    raise RuntimeError("此版本的网卡检查只支持 Windows 和 macOS")
+    raise RuntimeError("Network adapter checks in this version only support Windows and macOS")
 
 
 # ---------------------------------------------------------------- analysis
@@ -268,7 +274,7 @@ def analyze(gateway, interfaces):
     for row in interfaces:
         for entry in row["addresses"]:
             if ipaddress.IPv4Address(entry["address"]) == gateway:
-                warnings.append(f"网卡「{row['name']}」的地址 {gateway} 与网关相同，存在地址冲突，不选用")
+                warnings.append(f"Adapter '{row['name']}' has address {gateway}, which conflicts with the gateway; skipped")
                 continue
             kind = match_kind(entry["address"], entry["prefix"], gateway)
             if not kind:
@@ -285,35 +291,36 @@ def analyze(gateway, interfaces):
             elif not entry["usable"]:
                 pending.append({**item, "state": entry["state"]})
             elif row["index"] is None:
-                warnings.append(f"有线网卡「{row['name']}」读不到网卡序号，不能限定连接网卡，不选用")
+                warnings.append(f"Wired adapter '{row['name']}' has no interface index and cannot bind the socket; skipped")
             else:
                 matches.append(item)
     for item in others:
-        label = "Wi-Fi" if item["kind"] == "wifi" else "其他网卡"
-        warnings.append(f"{label}「{item['interface_name']}」{item['local_address']}/{item['prefix']} 也覆盖网关地址 "
-                        f"{gateway}：程序只选有线网卡并把连接限定在该网卡，不会经它连接；"
-                        "不限定网卡时系统可能把流量送往它，连到同地址的其他设备")
+        label = "Wi-Fi" if item["kind"] == "wifi" else "Other adapter"
+        warnings.append(f"{label} '{item['interface_name']}' ({item['local_address']}/{item['prefix']}) also covers "
+                        f"gateway {gateway}: only a wired adapter will be selected and bound; without interface "
+                        "binding the OS could route traffic to another device on that interface")
     result = {"wired_interfaces": [public_row(row) for row in wired], "wired_matches": matches,
               "pending_addresses": pending, "other_covering": others, "warnings": warnings}
     disabled = [row["name"] for row in wired if not row["enabled"]]
     if not linked:
-        message = "没有已连通的有线网卡：检查网线是否直连电脑有线网口与 GCAN-212、网关是否上电"
+        message = "No active wired Ethernet link: verify the Ethernet cable connects the host directly to GCAN-212 and the gateway is powered on"
         if disabled:
-            message += f"；有线网卡 {'、'.join(map(str, disabled))} 处于禁用/不存在状态"
+            message += f"; wired adapter(s) {', '.join(map(str, disabled))} are disabled or not present"
         if not wired:
-            message = "本机没有识别到有线网卡：笔记本可使用 USB/雷电有线网卡，接好后重新检查"
+            message = "No wired Ethernet adapter detected: on laptops, attach a USB/Thunderbolt Ethernet adapter and re-check"
         result.update(status="no_wired_link", message=message)
     elif len(matches) > 1:
-        result.update(status="ambiguous", message=f"有 {len(matches)} 个有线地址都与网关 {gateway} 同网段，"
-                      "不自动选择；断开不用的有线网卡，或从 wired_matches 中明确选择")
+        result.update(status="ambiguous",
+                      message=f"{len(matches)} wired addresses share a subnet with gateway {gateway}; "
+                              "will not auto-select. Disconnect unused wired adapters or pick one from wired_matches")
     elif matches:
-        result.update(status="ready", message="找到唯一与网关同网段的有线地址")
+        result.update(status="ready", message="Found a single wired address on the gateway subnet")
     else:
-        message = f"已连通的有线网卡上没有与网关 {gateway} 同网段的地址"
+        message = f"No address on any active wired adapter matches gateway {gateway}'s subnet"
         if pending:
-            message += "；有地址仍在分配中（非 Preferred），约 1 分钟后重新检查"
+            message += "; an address is still being assigned (not Preferred), retry in about 1 minute"
         if others:
-            message += "；Wi-Fi 或其他网卡覆盖该地址，但不会选用"
+            message += "; Wi-Fi or another non-wired adapter covers this address and will not be selected"
         result.update(status="no_matching_address", message=message)
     return result
 
@@ -322,20 +329,20 @@ def analyze(gateway, interfaces):
 def connect_hint(exc, platform_name):
     code = getattr(exc, "errno", None)
     if isinstance(exc, ConnectionRefusedError) or code in (errno.ECONNREFUSED, 10061):
-        return ("网关拒绝连接：核对端口（CAN1 出厂 4001、CAN2 出厂 4002）与 TCP Server 工作模式；"
-                "网关每通道只接受一个 TCP 连接，关闭占用该通道的其他程序（如厂家配置工具）")
+        return ("Connection refused by gateway: verify port (CAN1 default 4001, CAN2 default 4002) and TCP Server mode; "
+                "each gateway channel accepts only one TCP client, so close other tools using it (such as the vendor config utility)")
     if isinstance(exc, (socket.timeout, TimeoutError)) or code in (errno.ETIMEDOUT, 10060):
-        return "连接超时：核对网关供电、网线与网关实际 IP（可用厂家配置工具查看）"
+        return "Connection timed out: verify gateway power, Ethernet cable, and actual gateway IP (check with the vendor config utility)"
     if code in (errno.ENETUNREACH, 10051):
-        return "网络不可达：所选有线网卡没有到网关的可用路由，按 setup_guide 处理本机地址"
+        return "Network unreachable: the selected wired adapter has no route to the gateway; configure host IP per setup_guide"
     if code in (errno.EHOSTUNREACH, 10065):
-        hint = "主机不可达：网关没有应答 ARP，核对网关地址、供电与网线"
+        hint = "Host unreachable: the gateway did not answer ARP; verify gateway IP, power, and Ethernet cable"
         if platform_name == "darwin":
-            hint += "；macOS 也可能是“本地网络”权限被拒绝（系统设置 → 隐私与安全性 → 本地网络）"
+            hint += "; on macOS this can also happen if Local Network permission was denied (System Settings -> Privacy & Security -> Local Network)"
         return hint
     if code in (errno.EADDRNOTAVAIL, 10049):
-        return "本机地址已不在该网卡上（地址刚变化），重新运行检查"
-    return "连接失败：核对网关地址、端口、供电与网线"
+        return "Local address is no longer present on that adapter (address changed); re-run the check"
+    return "Connection failed: verify gateway IP, port, power, and Ethernet cable"
 
 
 def tcp_check(host, port, local_address, interface_index, platform_name=None, timeout=CONNECT_TIMEOUT):
@@ -419,7 +426,7 @@ def example_static_address(gateway, interfaces):
         candidate = str(network.network_address + number)
         if candidate not in used:
             return candidate
-    return "<同网段空闲地址>"
+    return "<unused-same-subnet-ip>"
 
 
 def setup_guide(gateway, port, status, interfaces):
@@ -428,76 +435,77 @@ def setup_guide(gateway, port, status, interfaces):
     # "UP" without a cable, so counting enabled ports alone left the placeholder on most MacBooks).
     linked = [row for row in wired if row.get("link_up")]
     chosen = linked[0] if len(linked) == 1 else (wired[0] if len(wired) == 1 else None)
-    win_name = chosen["name"] if chosen and current_platform() == "win32" else "<有线网卡名称>"
+    win_name = chosen["name"] if chosen and current_platform() == "win32" else "<wired-adapter-name>"
     mac_row = chosen if current_platform() == "darwin" else None
-    mac_service = mac_row["name"] if mac_row else "<有线网口名称，如 USB 10/100/1000 LAN>"
-    mac_device = mac_row["device"] if mac_row and mac_row.get("device") else "<有线网口设备名，如 en5>"
+    mac_service = mac_row["name"] if mac_row else "<wired-service-name, e.g. USB 10/100/1000 LAN>"
+    mac_device = mac_row["device"] if mac_row and mac_row.get("device") else "<wired-device-name, e.g. en5>"
     link_local = gateway in LINK_LOCAL
     guide = {"note": NO_CHANGES,
              "address_plan": "link_local" if link_local else "static",
              "windows": {"steps": [], "commands": []}, "macos": {"steps": [], "commands": []}}
     win, mac = guide["windows"], guide["macos"]
-    cable = "用网线把电脑有线网口直接连到 GCAN-212 网口，网关上电，网口指示灯应亮"
+    cable = "Connect the host wired Ethernet port directly to the GCAN-212 Ethernet port, power on the gateway, and check that the link LED turns on"
     if status == "no_wired_link":
-        win["steps"] += [cable, "设置 → 网络和 Internet → 以太网，应显示“已连接”；USB 网卡需被系统识别",
-                         "网卡被禁用时，在“控制面板 → 网络连接”中由客户启用"]
-        mac["steps"] += [cable, "系统设置 → 网络：有线网口应显示“已连接”（绿点）；USB/雷电网卡需被系统识别"]
-        win["commands"].append({"purpose": "只读查看网卡状态", "command":
+        win["steps"] += [cable, "Settings -> Network & internet -> Ethernet should show 'Connected'; USB Ethernet adapters must be recognized by Windows",
+                         "If the adapter is disabled, enable it manually under Control Panel -> Network Connections"]
+        mac["steps"] += [cable, "System Settings -> Network: the wired Ethernet interface should show 'Connected' (green dot); USB/Thunderbolt Ethernet adapters must be recognized"]
+        win["commands"].append({"purpose": "Read-only adapter status check", "command":
                                 "Get-NetAdapter | Select-Object Name,InterfaceIndex,Status,MediaType",
-                                "requires": "普通 PowerShell，只读"})
-        mac["commands"].append({"purpose": "只读查看网口", "command": "networksetup -listallhardwareports; ifconfig",
-                                "requires": "终端，只读"})
+                                "requires": "Standard PowerShell, read-only"})
+        mac["commands"].append({"purpose": "Read-only hardware port check", "command": "networksetup -listallhardwareports; ifconfig",
+                                "requires": "Terminal, read-only"})
     elif status == "ambiguous":
         for side in (win, mac):
-            side["steps"] += ["拔掉不用于网关的其他有线网线或网卡后重新检查",
-                              "或从 wired_matches 中选一项，运行该项的 command 明确指定网卡"]
+            side["steps"] += ["Unplug other wired Ethernet cables/adapters not connected to the gateway and re-check",
+                              "Or pick one entry from wired_matches and run its command to bind the adapter explicitly"]
     elif status == "unreachable":
         for side in (win, mac):
-            side["steps"] += [f"核对网关实际 IP 确为 {gateway}（厂家配置工具 CANet-Wifi-Config-V5 查看）",
-                              f"核对端口 {port}：CAN1 出厂 4001，CAN2 出厂 4002；网关工作模式应为 TCP Server",
-                              "网关每通道只接受一个 TCP 连接：关闭厂家配置工具或其他占用该通道的程序",
-                              "核对网线与网关供电"]
-        mac["steps"].append("macOS 若拒绝过“本地网络”授权：系统设置 → 隐私与安全性 → 本地网络，允许所用终端")
+            side["steps"] += [f"Verify the gateway IP is actually {gateway} (check with the vendor utility CANet-Wifi-Config-V5)",
+                              f"Verify port {port}: CAN1 default is 4001, CAN2 default is 4002; gateway mode must be TCP Server",
+                              "Each gateway channel accepts only one TCP connection: close the vendor utility or any other client using that channel",
+                              "Verify Ethernet cable and gateway power supply"]
+        mac["steps"].append("If macOS Local Network permission was previously denied: System Settings -> Privacy & Security -> Local Network, enable your terminal")
     elif link_local:
         win["steps"] += [cable,
-                         f"有线网卡「{win_name}」设为自动获得 IP（DHCP）：设置 → 网络和 Internet → 以太网 → "
-                         "IP 分配 → 编辑 → 自动(DHCP)",
-                         "没有 DHCP 服务器时，Windows 约 1 分钟内自动分配 169.254.x.x，之后重新检查"]
-        win["commands"].append({"purpose": "有线网卡改为自动获取地址", "command":
+                         f"Set wired adapter '{win_name}' to automatic IP (DHCP): Settings -> Network & internet -> Ethernet -> "
+                         "IP assignment -> Edit -> Automatic (DHCP)",
+                         "Without a DHCP server, Windows auto-assigns a 169.254.x.x address within ~1 minute; then re-check"]
+        win["commands"].append({"purpose": "Switch wired adapter to automatic IP (DHCP)", "command":
                                 f'netsh interface ipv4 set address name="{win_name}" source=dhcp',
-                                "requires": "管理员 PowerShell，客户确认后本人执行"})
+                                "requires": "Administrator PowerShell, confirm and run manually"})
         mac["steps"] += [cable,
-                         f"系统设置 → 网络 → {mac_service} → 详细信息 → TCP/IP → 配置 IPv4：使用 DHCP",
-                         "没有 DHCP 服务器时，macOS 自动分配 169.254.x.x（自分配 IP），之后重新检查"]
-        mac["commands"].append({"purpose": "有线网口改为自动获取地址", "command":
+                         f"System Settings -> Network -> {mac_service} -> Details -> TCP/IP -> Configure IPv4: Using DHCP",
+                         "Without a DHCP server, macOS auto-assigns a 169.254.x.x self-assigned IP; then re-check"]
+        mac["commands"].append({"purpose": "Switch wired port to automatic IP (DHCP)", "command":
                                 f'sudo networksetup -setdhcp "{mac_service}"',
-                                "requires": "管理员密码，客户确认后本人在终端执行"})
+                                "requires": "Administrator password, confirm and run manually in Terminal"})
     else:
         example = example_static_address(gateway, interfaces)
         mask = "255.255.255.0"
-        common = (f"示例地址 {example}/{mask} 与网关 {gateway} 同网段；若网关掩码小于 /24，按网关配置选同网段地址。"
-                  "不填默认网关/路由器，避免影响 Wi-Fi 上网")
-        overlap = "若 Wi-Fi 也在该网段，测试期间访问 Wi-Fi 局域网中同网段设备可能改走有线；测试结束恢复自动获取"
-        win["steps"] += [cable, f"以管理员身份打开 PowerShell（客户确认后本人操作），给「{win_name}」临时设置静态地址",
+        common = (f"Example address {example}/{mask} is on the same subnet as gateway {gateway}; if the gateway uses a "
+                  "smaller mask than /24, pick an address matching its configured mask. Leave default gateway/router blank "
+                  "so Wi-Fi internet access is unaffected")
+        overlap = "If Wi-Fi uses the same subnet, traffic to same-subnet hosts on Wi-Fi may route over Ethernet during testing; restore DHCP after testing"
+        win["steps"] += [cable, f"Open Administrator PowerShell (confirm and run manually) and assign a temporary static IP to '{win_name}'",
                          common, overlap]
         win["commands"] += [
-            {"purpose": "临时设置静态地址", "command":
+            {"purpose": "Assign temporary static IP", "command":
              f'netsh interface ipv4 set address name="{win_name}" source=static address={example} mask={mask}',
-             "requires": "管理员 PowerShell，客户确认后本人执行"},
-            {"purpose": "测试结束恢复自动获取", "command":
+             "requires": "Administrator PowerShell, confirm and run manually"},
+            {"purpose": "Restore automatic IP (DHCP) after testing", "command":
              f'netsh interface ipv4 set address name="{win_name}" source=dhcp',
-             "requires": "管理员 PowerShell，客户确认后本人执行"}]
-        mac["steps"] += [cable, f"系统设置 → 网络 → {mac_service} → 详细信息 → TCP/IP → 配置 IPv4：手动；"
-                         f"IP 地址 {example}，子网掩码 {mask}，路由器留空", common, overlap,
-                         "也可用下方命令临时添加（重启或网线重插后可能失效，届时重新添加）"]
+             "requires": "Administrator PowerShell, confirm and run manually"}]
+        mac["steps"] += [cable, f"System Settings -> Network -> {mac_service} -> Details -> TCP/IP -> Configure IPv4: Manually; "
+                         f"IP address {example}, Subnet mask {mask}, leave Router blank", common, overlap,
+                         "Alternatively, add a temporary alias using the command below (may clear on reboot or cable unplug)"]
         mac["commands"] += [
-            {"purpose": "临时添加地址（重启或网线重插后可能失效）", "command":
+            {"purpose": "Add temporary IP alias (may clear on reboot or cable unplug)", "command":
              f"sudo ifconfig {mac_device} alias {example} netmask {mask}",
-             "requires": "管理员密码，客户确认后本人在终端执行"},
-            {"purpose": "测试结束移除临时地址", "command": f"sudo ifconfig {mac_device} -alias {example}",
-             "requires": "管理员密码，客户确认后本人在终端执行"}]
-        guide["long_term"] = (f"推荐由负责人确认后，用厂家配置工具把网关预先配置为 {PLANNED_GATEWAY}/255.255.0.0；"
-                              "之后任何电脑直连有线网口自动获得 169.254.x.x，无需改电脑设置")
+             "requires": "Administrator password, confirm and run manually in Terminal"},
+            {"purpose": "Remove temporary IP alias after testing", "command": f"sudo ifconfig {mac_device} -alias {example}",
+             "requires": "Administrator password, confirm and run manually in Terminal"}]
+        guide["long_term"] = (f"Recommended: once approved, preconfigure the gateway to {PLANNED_GATEWAY}/255.255.0.0 "
+                              "using the vendor utility so any directly attached host auto-assigns 169.254.x.x with zero host setup")
     return guide
 
 
@@ -511,21 +519,21 @@ def resolve_binding(gateway_ip: str) -> dict:
     """Pick the single wired local IPv4 on the gateway's subnet (169.254.0.0/16 link-local counts).
 
     Returns {local_address, interface_index, interface_name, method, candidates} plus
-    ``warnings`` / ``other_covering``. Raises ValueError (Chinese message) when there is no
+    ``warnings`` / ``other_covering``. Raises ValueError when there is no
     candidate or more than one. Wi-Fi and other non-wired interfaces are never selected.
     """
     gateway, port = parse_gateway(gateway_ip)
     try:
         interfaces = list_interfaces()
     except RuntimeError as exc:
-        raise ValueError(f"无法列出本机网卡，未能自动确定 --local-address：{exc}；"
-                         "请明确指定 --local-address 与 --interface-index") from exc
+        raise ValueError(f"Unable to list local network adapters to resolve --local-address: {exc}; "
+                         "specify --local-address and --interface-index explicitly") from exc
     report = analyze(gateway, interfaces)
     if report["status"] != "ready":
-        extra = "；".join(report["warnings"])
-        raise ValueError(f"无法自动确定 GCAN-212 本机地址：{report['message']}"
-                         + (f"。{extra}" if extra else "")
-                         + f"。运行 python scripts/zeroerr.py gateway-check --gateway {gateway}:{port} 查看详情与设置说明")
+        extra = "; ".join(report["warnings"])
+        raise ValueError(f"Unable to auto-resolve local address for GCAN-212: {report['message']}"
+                         + (f". {extra}" if extra else "")
+                         + f". Run python scripts/zeroerr.py gateway-check --gateway {gateway}:{port} for details and setup instructions")
     match = report["wired_matches"][0]
     return {"local_address": match["local_address"], "interface_index": match["interface_index"],
             "interface_name": match["interface_name"],
@@ -545,8 +553,8 @@ def check(gateway, connect=True, gateway_channel=1, timeout=CONNECT_TIMEOUT):
     try:
         interfaces = list_interfaces(platform_name)
     except RuntimeError as exc:
-        report.update(status="environment_error", message=f"无法列出本机网卡：{exc}",
-                      tcp_check={"attempted": False, "reason": "网卡清单不可用"}, next_command=None)
+        report.update(status="environment_error", message=f"Unable to list local network adapters: {exc}",
+                      tcp_check={"attempted": False, "reason": "Network adapter list unavailable"}, next_command=None)
         return add_command_texts(report, "next_command", platform_name)
     analysis = analyze(host, interfaces)
     report.update(analysis)
@@ -561,18 +569,18 @@ def check(gateway, connect=True, gateway_channel=1, timeout=CONNECT_TIMEOUT):
     report["selected"] = None if selected is None else {
         k: selected[k] for k in ("interface_name", "interface_index", "local_address", "prefix", "match")}
     if selected is None:
-        report["tcp_check"] = {"attempted": False, "reason": "没有唯一选中的有线地址"}
+        report["tcp_check"] = {"attempted": False, "reason": "No single wired address selected"}
     elif not connect:
-        report["tcp_check"] = {"attempted": False, "reason": "--no-connect：未做 TCP 连接测试"}
-        report["message"] += "；未做 TCP 连接测试"
+        report["tcp_check"] = {"attempted": False, "reason": "--no-connect: TCP connection test skipped"}
+        report["message"] += "; TCP connection test skipped"
     else:
         report["tcp_check"] = tcp_check(host, port, selected["local_address"], selected["interface_index"],
                                         platform_name, timeout)
         if report["tcp_check"]["connected"]:
-            report["message"] += f"；TCP 连接 {host}:{port} 成功（未发送数据，已立即关闭）"
+            report["message"] += f"; TCP connection to {host}:{port} succeeded (no data sent, closed immediately)"
         else:
             status = "unreachable"
-            report["message"] = f"已选有线地址 {selected['local_address']}，但 TCP 连接 {host}:{port} 失败：" \
+            report["message"] = f"Selected wired address {selected['local_address']}, but TCP connection to {host}:{port} failed: " \
                                 f"{report['tcp_check']['hint']}"
     report["status"] = status
     report["ok"] = status == "ready"
@@ -586,8 +594,8 @@ def check(gateway, connect=True, gateway_channel=1, timeout=CONNECT_TIMEOUT):
     if status != "ready":
         report["setup_guide"] = setup_guide(host, port, status, interfaces)
     if platform_name == "darwin":
-        report["notes"] = ["macOS 首次访问局域网设备时可能弹出“允许查找并连接本地网络上的设备”，请点允许；"
-                           "拒绝后在 系统设置 → 隐私与安全性 → 本地网络 中打开所用终端"]
+        report["notes"] = ["On first LAN access, macOS may prompt 'Allow to find devices on local networks' - click Allow; "
+                           "if denied, enable your terminal under System Settings -> Privacy & Security -> Local Network"]
     return report
 
 
@@ -602,21 +610,22 @@ def gateway_type(value):
 def positive(value):
     number = float(value)
     if number <= 0:
-        raise argparse.ArgumentTypeError("必须大于 0")
+        raise argparse.ArgumentTypeError("must be greater than 0")
     return number
 
 
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="zeroerr.py gateway-check",
-        description="GCAN-212 直连检查：只读列出本机有线网卡，找出与网关同网段的有线地址，"
-                    "在该网卡上做一次不发数据的 TCP 连接测试；不修改任何系统或网络设置。")
+        description="GCAN-212 direct-link check: read-only scan of wired Ethernet adapters to find an address "
+                    "on the gateway subnet, followed by a zero-payload TCP connection test on that adapter; "
+                    "never modifies system or network settings.")
     parser.add_argument("--gateway", required=True, type=gateway_type,
-                        help=f"网关 IPv4[:端口]，端口默认 {DEFAULT_PORT}（CAN1）；如 {PLANNED_GATEWAY} 或 {FACTORY_GATEWAY}:4001")
+                        help=f"Gateway IPv4[:port], default port {DEFAULT_PORT} (CAN1); e.g. {PLANNED_GATEWAY} or {FACTORY_GATEWAY}:4001")
     parser.add_argument("--gateway-channel", type=int, choices=(1, 2), default=1,
-                        help="写进下一条 gateway-probe 命令的网关 CAN 口，默认 1")
-    parser.add_argument("--no-connect", action="store_true", help="跳过 TCP 连接测试，只检查本机网卡与地址")
-    parser.add_argument("--timeout", type=positive, default=CONNECT_TIMEOUT, help="TCP 连接超时秒数，默认 3")
+                        help="Gateway CAN channel written into the suggested gateway-probe command (default: 1)")
+    parser.add_argument("--no-connect", action="store_true", help="Skip TCP connection test and check local adapters/IPs only")
+    parser.add_argument("--timeout", type=positive, default=CONNECT_TIMEOUT, help="TCP connect timeout in seconds (default: 3)")
     return parser
 
 
@@ -627,8 +636,8 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     report = check(args.gateway, connect=not args.no_connect, gateway_channel=args.gateway_channel,
                    timeout=args.timeout)
-    # ASCII only (Chinese as \uXXXX): PowerShell 5.1 / a default subprocess on code page 936 and a UTF-8
-    # console read the same JSON (2026-10-22 release review); --output files stay UTF-8.
+    # ASCII only (non-ASCII escaped as \uXXXX): PowerShell 5.1 / a default subprocess on legacy code pages
+    # and a UTF-8 console read the same JSON (2026-10-22 release review); --output files stay UTF-8.
     print(json.dumps(report, ensure_ascii=True), flush=True)
     return 0 if report["ok"] else 1
 

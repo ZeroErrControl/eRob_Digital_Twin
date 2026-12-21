@@ -1,7 +1,5 @@
 # Pattern 2 · Great Wave
 
-**English** | **[简体中文](README_zh.md)**
-
 Continuous line-art version composed of 35 strokes covering approximately `144.0 × 86.4 mm`, with the longest continuous stroke measuring ~`690 mm`. Total path duration `28.000 s` (`~23.18 s` ink time). Sweeping wave arcs and dense curled details evaluate continuous varying-curvature planar tracking. Uses the same `R8` compliant pen holder as Pattern 1.
 
 ![Target vs. Digital Twin Prediction](preview.png)

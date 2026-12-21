@@ -1,7 +1,5 @@
 # Pattern 1 · Mecha
 
-**English** | **[简体中文](README_zh.md)**
-
 23 strokes spanning approximately `137.9 × 145.0 mm`, total path duration `29.985 s`. Sharp corners and narrow gaps stress planar tracking accuracy, while long arcs and frequent reversals expose normal-axis dynamic compliance. Uses the `R8` compliant pen holder (`43.5 mm` from J6 flange to uncompressed tip) at a target depth of `-1.0 mm` along the outward canvas normal.
 
 ![Target vs. Digital Twin Prediction](preview.png)

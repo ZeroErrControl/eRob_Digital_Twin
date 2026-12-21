@@ -163,7 +163,7 @@ class DetectTests(unittest.TestCase):
         self.assertTrue(env["bpf_access"])
         self.assertEqual(env["wired"][0]["InterfaceGuid"], "en5")
 
-    # F4：多从站 EtherCAT 服务的 status 只有 slaves 列表，没有顶层 slave。
+    # F4: Multi-slave EtherCAT service status only has the slaves list, not a top-level slave key.
     def test_active_multislave_service_lists_each_slave(self):
         active = {"ok": True, "interface": "en5", "slave_count": 2,
                   "slaves": [{"slave": 1}, {"slave": 2}]}
@@ -195,12 +195,12 @@ class DetectTests(unittest.TestCase):
             zeroerr.os.environ.pop("ZEROERR_CAN_INTERFACE", None)
             code = zeroerr.main([])
         run.assert_not_called()
-        self.assertEqual(code, 1)  # 两台从站需要选择，不是错误退出
+        self.assertEqual(code, 1)  # Two slaves require explicit selection, not an error exit
         result = out.call_args.args[0]
         self.assertNotIn("error", result)
         self.assertEqual(result["status"], "select_device")
 
-    # F16：virtual 离线模拟与 gcan212 一样只走 CAN 发现。
+    # F16: virtual offline simulation follows CAN-only discovery like gcan212.
     def test_virtual_never_probes_host_or_ethercat(self):
         flags = ["--interface", "virtual", "--channel", "1", "--bitrate", "1000000"]
         args = SimpleNamespace(can_interface="virtual", can_channel="1")
@@ -230,7 +230,7 @@ class DetectTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertTrue(result["simulated"])
         self.assertEqual(result["status"], "no_device")
-        self.assertIn("模拟", result["message"])
+        self.assertIn("simulated", result["message"].lower())
 
     def test_virtual_from_environment_variable_also_short_circuits(self):
         args = SimpleNamespace(can_interface=None, can_channel="1,2")
@@ -252,7 +252,7 @@ class DetectTests(unittest.TestCase):
         self.assertNotIn("simulated", result)
         self.assertEqual(result["status"], "no_joint_response")
 
-    # F17：顶层帮助列出全部入口。
+    # F17: Top-level help lists every entrypoint.
     def run_main(self, argv):
         import contextlib
         import io
@@ -281,33 +281,33 @@ class DetectTests(unittest.TestCase):
 
 
 class NoAdapterMessageTests(unittest.TestCase):
-    """R2-5：找不到 CAN 适配器时的提示按现行口径（gateway-check → next_command_text，--gcan-allow-control 逐条放开）。"""
+    """R2-5: No-adapter hint matches current guidance (gateway-check -> next_command_text, --gcan-allow-control per command)."""
 
     def no_adapter_result(self):
         with patch.dict(zeroerr.os.environ, {}, clear=True), \
                 patch.object(zeroerr, "run_json", return_value={"adapters": []}) as run:
             result = can_discovery(SimpleNamespace(can_interface=None, can_channel=None))
-        self.assertEqual(run.call_count, 1)  # 只列适配器，不扫描网关、不打开端口
+        self.assertEqual(run.call_count, 1)  # List adapters only; do not scan gateways or open ports
         self.assertTrue(result["setup_required"])
         return result["message"]
 
     def test_message_points_to_gateway_check_and_virtual(self):
         message = self.no_adapter_result()
-        for expected in ("未发现 USB-CAN/SLCAN/gs_usb 适配器",
-                         "python scripts/zeroerr.py gateway-check --gateway <网关IP>",
-                         "next_command_text", "默认只读", "--gcan-allow-control",
+        for expected in ("No USB-CAN/SLCAN/gs_usb adapter found",
+                         "python scripts/zeroerr.py gateway-check --gateway <gateway-IP>",
+                         "next_command_text", "read-only by default", "--gcan-allow-control",
                          "--can-interface virtual --can-channel 1"):
             with self.subTest(expected=expected):
                 self.assertIn(expected, message)
 
     def test_message_drops_outdated_wording(self):
         message = self.no_adapter_result()
-        for outdated in ("Mac本轮", "需显式指定IP、端口和有线网卡", "网络网关不会自动扫描"):
+        for outdated in ("this round", "manually specify IP", "network gateway will not be scanned"):
             with self.subTest(outdated=outdated):
                 self.assertNotIn(outdated, message)
 
     def test_suggested_offline_command_is_accepted_by_detect(self):
-        # 提示里的离线演练参数必须能直接用：--can-interface virtual 不带 --can-channel 会被拒。
+        # The suggested offline practice flags must be accepted directly: --can-interface virtual without --can-channel is rejected.
         args = SimpleNamespace(can_interface="virtual", can_channel="1")
         with patch.object(zeroerr, "run_json", return_value={"scan_complete": True, "responding_ids": [1]}) as run:
             result = can_discovery(args)

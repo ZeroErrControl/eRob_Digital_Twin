@@ -1,7 +1,5 @@
 # Standard Parameter Calibration Workflow for ZeroErr eRob Digital Twin
 
-**English** | **[简体中文](CALIBRATION_WORKFLOW_zh.md)**
-
 > **Scope:** Single-module bench calibration across the ZeroErr `eRob` actuator family (`eRob70`–`eRob170`, all gear ratios) and rapid unit-specific refinement on installed multi-axis arms.  
 > **Unified Simulation Kernel:** `engine/runtime/two_inertia.py`, `fast_core.py`, `harmonic_mechanics.py` (20 kHz triple-loop servo + 40 kHz coupled flexible mechanics).  
 > **Related Guides:** [knowledge/PARAMETER_CALIBRATION_TIERS.md](../knowledge/PARAMETER_CALIBRATION_TIERS.md) · [engine/MODEL_ARCHITECTURE.md](../engine/MODEL_ARCHITECTURE.md) · [Worked Example: eRob142-120 V4](erob142_120_v4/README.md)

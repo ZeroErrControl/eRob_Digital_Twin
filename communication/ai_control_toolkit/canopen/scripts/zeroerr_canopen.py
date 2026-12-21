@@ -42,15 +42,18 @@ ALIASES = {
     "DualEncoderDifference": "0x2241", "SupportedModes": "0x6502",
 }
 DEFAULT_SOURCES = "Pos,SpdActual,CurrentActual,TorqueActual,Statusword"
-SIMULATION_NOTE = ("离线模拟（--interface virtual）：全部数值为模拟值，不代表任何实物关节或驱动，不能当作实机记录；"
-                   "每条命令是新进程、新上电的模拟驱动（从上电状态和初始位置开始），前后命令不共享状态，"
-                   "运动结果以该命令自己的输出为准，不要用下一条命令读回来核对")
+SIMULATION_NOTE = ("Offline simulation (--interface virtual): all values are simulated and do not represent any "
+                   "physical joint or drive, and must not be treated as hardware records; each CLI command runs "
+                   "in a new process with freshly powered-up simulated drives (starting from power-on state and "
+                   "initial position) and does not share state across commands; use each command's own output "
+                   "for motion results rather than reading them back in a subsequent command")
 # Tool policy, not drive data: standstill speed tolerance (count/s) when --stop-speed-tolerance is not given;
 # also the speed limit of the arrival hold of position jobs.
 STOP_SPEED_TOLERANCE = 10
 # A tolerance not below the motion speed passes an axis still moving at full speed: refused before the adapter is
 # opened (CLI) or any command is sent (public API). Same rule and wording as EtherCAT --stop-speed-window.
-SPEED_THRESHOLD_INVALID = "速度阈值不小于运动速度，停稳判据无效；请给出明显小于运动速度的阈值"
+SPEED_THRESHOLD_INVALID = ("Speed tolerance is not below motion speed, making standstill detection invalid; "
+                           "specify a threshold significantly smaller than motion speed")
 
 
 def check_speed_threshold(tolerance, speed):
@@ -58,8 +61,8 @@ def check_speed_threshold(tolerance, speed):
     numbers = [v for v in (tolerance, speed) if isinstance(v, (int, float)) and not isinstance(v, bool)]
     # Speed 0 means no motion: there is nothing to compare (refusing would ask for an impossible threshold).
     if len(numbers) == 2 and speed != 0 and tolerance >= abs(speed):
-        raise ValueError(f"{SPEED_THRESHOLD_INVALID}（--stop-speed-tolerance {tolerance:g} count/s，"
-                         f"运动速度 --speed {abs(speed):g} count/s）")
+        raise ValueError(f"{SPEED_THRESHOLD_INVALID} (--stop-speed-tolerance {tolerance:g} count/s, "
+                         f"motion speed --speed {abs(speed):g} count/s)")
 
 
 class PositionGuardError(RuntimeError):
@@ -72,9 +75,9 @@ class DriveAlarmError(RuntimeError):
     def __init__(self, values):
         self.details = dict(values)
         super().__init__(
-            f"驱动报警：状态字 0x{values['Statusword']:04X}，"
-            f"故障码 0x{values['ErrorCode']:04X}，"
-            f"错误寄存器 0x{values['ErrorRegister']:02X}；先按手册查明处理，不自动复位")
+            f"Drive alarm: Statusword 0x{values['Statusword']:04X}, "
+            f"ErrorCode 0x{values['ErrorCode']:04X}, "
+            f"ErrorRegister 0x{values['ErrorRegister']:02X}; inspect and resolve per manual first, no automatic reset")
 
 
 class StaleTargetError(RuntimeError):
@@ -229,13 +232,13 @@ class ContextSdoClient(canopen.sdo.SdoClient):
             if self.session.read_only:
                 from gcan212_bus import READ_OBJECTS
                 if (index, subindex) not in READ_OBJECTS:
-                    raise ValueError("GCAN-212 本轮只允许读取指定的身份和状态对象")
+                    raise ValueError("GCAN-212 read-only mode only permits reading designated identity and status objects")
                 response = self.request_response(struct.pack("<BHB4x", 0x40, index, subindex))
                 command, actual_index, actual_sub = struct.unpack_from("<BHB", response)
                 if command not in (0x42, 0x43, 0x47, 0x4B, 0x4F):
-                    raise ValueError("只读入口要求合法的固定长度 expedited SDO 响应")
+                    raise ValueError("Read-only entry requires a valid fixed-size expedited SDO response")
                 if (actual_index, actual_sub) != (index, subindex):
-                    raise ValueError("SDO 响应的索引/子索引与请求不一致")
+                    raise ValueError("SDO response index/subindex does not match request")
                 if command & 1:
                     size = 4 - ((command >> 2) & 3)
                 else:
@@ -243,7 +246,7 @@ class ContextSdoClient(canopen.sdo.SdoClient):
                     # bytes include padding; use the fixed public OD type only.
                     bits = len(resolve(self.od, f"0x{index:04X}:{subindex}"))
                     if bits not in (8, 16, 24, 32):
-                        raise ValueError("无长度SDO响应需要已知的1～4字节EDS对象")
+                        raise ValueError("Unsized expedited SDO response requires a known 1-4 byte EDS object")
                     size = bits // 8
                 return bytes(response[4:4 + size])
             return super().upload(index, subindex)
@@ -256,7 +259,7 @@ class ContextSdoClient(canopen.sdo.SdoClient):
 
     def download(self, index, subindex, data, force_segment=False):
         if self.session.read_only:
-            raise ValueError("GCAN-212 本轮只读：禁止 SDO 下载")
+            raise ValueError("GCAN-212 read-only mode: SDO download is forbidden")
         with self.transaction(index, subindex, "sdo_download"):
             sent, key = stamp(), f"0x{index:04X}:{subindex}"
             log = getattr(self.session, "command_log", None)
@@ -369,12 +372,12 @@ def resolve(od, ref):
         obj = od[index]
         if isinstance(obj, ODVariable):
             if sub:
-                raise ValueError("标量对象的子索引为 0")
+                raise ValueError("Scalar object subindex must be 0")
             return obj
         return obj[sub]
     matches = [v for v in variables(od) if v.name.lower() == ref.lower()]
     if len(matches) != 1:
-        raise ValueError(f"公开 EDS 中没有唯一对象 {ref}；使用 dictionary 查询")
+        raise ValueError(f"No unique object {ref} in public EDS; use 'dictionary' to inspect")
     return matches[0]
 
 
@@ -386,16 +389,16 @@ def metadata(variable):
 
 def check_value(variable, value):
     if "w" not in variable.access_type:
-        raise ValueError(f"只读对象：{object_key(variable)}")
+        raise ValueError(f"Read-only object: {object_key(variable)}")
     if variable.min is not None and value < variable.min or variable.max is not None and value > variable.max:
-        raise ValueError(f"{variable.name} 超出公开 EDS 范围")
+        raise ValueError(f"{variable.name} is outside public EDS range")
     return variable.encode_raw(value)
 
 
 def positive(value):
     number = float(value)
     if not math.isfinite(number) or number <= 0:
-        raise argparse.ArgumentTypeError("需要有限正数")
+        raise argparse.ArgumentTypeError("Finite positive number required")
     return number
 
 
@@ -405,7 +408,7 @@ def candidates(text):
         left, dash, right = part.partition("-")
         result.extend(range(int(left), int(right) + 1) if dash else [int(left)])
     if not result or any(n < 1 or n > 127 for n in result):
-        raise ValueError("CANopen Node ID 范围为 1–127")
+        raise ValueError("CANopen Node ID range is 1-127")
     return list(dict.fromkeys(result))
 
 
@@ -418,8 +421,8 @@ def load_netcheck():
     try:
         import netcheck
     except ImportError as exc:
-        raise ValueError(f"无法载入 scripts/netcheck.py，不能自动选择网卡（{exc}）；"
-                         "请显式给出 --local-address 与 --interface-index") from exc
+        raise ValueError(f"Cannot import scripts/netcheck.py for automatic NIC selection ({exc}); "
+                         "specify --local-address and --interface-index explicitly") from exc
     finally:
         if added and folder in sys.path:
             sys.path.remove(folder)
@@ -449,11 +452,11 @@ def gcan_binding(args, channel):
             found = load_netcheck().resolve_binding(host)
             address, number = found["local_address"], found["interface_index"]
         except (KeyError, TypeError) as exc:
-            raise ValueError(f"netcheck 返回的绑定缺少 local_address/interface_index（{exc!r}）；"
-                             "请显式给出 --local-address 与 --interface-index") from None
+            raise ValueError(f"Binding returned by netcheck is missing local_address/interface_index ({exc!r}); "
+                             "specify --local-address and --interface-index explicitly") from None
         if index is not None and number != index:
-            raise ValueError(f"自动选择的网卡序号 {number}（{found.get('interface_name')}，{address}）"
-                             f"与 --interface-index {index} 不一致，未连接；核对网线和网卡后显式指定")
+            raise ValueError(f"Auto-selected NIC index {number} ({found.get('interface_name')}, {address}) "
+                             f"conflicts with --interface-index {index}; not connected; verify cable and NIC then specify explicitly")
         binding = {"local_address": address, "interface_index": number,
                    "interface_name": found.get("interface_name"), "method": found.get("method"),
                    "candidates": found.get("candidates"), "requested": requested}
@@ -480,7 +483,7 @@ def bus_options(args):
     if sys.platform == "win32" and not interface and channel is None:
         interface, channel = "ecan", "0"
     if not interface or channel is None:
-        raise ValueError("指定 --interface 和 --channel，或设置 ZEROERR_CAN_INTERFACE/CHANNEL")
+        raise ValueError("Specify --interface and --channel, or set ZEROERR_CAN_INTERFACE/CHANNEL")
     opts = {"interface": interface, "channel": channel, "bitrate": args.bitrate}
     if interface == "gcan212":
         opts.pop("bitrate")  # A TCP connection neither sets nor verifies CAN bitrate.
@@ -591,7 +594,7 @@ class Session:
 
     def set_nmt(self, state):
         if self.read_only:
-            raise ValueError("GCAN-212 本轮只读：禁止 NMT 状态变更")
+            raise ValueError("GCAN-212 read-only mode: NMT state change is forbidden")
         self.current_object, self.operation = None, "nmt"
         self.command_log.append({"can_id": self.node.id, "kind": "nmt", "object": state,
                                  "monotonic_s": time.perf_counter()})
@@ -606,7 +609,7 @@ class Session:
         obj = resolve(self.od, ref)
         raw = self.node.sdo.upload(obj.index, obj.subindex)
         if self.read_only and len(raw) * 8 != len(obj):
-            raise ValueError(f"{object_key(obj)} 实际返回 {len(raw)} 字节，与公开 EDS 不符")
+            raise ValueError(f"{object_key(obj)} returned {len(raw)} bytes, which does not match the public EDS")
         value = obj.decode_raw(raw)
         if getattr(self, "pp_diagnostics", None) is not None:
             self.pp_diagnostics.event("sdo_value", can_id=self.node.id, object=object_key(obj),
@@ -617,7 +620,7 @@ class Session:
 
     def write(self, ref, value, verify=True):
         if self.read_only:
-            raise ValueError("GCAN-212 本轮只读：禁止参数写入")
+            raise ValueError("GCAN-212 read-only mode: parameter write is forbidden")
         obj = resolve(self.od, ref)
         payload = check_value(obj, value)
         if obj.index == 0x6040 and (value & 0x100 or value & 0xf != 0xf):
@@ -626,7 +629,7 @@ class Session:
         if verify:
             actual = self.read(ref)
             if actual != value:
-                raise RuntimeError(f"读回不一致：{ref}，写入 {value}，实际 {actual}")
+                raise RuntimeError(f"Readback mismatch for {ref}: wrote {value}, read {actual}")
             return actual
 
     def fault_check(self):
@@ -657,7 +660,7 @@ class Session:
         was_enabled = self.read("Statusword") & 0x6f == 0x27
         self.write("Controlword", 0, False)
         # An existing alarm must never prevent an attempt to disable.
-        self.wait_for(lambda: self.read("Statusword") & 0x6f == 0x40, "等待失能超时",
+        self.wait_for(lambda: self.read("Statusword") & 0x6f == 0x40, "Timed out waiting for disable",
                       check_alarm=False)
         if was_enabled:
             time.sleep(.31)  # Public manual: >300 ms between servo off/on.
@@ -749,30 +752,30 @@ class Session:
         window = (getattr(self.args, "stop_position_tolerance", 2)
                   if position_window is None else position_window)
         if not math.isfinite(window) or window < 0:
-            raise ValueError("PP位置窗口须为有限非负计数")
+            raise ValueError("PP position window must be a finite non-negative count")
         preparation = {ref: self.read(ref) for ref in
                        ("Controlword", "Statusword", "TargetPosition", "Pos")}
         preparation["window_count"] = window
         preparation["at"] = stamp()
         if (preparation["Controlword"] & 0x100 and
                 abs(preparation["TargetPosition"] - preparation["Pos"]) > window):
-            raise StaleTargetError("PP准备前检测到Halt与未完成旧目标；未清除Halt或写入新目标",
+            raise StaleTargetError("Detected Halt with an unfinished previous target before PP preparation; did not clear Halt or write new target",
                                    dict(preparation, pending_target=preparation["TargetPosition"],
                                         position=preparation["Pos"]))
         base, trigger = (0x2f, 0x3f) if immediate else (0x0f, 0x1f)
         pp_diagnostics.mark(self, "pp_arm_bit5_clear_bit4" if immediate else "pp_arm_discrete")
         self.write("Controlword", base, False)
         pp_diagnostics.mark(self, "pp_wait_ack_low")
-        self.wait_for(lambda: not (self.read("Statusword") & 0x1000), "PP 触发位未清除")
+        self.wait_for(lambda: not (self.read("Statusword") & 0x1000), "PP set-point trigger bit did not clear")
         pp_diagnostics.mark(self, "pp_write_target_and_readback")
         self.write("TargetPosition", target)
         if deadline is not None and time.perf_counter() > deadline:
-            raise TimeoutError("PP 设定点准备已越过调用方期限；未拉高 bit4，没有发出运动沿")
+            raise TimeoutError("PP set-point preparation exceeded caller deadline; bit4 was not raised and no motion edge was issued")
         pp_diagnostics.mark(self, "pp_raise_bit4")
         self.write("Controlword", trigger, False)
         sent = self.last_download["sent"]
         pp_diagnostics.mark(self, "pp_wait_ack_high")
-        self.wait_for(lambda: bool(self.read("Statusword") & 0x1000), "PP 目标未确认")
+        self.wait_for(lambda: bool(self.read("Statusword") & 0x1000), "PP set-point was not acknowledged")
         result = {"can_id": self.node.id, "object": "TargetPosition", "value": target,
                   "setpoint_sent": sent, "setpoint_acknowledged": stamp(),
                   "handshake_complete": None, "handshake_controlwords": [base, trigger],
@@ -783,7 +786,7 @@ class Session:
             self.write("Controlword", base, False)
             result["handshake_controlwords"].append(base)
             pp_diagnostics.mark(self, "pp_wait_ack_release")
-            self.wait_for(lambda: not (self.read("Statusword") & 0x1000), "PP 确认位未释放")
+            self.wait_for(lambda: not (self.read("Statusword") & 0x1000), "PP acknowledgement bit was not released")
             result.update(handshake_complete=stamp(), ack_pending=False)
             return result
         # Manual 5.6.2: clear bit4 after ACK high; ACK low can wait until positioning ends.
@@ -795,9 +798,9 @@ class Session:
         try:
             control, status = self.read("Controlword"), self.read("Statusword")
             if control & 0x13f != trigger or status & 0x6f != 0x27:
-                raise RuntimeError("PP确认后检测到Halt、失能或控制状态变化；未清bit4")
+                raise RuntimeError("Detected Halt, disable, or control state change after PP acknowledgement; bit4 not cleared")
             if self._pending_pp.get(self.node.id) is not pending:
-                raise RuntimeError("PP事务在读取期间被终止；未清bit4")
+                raise RuntimeError("PP transaction aborted during read; bit4 not cleared")
             pp_diagnostics.mark(self, "pp_clear_bit4")
             self.write("Controlword", control & ~0x10, False)
             result["handshake_controlwords"].append(control & ~0x10)
@@ -818,14 +821,14 @@ class Session:
         """Poll ACK; a settled discrete mover may rearm bit5 once within its deadline."""
         node_id = command["can_id"]
         if node_id != self.node.id:
-            raise ValueError("PP事务不属于当前节点")
+            raise ValueError("PP transaction does not belong to the current node")
         if command.get("handoff_stage") == "aborted":
-            raise RuntimeError("PP事务已终止")
+            raise RuntimeError("PP transaction was aborted")
         if not command.get("ack_pending"):
             return True
         pending = getattr(self, "_pending_pp", {}).get(node_id)
         if pending is None or pending[0] is not command or pending[1] != command["value"]:
-            raise RuntimeError("PP事务已失效")
+            raise RuntimeError("PP transaction is no longer valid")
         recorder = getattr(self, "pp_diagnostics", None)
         previous = (recorder.pp_id, recorder.phase) if recorder is not None else None
         if recorder is not None:
@@ -834,9 +837,9 @@ class Session:
             pp_diagnostics.mark(self, "pp_wait_ack_release")
             status = self.read("Statusword")
             if command.get("handoff_stage") == "aborted" or self._pending_pp.get(node_id) is not pending:
-                raise RuntimeError("PP事务在确认读取期间被终止或替换")
+                raise RuntimeError("PP transaction was aborted or replaced while reading acknowledgement")
             if status & 0x6f != 0x27:
-                raise RuntimeError("PP等待确认释放期间退出运行使能")
+                raise RuntimeError("Exited Operation enabled while waiting for PP acknowledgement release")
             if (status & 0x1000 and status & 0x400 and arrival_confirmed
                     and command.get("update_mode") == "non_immediate"
                     and not command.get("ack_rearm")):
@@ -845,9 +848,9 @@ class Session:
                 target = self.read("TargetPosition")
                 status = self.read("Statusword")
                 if command.get("handoff_stage") == "aborted" or self._pending_pp.get(node_id) is not pending:
-                    raise RuntimeError("PP事务在重整读取期间被终止或替换")
+                    raise RuntimeError("PP transaction was aborted or replaced while reading rearm state")
                 if control & 0x11f != 0x0f or status & 0x6f != 0x27 or target != command["value"]:
-                    raise RuntimeError("PP重整前检测到Halt、失能、bit4或目标变化；未写控制字")
+                    raise RuntimeError("Detected Halt, disable, bit4, or target change before PP rearm; Controlword not written")
                 if status & 0x1000 and status & 0x400:
                     # Reads may cross the deadline. Leave timeout handling to the mover, without a write.
                     if deadline is None or time.perf_counter() > deadline:
@@ -885,11 +888,11 @@ class Session:
         self.write("TargetTorque", 0)
         self.write("TargetPosition", self.read("Pos"))
         self.write("OperationMode", mode)
-        self.wait_for(lambda: self.read("ModeDisplay") == mode, "运行模式未切换")
+        self.wait_for(lambda: self.read("ModeDisplay") == mode, "Operation mode did not switch")
         self.set_nmt("OPERATIONAL")
         for command, state in ((6, 0x21), (7, 0x23), (15, 0x27)):
             self.write("Controlword", command, False)
-            self.wait_for(lambda: self.read("Statusword") & 0x6f == state, "CiA402 状态转换超时")
+            self.wait_for(lambda: self.read("Statusword") & 0x6f == state, "CiA402 state transition timed out")
         time.sleep(.5)  # Public manual: wait 500 ms after servo on before motion.
 
     def motion(self, args):
@@ -920,8 +923,8 @@ class Session:
                 stale = self.stale_target(getattr(self.args, "stop_position_tolerance", 2))
             if stale:
                 raise StaleTargetError(
-                    f"节点 {self.node.id} 处于 Halt，旧目标 {stale['pending_target']} 与当前位置 {stale['position']} "
-                    "不一致；清除 Halt 会继续旧目标，已拒绝。先 disable 再运行", stale)
+                    f"Node {self.node.id} is in Halt and previous target {stale['pending_target']} differs from current position {stale['position']}; "
+                    "clearing Halt would resume the previous target; refused. Disable first then re-run", stale)
             self.write("ProfileVelocity", args.speed)
             target = args.target + self.read("Pos") if args.relative else args.target
             command = self.pp_setpoint(target)
@@ -929,7 +932,7 @@ class Session:
         else:
             rated = self.read("RatedCurrent")
             if rated <= 0 or not math.isfinite(args.ma):
-                raise ValueError("额定电流必须为正，目标电流必须为有限数")
+                raise ValueError("Rated current must be positive and target current must be finite")
             self.write("TargetTorque", round(args.ma * 1000 / rated))
             torque_write = self.last_download
             self.write("Controlword", 15, False)
@@ -939,10 +942,10 @@ class Session:
 
     def configure_pdo(self, refs, period_ms):
         if not 1 <= period_ms <= 6553:
-            raise ValueError("PDO interval-ms 范围 1–6553：Inhibit Time 为 uint16 × 100 μs")
+            raise ValueError("PDO interval-ms must be in 1-6553: Inhibit Time is uint16 x 100 us")
         layout = pdo_layout(self.od, refs)
         if self.read("Statusword") & 0x6f == 0x27:
-            raise ValueError("PDO 映射在失能时配置；正在运动时使用现有 PDO 或 SDO 采集")
+            raise ValueError("PDO mapping must be configured while disabled; while moving, use existing PDOs or SDO capture")
         self.set_nmt("PRE-OPERATIONAL")
         result = []
         for number in range(1, 5):
@@ -1003,7 +1006,7 @@ def pdo_layout(od, refs):
     for ref in refs:
         obj = resolve(od, ref)
         if not obj.pdo_mappable or "r" not in obj.access_type or not 0 < len(obj) <= 64:
-            raise ValueError(f"{ref} 不支持 TxPDO 映射")
+            raise ValueError(f"{ref} does not support TxPDO mapping")
         if bits + len(obj) > 64:
             groups.append(group)
             group, bits = [], 0
@@ -1012,7 +1015,7 @@ def pdo_layout(od, refs):
     if group:
         groups.append(group)
     if len(groups) > 4:
-        raise ValueError("公开 EDS 提供 4 个 TxPDO，每个最多 8 字节；减少通道")
+        raise ValueError("Public EDS provides 4 TxPDOs of at most 8 bytes each; reduce channels")
     return groups
 
 
@@ -1033,10 +1036,10 @@ class Capture:
         self.targets = {object_key(resolve(session.od, ref)): ref for ref in refs}
         self.intervals = {key: interval_ms / 1000 for key in self.targets}
         if not self.targets or len(self.targets) != len(refs):
-            raise ValueError("sources 必须包含非重复的公开对象")
+            raise ValueError("sources must contain unique public objects")
         rated = session.read("RatedCurrent")
         if rated <= 0 and any(key in self.targets for key in ("0x6077:0", "0x6078:0")):
-            raise ValueError("额定电流必须为正，才能换算电流")
+            raise ValueError("Rated current must be positive to convert current")
         self.initial_settings = {ref: session.read(ref) for ref in
                                  ("ModeDisplay", "Speed", "TargetPosition", "TargetTorque", "Accel", "Decel")}
         self.data = CaptureData(self.targets, rated, path, emit)
@@ -1086,7 +1089,7 @@ class Capture:
             self.callbacks.append((pdo, callback))
         missing = set(self.targets) - seen
         if missing:
-            raise ValueError(f"当前 TxPDO 未映射 {sorted(missing)}；失能时运行 pdo-config，或改用 --method sdo")
+            raise ValueError(f"Current TxPDO does not map {sorted(missing)}; run pdo-config while disabled, or use --method sdo")
 
     def sample(self):
         if self.method == "pdo":
@@ -1136,7 +1139,7 @@ def mean_speed(samples, start, end, target):
         result["difference"] = result["mean_speed"] - target
         result["relative_error"] = result["difference"] / target
     if not values:
-        result["note"] = "窗口内没有速度样本"
+        result["note"] = "No velocity samples in window"
     return result
 
 
@@ -1166,19 +1169,19 @@ def stop_failure_text(stop, can_id=None):
         node = row.get("can_id")
         if row.get("halt_sent") is False:
             cause = (row.get("halt_error") or {}).get("error")
-            texts.append(f"Halt 未送达节点 {node}" + (f"（{cause}）" if cause else ""))
+            texts.append(f"Halt was not delivered to node {node}" + (f" ({cause})" if cause else ""))
         elif row.get("stopped") is not True:
             timeout = (row.get("criteria") or {}).get("timeout_s")
             if row.get("confirm_interrupted"):
-                texts.append(f"Halt 已发送，节点 {node} 的停稳确认因中断（Ctrl+C）未完成，未确认静止")
+                texts.append(f"Halt sent, but standstill confirmation for node {node} was interrupted (Ctrl+C); standstill not confirmed")
             elif row.get("confirm_error"):
-                texts.append(f"Halt 已发送，节点 {node} 停稳确认读取失败，未确认静止"
-                             f"（{row['confirm_error'].get('error')}）")
+                texts.append(f"Halt sent, but standstill confirmation read failed for node {node}; standstill not confirmed "
+                             f"({row['confirm_error'].get('error')})")
             elif timeout is not None:
-                texts.append(f"Halt 已发送，节点 {node} 在 {timeout:g} s 内未确认静止")
+                texts.append(f"Halt sent, but node {node} was not confirmed stationary within {timeout:g} s")
             else:
-                texts.append(f"Halt 已发送，节点 {node} 未确认静止")
-    return "；".join(texts) or None
+                texts.append(f"Halt sent, but node {node} was not confirmed stationary")
+    return "; ".join(texts) or None
 
 
 def timed_run(session, args, motion=False):
@@ -1214,7 +1217,7 @@ def timed_run(session, args, motion=False):
                                          getattr(args, "pdo_evidence", None), args.pdo_restore_contract,
                                          exclusive_bus=args.exclusive_pdo_bus)
             if not temporary_pdo.prepare():
-                raise ValueError(temporary_pdo.result.get("error", "临时PDO准备失败"))
+                raise ValueError(temporary_pdo.result.get("error", "Temporary PDO preparation failed"))
         elif motion and args.method == "pdo":
             with session.phase("capture_prepare"):
                 session.disable()
@@ -1252,8 +1255,8 @@ def timed_run(session, args, motion=False):
             capture_started = True
         # One clock for capture, commands and this time base: perf_counter (see stamp()).
         result["time_base"] = {"monotonic_s": start, "wall_time_s": time.time() - (time.perf_counter() - start),
-                               "note": "host_elapsed_s 以此时刻为 0；monotonic_s 与命令时间戳同为 perf_counter；"
-                                       "采样按固定节拍 start + k×interval，赶不上的节拍跳过、不补采"}
+                               "note": "host_elapsed_s starts at 0 here; monotonic_s shares perf_counter with command timestamps; "
+                                       "sampling runs on a fixed grid start + k*interval, skipping missed slots without bursting"}
         interval = args.interval_ms / 1000
         next_sample, next_health = start, start
         while time.perf_counter() - start < args.seconds:
@@ -1277,7 +1280,7 @@ def timed_run(session, args, motion=False):
                 if guard is not None and abs(pos - guard_origin) > guard:
                     result["position_guard"].update(violated=True, position=pos,
                                                     excursion=pos - guard_origin, at=stamp())
-                    raise PositionGuardError(f"位置越界：相对起点 {pos - guard_origin} count，限位 ±{guard} count")
+                    raise PositionGuardError(f"Position guard limit exceeded: excursion {pos - guard_origin} count from origin, limit +/-{guard} count")
             time.sleep(min(.005, args.interval_ms / 1000))
         completed = True
         result["observed_window_s"] = time.perf_counter() - start
@@ -1313,7 +1316,7 @@ def timed_run(session, args, motion=False):
                 result["final_state"] = stop["final_state"]
             text = stop_failure_text(stop, session.args.can_id)
             if text:
-                result["error"] = f"{result['error']}；{text}"
+                result["error"] = f"{result['error']}; {text}"
     finally:
         if "command_timestamps" in result and isinstance(result.get("stop"), dict):
             result["command_timestamps"]["halt"] = result["stop"].get("halt_command")
@@ -1332,7 +1335,7 @@ def timed_run(session, args, motion=False):
             result["initial_drive_settings"] = capture.initial_settings
         if temporary_pdo:
             if not completed:
-                temporary_pdo.result["body_error"] = result.get("error", "采集未完成")
+                temporary_pdo.result["body_error"] = result.get("error", "Capture did not complete")
             result["temporary_pdo"] = temporary_pdo.close()
             result["ok"] = result["ok"] and result["temporary_pdo"]["ok"]
         if capture:
@@ -1371,7 +1374,7 @@ def scan_nodes(session, node_ids, probe_timeout):
             try:
                 raw = node.sdo.upload(0x1018, 1)
                 if len(raw) != 4:
-                    raise ValueError(f"VendorId 长度 {len(raw)}，应为 4 字节")
+                    raise ValueError(f"VendorId length is {len(raw)}, expected 4 bytes")
                 vendor = int.from_bytes(raw, "little")
                 rows.append({"can_id": node_id, "vendor_id": vendor, "zeroerr": vendor == 0x5a65726f})
             except SdoCommunicationError as exc:
@@ -1402,7 +1405,7 @@ def discover(args):
     channels = args.channels.split(",") if args.channels else [str(opts["channel"])]
     indices = [int(v) for v in args.device_indices.split(",")] if args.device_indices else [args.device_index]
     if any(v < 0 for v in indices) or (opts["interface"] != "ecan" and args.device_indices):
-        raise ValueError("device-indices 仅用于 ECanVCI 的非负设备序号")
+        raise ValueError("device-indices is only valid for non-negative ECanVCI device indices")
     node_ids = candidates(args.candidates)
     probes = []
     for index in dict.fromkeys(indices):
@@ -1484,7 +1487,7 @@ def identity_state(session):
 def validate_gcan_action(args):
     if (args.interface or os.environ.get("ZEROERR_CAN_INTERFACE")) != "gcan212":
         if args.action in ("gateway-probe", "identity-state"):
-            raise ValueError("此命令仅用于 --interface gcan212")
+            raise ValueError("This command is only for --interface gcan212")
         return
     if getattr(args, "gcan_allow_control", False):
         return  # Explicit, per-command opt-in after identity and setup were confirmed.
@@ -1494,8 +1497,9 @@ def validate_gcan_action(args):
                                 "monitor", "identity", "inspect")
     permitted = permitted or (args.action == "state" and args.state_action == "read")
     if not permitted:
-        raise ValueError("GCAN-212 默认只读，连接前拒绝：写入、运动、停止、失能、复位、保存、PDO配置和capture；"
-                         "身份与接线核对完成并经操作者确认后，才可加 --gcan-allow-control")
+        raise ValueError("GCAN-212 is read-only by default and rejects before connecting: writes, motion, stop, disable, "
+                         "reset, save, PDO config, and capture; add --gcan-allow-control only after identity and wiring "
+                         "are verified and confirmed by the operator")
     if args.action in ("state", "monitor", "identity"):
         from gcan212_bus import READ_OBJECTS
         od = load_object_dictionary()
@@ -1511,39 +1515,38 @@ def validate_gcan_action(args):
         for ref in items:
             obj = resolve(od, ref)
             if (obj.index, obj.subindex) not in READ_OBJECTS:
-                raise ValueError(f"{ref} 不在本轮GCAN-212身份/状态读取范围内")
+                raise ValueError(f"{ref} is outside the GCAN-212 read-only identity/status scope")
 
 
 def parser():
     # Called through scripts/zeroerr.py the usage line names that entry, not this internal file.
-    root = argparse.ArgumentParser(prog=os.environ.get("ZEROERR_PROG") or None, description="ZeroErr CANopen（官网 EDS）")
-    root.add_argument("--interface", help="ecan / gcan212（默认只读）/ gs_usb / slcan / pcan / kvaser / socketcan / "
-                                          "virtual（离线模拟，结果带 simulated）")
+    root = argparse.ArgumentParser(prog=os.environ.get("ZEROERR_PROG") or None, description="ZeroErr CANopen (official EDS)")
+    root.add_argument("--interface", help="ecan / gcan212 (read-only by default) / gs_usb / slcan / pcan / kvaser / socketcan / "
+                                          "virtual (offline simulation; results carry simulated)")
     root.add_argument("--channel",
-                      help="ecan：通道号，如 0；gcan212：网关 IP:端口，如 192.168.1.10:4001；"
-                           "virtual：模拟节点，empty（总线上无设备）或 1、1,2、1-3，分号后加选项，如 "
-                           "1,2;lost=2@3（失联，2@1-6 为可恢复时间窗） 1;fault=1:0x7500[:persist] "
-                           "1;trip=1:0x2310@0.8 1;pos=1:1000 ；完整语法见 canopen/scripts/virtual_drive.py "
-                           "的文档字符串")
+                      help="ecan: channel number, e.g. 0; gcan212: gateway IP:port, e.g. 192.168.1.10:4001; "
+                           "virtual: simulated nodes, 'empty' (no devices on bus) or 1, 1,2, 1-3, followed by semicolon options such as "
+                           "1,2;lost=2@3 (link loss; 2@1-6 for a recoverable window) 1;fault=1:0x7500[:persist] "
+                           "1;trip=1:0x2310@0.8 1;pos=1:1000; see canopen/scripts/virtual_drive.py docstring for full syntax")
     root.add_argument("--local-address",
-                      help="GCAN-212：有线网卡上的本机 IPv4；写 auto（或与 --interface-index 一起省略）时由 "
-                           "scripts/netcheck.py 只读查询、自动选出能直达网关的唯一有线网卡，结果见输出 gcan_binding")
+                      help="GCAN-212: local IPv4 on wired NIC; when 'auto' (or omitted with --interface-index), "
+                           "scripts/netcheck.py performs a read-only lookup to auto-select the unique wired NIC reaching the gateway (reported in gcan_binding)")
     root.add_argument("--interface-index", type=int,
-                      help="GCAN-212：有线网卡序号；与 --local-address auto 同给时须与自动选择结果一致")
+                      help="GCAN-212: wired NIC index; when combined with --local-address auto, must match the auto-selected NIC")
     root.add_argument("--gateway-channel", type=int, choices=(1, 2), default=1,
-                      help="GCAN-212：实际CAN接口，1或2；不等同于原USB-CAN的通道0")
+                      help="GCAN-212: physical CAN channel, 1 or 2; not equivalent to USB-CAN channel 0")
     root.add_argument("--gcan-allow-control", action="store_true",
-                      help="GCAN-212 控制模式：身份与接线核对完成、操作者确认后逐条命令显式加入；"
-                           "不加时只允许网关探测、发现和身份/状态读取")
-    root.add_argument("--can-id", type=int, help="单节点命令的 Node ID")
-    root.add_argument("--pp-diagnostics-output", help="可选：保存原始SDO及PP阶段证据，不增加运动命令；非实机根因结论")
-    root.add_argument("--identity-record", help="完整身份JSON；当前连接在运动前重新读取并核对身份与每轴刻度")
-    root.add_argument("--isolated-identity-bus", action="store_true", help="确认身份记录所列完整隔离总线范围仍适用于当前连接")
-    root.add_argument("--can-ids", help="多节点命令的节点列表，如 1,2,3 或 1-4；只用于 monitor/identity/"
+                      help="GCAN-212 control mode: add explicitly per command after identity and wiring are confirmed by the operator; "
+                           "omitting it allows only gateway-probe, discover, and identity/status reads")
+    root.add_argument("--can-id", type=int, help="Node ID for single-node commands")
+    root.add_argument("--pp-diagnostics-output", help="Optional: save raw SDO and PP stage evidence without adding motion commands; not a hardware root-cause conclusion")
+    root.add_argument("--identity-record", help="Full identity JSON; re-read and verified against per-axis identity and scale on the current connection before motion")
+    root.add_argument("--isolated-identity-bus", action="store_true", help="Confirm that the complete isolated bus scope in the identity record still applies to this connection")
+    root.add_argument("--can-ids", help="Node list for multi-node commands, e.g. 1,2,3 or 1-4; only for monitor/identity/"
                                         "stop-all/disable-all/axis-move/queue/multi-move")
     root.add_argument("--bitrate", type=int, default=1000000)
     root.add_argument("--serial-baud", type=int, default=115200)
-    root.add_argument("--dll", help="可选 GCAN DLL 路径；默认按 Python 位数使用包内 DLL")
+    root.add_argument("--dll", help="Optional GCAN DLL path; defaults to the bundled architecture-matching DLL")
     root.add_argument("--device-type", type=int, default=4)
     root.add_argument("--device-index", type=int, default=0)
     root.add_argument("--timeout", type=positive, default=.5)
@@ -1552,28 +1555,28 @@ def parser():
     look.add_argument("query", nargs="?", default="")
     look.add_argument("--output")
     actions.add_parser("adapters")
-    actions.add_parser("gateway-probe", help="只收网关状态通知/CAN记录，不发任何CAN帧")
-    actions.add_parser("identity-state", help="逐项读取身份及状态，保留成功项和失败原因")
-    snapshot = actions.add_parser("inspect", help="只读获取身份和随包官方EDS参数清单，不使能、不复位")
-    snapshot.add_argument("--output", help="将完整设备读取结果保存为UTF-8 JSON")
+    actions.add_parser("gateway-probe", help="Receive gateway status notifications/CAN records only; sends no CAN frames")
+    actions.add_parser("identity-state", help="Read identity and status item by item, preserving both succeeded items and failure causes")
+    snapshot = actions.add_parser("inspect", help="Read-only acquisition of identity and bundled official EDS parameter inventory; no enable or reset")
+    snapshot.add_argument("--output", help="Save full device readout as UTF-8 JSON")
     snapshot.add_argument("--single-joint", action="store_true",
-                          help="当前确认只接一个关节时，追加旧版eTuner厂家型号/序列号只读查询")
+                          help="When confirmed that only a single joint is attached, append legacy eTuner vendor model/serial read-only query")
     scan = actions.add_parser("discover")
     scan.add_argument("--candidates", default="1-64")
     scan.add_argument("--probe-timeout", type=positive, default=.06)
-    scan.add_argument("--device-indices", help="GCAN 设备序号列表，如 0,1；默认仅 device-index")
-    scan.add_argument("--channels", help="依次扫描通道列表，如 0,1；默认仅 channel")
+    scan.add_argument("--device-indices", help="GCAN device index list, e.g. 0,1; defaults to device-index only")
+    scan.add_argument("--channels", help="Channel list to scan sequentially, e.g. 0,1; defaults to channel only")
     state = actions.add_parser("state").add_subparsers(dest="state_action", required=True)
     state.add_parser("read").add_argument("items", nargs="+")
     state.add_parser("write").add_argument("items", nargs="+")
     stop = actions.add_parser("stop")
     for action in ("disable", "save"):
         actions.add_parser(action)
-    reset = actions.add_parser("fault-reset", help="复位前后读取故障码和状态字；只复位，不使能、不续跑")
-    reset.add_argument("--reset-timeout", type=positive, default=3, help="等待故障位清除的秒数")
+    reset = actions.add_parser("fault-reset", help="Read ErrorCode and Statusword before and after reset; resets only without enabling or resuming")
+    reset.add_argument("--reset-timeout", type=positive, default=3, help="Seconds to wait for fault bit to clear")
     reset.add_argument("--observe-seconds", type=float, default=0,
-                       help="复位后只读观察秒数（读状态字/故障码/位置/速度），0 表示不观察")
-    reset.add_argument("--interval-ms", type=int, default=100, help="观察时的读取周期 ms")
+                       help="Read-only observation seconds after reset (Statusword/ErrorCode/Pos/SpdActual); 0 skips observation")
+    reset.add_argument("--interval-ms", type=int, default=100, help="Observation read interval in ms")
     config = actions.add_parser("pdo-config")
     config.add_argument("--sources", default=DEFAULT_SOURCES)
     config.add_argument("--interval-ms", type=int, default=10)
@@ -1588,22 +1591,22 @@ def parser():
     motion.add_argument("--decel", type=int)
     motion.add_argument("--configure-pdo", action="store_true")
     motion.add_argument("--position-guard", type=int,
-                        help="可选：相对起点的位置限位 ±count；运行中越界立即 Halt 并报告越界值")
+                        help="Optional: position guard +/-count relative to start position; Halts immediately and reports excursion if exceeded")
     motion.add_argument("--mean-window-start", type=float,
-                        help="velocity：平均速度窗口起点，秒，相对实际速度指令时刻 t0")
-    motion.add_argument("--mean-window-end", type=float, help="velocity：平均速度窗口终点，秒，相对 t0")
+                        help="velocity: start of mean-velocity window in seconds relative to actual velocity command time t0")
+    motion.add_argument("--mean-window-end", type=float, help="velocity: end of mean-velocity window in seconds relative to t0")
     for item in (capture, motion):
-        item.add_argument("--temporary-pdo", action="store_true", help="临时PDO事务；须已失能，结束停机失能并按合同恢复")
-        item.add_argument("--exclusive-pdo-bus", action="store_true", help="本次已核实独占、完整物理总线范围")
+        item.add_argument("--temporary-pdo", action="store_true", help="Temporary PDO transaction; requires disabled drive, stops/disables and restores per contract on exit")
+        item.add_argument("--exclusive-pdo-bus", action="store_true", help="Confirm exclusive, complete physical bus scope for this run")
         item.add_argument("--pdo-restore-contract", choices=("exact", "effective"), default="exact")
-        item.add_argument("--pdo-evidence", help="新目录：写前快照、计划、写入日志及恢复结果")
+        item.add_argument("--pdo-evidence", help="New directory for before-image snapshot, plan, write journal, and restoration result")
         item.add_argument("--seconds", type=positive, required=True)
         item.add_argument("--after", choices=["stop", "preserve"], required=True,
-                          help="明确指定结束动作：stop=Halt 停止；preserve=保持运动")
+                          help="Explicit end action: stop=Halt to stop; preserve=keep motion running")
         item.add_argument("--method", choices=["sdo", "pdo"], default="sdo")
         item.add_argument("--interval-ms", type=int, default=10)
         item.add_argument("--sources", default=DEFAULT_SOURCES)
-        item.add_argument("--output", help="CSV 路径；capture 省略则输出 JSONL")
+        item.add_argument("--output", help="CSV path; if omitted in capture, emits JSONL")
     for item in (stop, capture, motion):
         add_stop_arguments(item)
     import motion_jobs
@@ -1614,9 +1617,10 @@ def parser():
 def add_stop_arguments(item):
     item.add_argument("--stop-timeout", type=positive, default=5)
     item.add_argument("--stop-speed-tolerance", type=positive, default=STOP_SPEED_TOLERANCE,
-                      help="count/s，默认 10（工具策略）；停稳确认每次读数 |SpdActual| ≤ 此值，位置作业到位稳定判定同样适用。"
-                           "须明显小于运动速度 |--speed|（位置作业、velocity-run、motion --after stop），不小于时在发任何命令前拒绝")
-    item.add_argument("--stop-position-tolerance", type=positive, default=2, help="count，确认窗口内位置极差")
+                      help="count/s, default 10 (tool policy); every sample during standstill confirmation and position-job "
+                           "arrival hold must satisfy |SpdActual| <= this value. Must be strictly below motion speed |--speed| "
+                           "(position jobs, velocity-run, motion --after stop), otherwise rejected before any command is sent")
+    item.add_argument("--stop-position-tolerance", type=positive, default=2, help="count, max position spread during confirmation window")
     item.add_argument("--stop-stable-seconds", type=positive, default=.2)
 
 
@@ -1630,7 +1634,7 @@ def main(argv=None):
     try:
         validate_gcan_action(args)
         if args.action == "inspect" and args.output and Path(args.output).exists():
-            raise ValueError(f"输出文件已存在，不覆盖：{args.output}")
+            raise ValueError(f"Output file already exists; refusing to overwrite: {args.output}")
         if args.action == "dictionary":
             od = load_object_dictionary()
             rows = [metadata(v) for v in variables(od)]
@@ -1662,43 +1666,43 @@ def main(argv=None):
             return 0 if result["ok"] else 1
         import motion_jobs
         if bool(args.identity_record) != bool(args.isolated_identity_bus):
-            raise ValueError("--identity-record 与 --isolated-identity-bus 须一同使用")
+            raise ValueError("--identity-record and --isolated-identity-bus must be used together")
         if args.identity_record and args.action not in (*motion_jobs.POINT_JOBS, "motion", "velocity-run"):
-            raise ValueError("身份绑定选项仅用于运动作业")
+            raise ValueError("Identity binding options are only valid for motion jobs")
         multi_capable = args.action in motion_jobs.MULTI_ACTIONS or args.action == "monitor"
         if args.can_ids and not multi_capable:
-            raise ValueError("--can-ids 只用于多节点命令（monitor/identity/stop-all/disable-all/axis-move/"
-                             "queue/multi-move）；单轴命令用 --can-id 指定唯一节点")
+            raise ValueError("--can-ids is only for multi-node commands (monitor/identity/stop-all/disable-all/axis-move/"
+                             "queue/multi-move); use --can-id for single-axis commands")
         multi = args.action in motion_jobs.MULTI_ACTIONS or (args.action == "monitor" and args.can_ids)
         if not multi and (args.can_id is None or not 1 <= args.can_id <= 127):
-            raise ValueError("指定 --can-id 1–127")
+            raise ValueError("Specify --can-id 1-127")
         if getattr(args, "interval_ms", 10) not in range(1, 65536):
-            raise ValueError("interval-ms 范围为 1–65535 ms")
+            raise ValueError("interval-ms must be in 1-65535 ms")
         if args.action in motion_jobs.ACTIONS or args.action == "fault-reset":
             motion_jobs.validate(args)
         if args.action in ("capture", "motion") and getattr(args, "temporary_pdo", False):
             if args.method != "pdo" or args.after != "stop" or not args.exclusive_pdo_bus:
-                raise ValueError("temporary-pdo须配method pdo、after stop及已确认exclusive-pdo-bus")
+                raise ValueError("temporary-pdo requires --method pdo, --after stop, and confirmed --exclusive-pdo-bus")
             if getattr(args, "configure_pdo", False):
-                raise ValueError("temporary-pdo与旧configure-pdo不能同时使用")
+                raise ValueError("temporary-pdo cannot be combined with legacy configure-pdo")
         if args.action == "motion":
             if args.position_guard is not None and args.position_guard <= 0:
-                raise ValueError("--position-guard 需要正整数 count")
+                raise ValueError("--position-guard requires a positive integer count")
             if (args.mean_window_start is None) != (args.mean_window_end is None):
-                raise ValueError("--mean-window-start 与 --mean-window-end 成对给出")
+                raise ValueError("--mean-window-start and --mean-window-end must be given as a pair")
             if args.mean_window_start is not None and (
                     args.mode != "velocity" or not 0 <= args.mean_window_start < args.mean_window_end):
-                raise ValueError("平均速度窗口只用于 velocity，且 0 ≤ 起点 < 终点")
+                raise ValueError("Mean velocity window is only for velocity mode with 0 <= start < end")
             if args.configure_pdo and args.method != "pdo":
-                raise ValueError("configure-pdo 与 method pdo 配套使用")
+                raise ValueError("configure-pdo must be used with --method pdo")
             if args.method == "pdo" and args.configure_pdo and args.interval_ms > 6553:
-                raise ValueError("PDO interval-ms 最大 6553 ms")
+                raise ValueError("PDO interval-ms maximum is 6553 ms")
             if args.mode in ("velocity", "position") and args.speed is None:
-                raise ValueError("位置/速度运动需要 --speed")
+                raise ValueError("Position/velocity motion requires --speed")
             if args.mode == "position" and (args.target is None or args.speed <= 0):
-                raise ValueError("位置运动需要 --target 和正值 --speed")
+                raise ValueError("Position motion requires --target and a positive --speed")
             if args.mode == "current" and (args.ma is None or not math.isfinite(args.ma)):
-                raise ValueError("电流运动需要有限数 --ma")
+                raise ValueError("Current motion requires a finite --ma")
             if args.after == "stop" and args.mode in ("velocity", "position"):
                 check_speed_threshold(args.stop_speed_tolerance, args.speed)
         stage = "adapter_open"
@@ -1716,11 +1720,11 @@ def main(argv=None):
                 else:
                     name, sep, value = ref.partition("=")
                     if not sep:
-                        raise ValueError("使用 NAME=整数")
+                        raise ValueError("Use NAME=integer")
                     value = int(value, 0)
                     obj = resolve(session.od, name)
                     if obj.index == 0x1010:
-                        raise ValueError("保存使用 save 命令")
+                        raise ValueError("Use the 'save' command to store parameters")
                     before = session.read(name)
                     after = session.write(name, value) if before != value else before
                     rows.append({"ref": name, "before": before, "after": after})
@@ -1753,7 +1757,7 @@ def main(argv=None):
             result = motion_jobs.run(session, args)
         elif args.action == "save":
             session.write("StoreParameters", 0x65766173, False)
-            session.wait_for(lambda: session.read("StoreParameters") == 2, "保存状态未到 2", 8)
+            session.wait_for(lambda: session.read("StoreParameters") == 2, "StoreParameters status did not reach 2", 8)
             result["saved"] = True
         elif args.action == "pdo-config":
             with session.phase("pdo_mapping"):

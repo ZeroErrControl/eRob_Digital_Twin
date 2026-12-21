@@ -28,7 +28,7 @@ def parse_reply(raw):
     if raw == b"\x80":
         return {"status": "unsupported_or_error", "raw_hex": raw.hex()}
     if len(raw) != 5 or raw[-1] != 0x3E:
-        raise ValueError("厂家身份回复格式不符；停止本次读取，不重试")
+        raise ValueError("Vendor identity reply format mismatch; stopping read without retry")
     return {"status": "read", "value": int.from_bytes(raw[:4], "big"), "raw_hex": raw.hex()}
 
 
@@ -37,7 +37,7 @@ def validate_bus_scope(nodes):
     ids = list(nodes)
     if (not ids or any(isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 63 for n in ids)
             or len(set(ids)) != len(ids)):
-        raise ValueError("旧厂家身份协议的隔离总线清单须为不重复的1..63节点；CANopen标准节点范围仍为1..127")
+        raise ValueError("Isolated bus list for legacy vendor identity protocol must contain unique nodes in 1..63; standard CANopen node range remains 1..127")
     return ids
 
 
@@ -51,10 +51,10 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
               "serial_number": None, "can_id": node_id, "frames": [],
               "source": "eTuner V13.80 main table, CustomArray 0x0201",
               "correlation": "addressed_serial_query_without_echoed_index",
-              "correlation_limit": "回复不回显对象或事务号；静默边界不能绝对识别任意迟到帧"}
+              "correlation_limit": "Replies do not echo object index or transaction ID; quiet boundaries cannot distinguish arbitrary late frames with certainty"}
     taint = getattr(session, "_vendor_identity_taint", {})
     if node_id in taint:
-        result.update(reason="本连接此前身份事务失败或受污染，拒绝在同连接自动重采",
+        result.update(reason="A prior identity transaction failed or was tainted on this connection; refusing automatic re-acquisition on the same connection",
                       reason_code="connection_tainted", prior_failure=taint[node_id])
         return result
     scoped = False
@@ -66,17 +66,17 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
             return result
     if ((not single_joint and not scoped) or isinstance(node_id, bool)
             or not isinstance(node_id, int) or not 1 <= node_id <= 63):
-        result["reason"] = "厂家路径须确认单关节或完整隔离总线清单，兼容节点范围1..63"
+        result["reason"] = "Vendor path requires confirming a single joint or complete isolated bus list, with compatible node range 1..63"
         return result
     if identity.get("hardware_version") != "1005":
-        result["reason"] = "本路径当前只核对了1005硬件命令表；其他版本保留标准读取结果"
+        result["reason"] = "This path has only been verified against hardware version 1005 command table; other versions keep standard read results"
         return result
     if not identity.get("optional_identity_complete"):
-        result["reason"] = "前序标准身份读取未完整完成，不继续厂家查询"
+        result["reason"] = "Prior standard identity read did not finish completely; skipping vendor query"
         return result
     queries = tuple(QUERIES if query_order is None else query_order)
     if len(queries) != len(QUERIES) or set(queries) != set(QUERIES):
-        result["reason"] = "厂家查询只接受完整白名单的排列"
+        result["reason"] = "Vendor query only accepts a permutation of the full allowlist"
         return result
     try:
         if guard:
@@ -85,11 +85,11 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
             raw = request_identity(session.node.sdo, b"\x40\x18\x10\x01\0\0\0\0", 0x1018, 1)
             if (raw[0] not in (0x42, 0x43) or raw[1:4] != b"\x18\x10\x01"
                     or int.from_bytes(raw[4:], "little") != ZEROERR_VENDOR):
-                raise ValueError("设备厂商身份不匹配")
+                raise ValueError("Device vendor identity mismatch")
         if guard:
             guard()
     except KeyboardInterrupt:
-        result.update(cancelled=True, reason="标准厂商锚点读取被中断")
+        result.update(cancelled=True, reason="Standard vendor anchor read interrupted")
         return result
     except Exception as exc:
         result["reason"] = f"{type(exc).__name__}: {exc}"
@@ -131,7 +131,7 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
             except Empty:
                 pass
             else:
-                raise ValueError("厂家回复通道出现非请求数据，停止读取")
+                raise ValueError("Unsolicited data appeared on vendor reply channel; stopping read")
             sent_at = time.perf_counter()
             result["frames"].append({"direction": "tx_attempt", "can_id": request_id,
                                       "name": name, "raw_hex": payload, "monotonic_s": sent_at})
@@ -139,11 +139,11 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
             try:
                 packet = replies.get(timeout=max(0.1, session.args.timeout))
             except Empty as exc:
-                raise TimeoutError("厂家身份读取超时，已停止，不发送后续请求") from exc
+                raise TimeoutError("Vendor identity read timed out; stopped without sending further requests") from exc
             if guard:
                 guard()
             if packet["can_id"] != reply_id or packet["received_monotonic_s"] < sent_at:
-                raise ValueError("厂家回复地址或本机接收边界不符")
+                raise ValueError("Vendor reply COB-ID or host receive boundary mismatch")
             row = {"name": name, "request_can_id": request_id, "reply_can_id": packet["can_id"],
                    "request_hex": payload, "sent_monotonic_s": sent_at,
                    "received_monotonic_s": packet["received_monotonic_s"], **parse_reply(packet["data"])}
@@ -156,24 +156,24 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
                     result.update(scale_read=True, load_encoder_counts_per_rev=row["value"])
             if require_scale and name in ("CustomArray[1]", "CustomArray[2]", "CustomArray[5]") and (
                     row["status"] != "read" or row["value"] == 0):
-                raise ValueError(f"完整身份必要字段{name}不可用，停止批次")
+                raise ValueError(f"Required full-identity field {name} is unavailable; stopping batch")
             if require_scale and name == "LoadEncRes" and (
                     row["status"] != "read" or not 0 < row["value"] <= 0xFFFFFFFF):
-                raise ValueError("本节点LoadEncRes未读得有效正整数，停止完整身份批次")
+                raise ValueError("Node LoadEncRes did not return a valid positive integer; stopping full-identity batch")
             if name in ("zeIdentity[3]", "zeIdentity[4]"):
                 if row["status"] != "read":
                     result["reason_code"] = "anchor_unavailable"
-                    raise ValueError("厂家硬件/固件锚点未能读取；不是已读值不匹配")
+                    raise ValueError("Vendor hardware/firmware anchor could not be read (not a value mismatch)")
                 expected = identity.get("hardware_version" if name.endswith("[3]") else "firmware_version")
                 if str(row.get("value")) != expected:
                     result["reason_code"] = "anchor_mismatch"
-                    raise ValueError("厂家身份字段与本节点的标准CANopen身份不一致")
+                    raise ValueError("Vendor identity field does not match this node's standard CANopen identity")
         try:
             replies.get(timeout=0.1)
         except Empty:
             pass
         else:
-            raise ValueError("最后一项读取后有额外回复，不采用本次解码结果")
+            raise ValueError("Extra reply received after final query; discarding decoded result")
         if guard:
             guard()
         decoded = decode_identity({i: values.get(f"CustomArray[{i}]") for i in (1, 2, 5, 6, 7, 8, 9)},
@@ -192,11 +192,11 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
                                          ("ContCL", "PeakCL", "PolePrs", "EncRes", "LoadEncRes",
                                           "UseLoadMultiT", "GearRatio", "MaxTorque") if name in values})
         if not complete:
-            result["reason"] = "已完成查询，但型号或序列号字段不足，未解码为完整身份"
+            result["reason"] = "Queries completed, but model or serial fields are insufficient to decode full identity"
         elif require_scale and not scale_read:
-            result["reason"] = "型号和序列号已读得，但本节点LoadEncRes未读得有效正整数"
+            result["reason"] = "Model and serial number were read, but node LoadEncRes did not return a valid positive integer"
     except KeyboardInterrupt:
-        result.update(cancelled=True, reason="厂家身份读取被中断，未发送后续请求")
+        result.update(cancelled=True, reason="Vendor identity read interrupted; no further requests sent")
     except Exception as exc:
         result["reason"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -205,7 +205,7 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
                 finish()
         except Exception as exc:
             result.update(ok=False, cleanup_error=f"{type(exc).__name__}: {exc}",
-                          reason="厂家查询窗口关闭失败")
+                          reason="Failed to close vendor query window")
         finally:
             if on_window:
                 on_window(None)
@@ -213,7 +213,7 @@ def read_vendor_identity(session, node_id, identity, single_joint=False, *,
                 network.unsubscribe(reply_id, receive)
             except Exception as exc:
                 result.update(ok=False, unsubscribe_error=f"{type(exc).__name__}: {exc}",
-                              reason="厂家回复订阅清理失败")
+                              reason="Failed to clean up vendor reply subscription")
         if not result["ok"]:
             result["identity_complete"] = False
             result.setdefault("reason_code", "transaction_failed")

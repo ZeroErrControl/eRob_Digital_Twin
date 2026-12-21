@@ -49,18 +49,18 @@ def load_dll(explicit=None):
     bits = c.sizeof(c.c_void_p) * 8
     arch = "x64" if bits == 64 else "x86"
     if not path.is_file():
-        raise ECanLibraryError(f"ECAN SDK 文件不存在：{path}", reason="sdk_missing", path=path,
-                               advice=f"从 GCAN 官网（{GCAN_SDK_URL}）下载对应 {arch} 版本的 ECanVCI SDK 放入 communication/vendor/windows/{arch}/（见 communication/vendor/README.md），或用 --dll / ZEROERR_ECAN_DLL 指定")
+        raise ECanLibraryError(f"ECAN SDK file not found: {path}", reason="sdk_missing", path=path,
+                               advice=f"Download the {arch} ECanVCI SDK from the GCAN website ({GCAN_SDK_URL}) and place it in communication/vendor/windows/{arch}/ (see communication/vendor/README.md), or specify it with --dll / ZEROERR_ECAN_DLL")
     try:
         return c.WinDLL(str(path))
     except OSError as exc:
         code = getattr(exc, "winerror", None)
         if code == 193:
             reason = "sdk_architecture"
-            advice = f"确认厂商 SDK 文件有效，且与当前 {bits} 位 Python 同为 {arch}；不要混用 x86/x64 DLL"
+            advice = f"Verify that the vendor SDK file is valid and matches this {bits}-bit Python ({arch}); do not mix x86/x64 DLLs"
         else:
             reason = "sdk_load"
-            advice = "保留厂商 SDK 的完整配套 DLL；按原始加载错误检查缺失依赖或文件权限"
+            advice = "Keep the complete companion DLLs from the vendor SDK; check missing dependencies or file permissions from the original load error"
             # Python's ctypes can replace WinError 126 with a FileNotFoundError
             # that has neither errno nor winerror. The target itself exists.
             if code == 126 or isinstance(exc, FileNotFoundError):
@@ -68,11 +68,12 @@ def load_dll(explicit=None):
                     c.CDLL("msvcr120.dll")
                 except OSError as runtime_exc:
                     reason = "vc2013_runtime"
-                    advice = (f"当前 {bits} 位进程无法加载 MSVCR120.dll（缺失或不可用）：{runtime_exc}。"
-                              f"从微软官方页面安装或修复 Visual C++ 2013 Redistributable（{arch}，"
-                              f"vcredist_{arch}.exe），完成后重新自检；2015–2022 运行库不能替代 2013。"
-                              "不要从 Office 或其他程序复制 DLL 到工具包")
-        raise ECanLibraryError(f"ECAN SDK 加载失败：{path}；{exc}。{advice}",
+                    advice = (f"This {bits}-bit process cannot load MSVCR120.dll (missing or unusable): {runtime_exc}. "
+                              f"Install or repair Visual C++ 2013 Redistributable ({arch}, "
+                              f"vcredist_{arch}.exe) from Microsoft's official page, then re-run selfcheck; "
+                              "2015-2022 runtimes cannot replace 2013. "
+                              "Do not copy DLLs from Office or other programs into the toolkit")
+        raise ECanLibraryError(f"Failed to load ECAN SDK: {path}; {exc}. {advice}",
                                reason=reason, advice=advice, path=path) from exc
 
 
@@ -108,14 +109,14 @@ def sdk_stdout_to_stderr():
                 stream.flush()
         crt = _sdk_crt()
         if crt.fflush(None) != 0:
-            raise RuntimeError("ECAN 初始化前无法刷新 MSVCR120 输出；未打开设备")
+            raise RuntimeError("Cannot flush MSVCR120 output before ECAN initialization; device not opened")
         saved = crt._dup(1)
         if saved < 0:
-            raise RuntimeError("ECAN 无法备份 MSVCR120 stdout；未打开设备")
+            raise RuntimeError("ECAN cannot duplicate MSVCR120 stdout; device not opened")
         body_error = None
         try:
             if crt._dup2(2, 1) != 0:
-                raise RuntimeError("ECAN 无法将 MSVCR120 stdout 转向 stderr；未打开设备")
+                raise RuntimeError("ECAN cannot redirect MSVCR120 stdout to stderr; device not opened")
             yield
         except BaseException as exc:
             body_error = exc
@@ -124,18 +125,18 @@ def sdk_stdout_to_stderr():
             errors = []
             try:
                 if crt.fflush(None) != 0:
-                    errors.append("刷新原生输出失败")
+                    errors.append("failed to flush native output")
             finally:
                 try:
                     if crt._dup2(saved, 1) != 0:
-                        errors.append("恢复原生 stdout 失败")
+                        errors.append("failed to restore native stdout")
                 finally:
                     if crt._close(saved) != 0:
-                        errors.append("关闭原生 stdout 备份失败")
+                        errors.append("failed to close native stdout backup")
             if errors:
-                message = "ECAN 初始化输出处理失败：" + "；".join(errors)
+                message = "ECAN initialization output handling failed: " + "; ".join(errors)
                 if body_error is not None:
-                    message += f"；初始化原始错误：{body_error}"
+                    message += f"; original initialization error: {body_error}"
                 raise RuntimeError(message) from body_error
 
 
@@ -156,9 +157,9 @@ class Config(c.Structure):
 class ECanBus(can.BusABC):
     def __init__(self, channel=0, *, dll=None, device_type=4, device_index=0, bitrate=1000000):
         if sys.platform != "win32":
-            raise RuntimeError("ECanVCI 后端使用 Windows SDK；Mac 使用支持 macOS 的适配器")
+            raise RuntimeError("The ECanVCI backend uses a Windows SDK; on macOS use a macOS-compatible adapter")
         if bitrate != 1000000:
-            raise ValueError("本 eRob EDS 的总线速率为 1 Mbps")
+            raise ValueError("This eRob EDS bus bitrate is 1 Mbps")
         super().__init__(channel=int(channel))
         self.address = (device_type, device_index, int(channel))
         self.pending = deque()
@@ -182,13 +183,13 @@ class ECanBus(can.BusABC):
             with sdk_stdout_to_stderr():
                 try:
                     if self.dll.OpenDevice(device_type, device_index, 0) != 1:
-                        raise can.CanInitializationError("OpenDevice 失败：检查驱动、连接和适配器占用")
+                        raise can.CanInitializationError("OpenDevice failed: check driver, connection, and whether the adapter is in use")
                     self.opened = True
                     config = Config(0, 0xffffffff, 0, 0, 0, 0x14, 0)
                     if self.dll.InitCAN(*self.address, c.byref(config)) != 1:
-                        raise can.CanInitializationError("InitCAN 失败")
+                        raise can.CanInitializationError("InitCAN failed")
                     if self.dll.StartCAN(*self.address) != 1:
-                        raise can.CanInitializationError("StartCAN 失败")
+                        raise can.CanInitializationError("StartCAN failed")
                     time.sleep(.01)
                 except BaseException:
                     self.shutdown()
@@ -201,13 +202,13 @@ class ECanBus(can.BusABC):
 
     def send(self, msg, timeout=None):
         if msg.is_fd or len(msg.data) > 8:
-            raise ValueError("CANopen 使用 Classical CAN，单帧最多 8 字节")
+            raise ValueError("CANopen uses Classical CAN with at most 8 bytes per frame")
         frame = Frame()
         frame.ID, frame.ExternFlag, frame.RemoteFlag = msg.arbitration_id, msg.is_extended_id, msg.is_remote_frame
         frame.DataLen = msg.dlc
         frame.Data[:len(msg.data)] = bytes(msg.data)
         if self.dll.Transmit(*self.address, c.byref(frame), 1) != 1:
-            raise can.CanOperationError("Transmit 失败")
+            raise can.CanOperationError("Transmit failed")
 
     def _recv_internal(self, timeout):
         deadline = None if timeout is None else time.monotonic() + timeout
@@ -215,11 +216,11 @@ class ECanBus(can.BusABC):
             frames = (Frame * 128)()
             count = self.dll.Receive(*self.address, frames, 128, 0)
             if count == 0xffffffff or count > 128:
-                raise can.CanOperationError("Receive 失败")
+                raise can.CanOperationError("Receive failed")
             stamp = time.time()
             for frame in frames[:count]:
                 if frame.DataLen > 8:
-                    raise can.CanOperationError("无效 CAN DLC")
+                    raise can.CanOperationError("Invalid CAN DLC")
                 # Host receive time is explicit; no claim of a synchronized device clock.
                 self.pending.append(can.Message(timestamp=stamp, arbitration_id=frame.ID,
                     is_extended_id=bool(frame.ExternFlag), is_remote_frame=bool(frame.RemoteFlag),

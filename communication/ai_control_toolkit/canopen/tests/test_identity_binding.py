@@ -48,7 +48,7 @@ class BindingTests(unittest.TestCase):
             session = MemorySession()
             with patch.object(jobs, "identity", return_value=current) as read:
                 for _ in range(2):
-                    with self.assertRaisesRegex(ValueError, "不一致"):
+                    with self.assertRaisesRegex(ValueError, "does not match"):
                         ib.ensure_identity_binding(session, self.args, [4])
                 self.assertEqual(read.call_count, 2)
                 self.assertFalse(session.identity_binding["ok"])
@@ -76,7 +76,7 @@ class BindingTests(unittest.TestCase):
         current = copy.deepcopy(self.record)
         current["nodes"][1]["serial_number"] = "replacement"
         with patch.object(jobs, "identity", return_value=current):
-            with self.assertRaisesRegex(ValueError, "不一致"):
+            with self.assertRaisesRegex(ValueError, "does not match"):
                 jobs.point_job(session, "test", {4: []}, self.args)
         self.assertFalse(session.trace)
 

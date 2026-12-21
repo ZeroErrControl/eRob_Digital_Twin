@@ -1,127 +1,126 @@
-# 单位与换算
+# Units & Conversions
 
-本页回答：位置、速度、加减速度、电流相关对象用什么单位；输出端每圈多少 count；换算要不要减速比。换算工具见文末 `scripts/zeroerr.py units`。
+This page answers: what units position, velocity, acceleration/deceleration, and current objects use; how many counts per revolution apply on the output side; and whether reduction ratios enter the conversion. See `scripts/zeroerr.py units` at the end of this page for the conversion CLI.
 
-标注：〔原文〕资料明写；〔推断〕由原文推出、资料未直接写；〔未给出〕资料查不到；〔不一致〕资料之间说法不同。
+Evidence tags: `[Source]` explicitly stated in official documentation; `[Inferred]` deduced from official statements without a verbatim quote; `[Not Stated]` absent from official documentation; `[Inconsistent]` conflicting statements across official sources.
 
-## 资料与引用写法
+## Reference Materials & Citations
 
-| 简称 | 随包文件 | 说明 |
+| Short Name | File / Location | Description |
 |---|---|---|
-| V1.10 | `ethercat/references/official/eRob_CANopen_EtherCAT_v1.10.pdf` | CANopen / EtherCAT 通讯手册 |
-| V3.44 | `ethercat/references/official/eRob_User_Manual_v3.44.pdf` | 关节模组用户手册 |
-| EDS | `canopen/references/eds/ZeroErr Driver_V1.5.eds` | 文本文件，`L` 即该文件行号 |
-| ESI | `ethercat/references/esi/ZeroErr Driver_V3.2.0.xml` | 文本文件，`L` 即该文件行号 |
-| PyReadme | 官方 CANopen Python 示例程序说明 | 未随包发布（到 ZeroErr 下载页获取）；是示例默认配置，不是产品规格 |
+| `V1.10` | `eRob_CANopen_EtherCAT_v1.10.pdf` (see [SOURCES.md](../SOURCES.md) for download) | CANopen / EtherCAT Communication Manual |
+| `V3.44` | `eRob_User_Manual_v3.44.pdf` (see [SOURCES.md](../SOURCES.md) for download) | eRob Robotic Joint Module User Manual |
+| `EDS` | `../reference/ZeroErr Driver_V1.5.eds` (relative to toolkit root; originally `canopen/references/eds/ZeroErr Driver_V1.5.eds`) | Plain text file; `L` denotes the line number in this file |
+| `ESI` | `../reference/ZeroErr Driver_V3.2.0.xml` (relative to toolkit root; originally `ethercat/references/esi/ZeroErr Driver_V3.2.0.xml`) | Plain text file; `L` denotes the line number in this file |
+| `PyReadme` | Official CANopen Python example README | Not distributed here (available on the ZeroErr download page); example defaults only, not a product specification |
 
-手册引用以 `P`（PDF 页码）和章节号为准，按它在随包 PDF 中查找。手册条目里的 `L` 是整理时所用纯文本版的行号，纯文本版不随包发布，只用于开发方回溯，客户与 AI 不必理会；EDS、ESI 的 `L` 是随包文件本身的行号。
+For PDF manuals, locate entries by `P` (PDF page number) and section number. Line markers `L` on manual citations refer to internal plain-text extractions used during documentation compilation and may be ignored by readers; `L` markers on `EDS` and `ESI` refer directly to lines in the distributed files.
 
-## 一、运动对象单位
+## 1. Motion Object Units
 
-| 对象 | 单位 | 数据类型 | 输出端还是电机端 | 出处 |
+| Object | Unit | Data Type | Output Side vs. Motor Side | Citation |
 |---|---|---|---|---|
-| 0x6064 实际位置 | plus（count） | DINT | 输出端〔原文〕 | V1.10 L9136–9137 P205：“此对象表示输出端编码器反馈的位置实际值”；V3.44 §9.1–9.2 P51–52 对 EtherCAT/CANopen 给出“6064h 值=圈数 × 分辨率 + 单圈位置”，分辨率指输出端编码器；实际设备取本次实读 LoadEncRes，不将手册19位示例当默认值 |
-| 0x607A 目标位置 | plus | DINT | 与 0x6064 同一刻度〔推断〕 | 单位见 V1.10 L9423 P211。依据：V1.10 L2147 P60：“读取实际位置 0x6064，设置目标位置 0x607A 等于当前实际位置值”；V3.44 L1453–1460 P57 用 524288 刻度的数值写 607Dh 限位，表 9-1 再拿 607Ah 与限位比较（L1474） |
-| 0x606C 实际速度 | plus/s | DINT | 输出端〔原文+推断〕 | 单位见 V1.10 L9224 P207。V3.44 L1676–1677 P62：“运行速度设定是直接设定输出端的转速，速度反馈是输出端的转速反馈”；该句未点名对象号，对应到 0x606C/0x60FF 为推断 |
-| 0x60FF 目标速度 | plus/s | DINT | 同上 | V1.10 L9873 P222 |
-| 0x6081 轮廓速度 | plus/s | UDINT | 输出端〔原文链+推断〕 | V1.10 L9523–9525 P214：“对应上位机运动界面：速度”；V3.44 L1785–1786 P66：“关节输出端的当前位置显示和速度参数设定，数值是以编码器分辨率为单位” |
-| 0x6083 轮廓加速度 / 0x6084 轮廓减速度 | plus/s² | UDINT | 与速度同一刻度〔推断〕 | V1.10 L9543、L9552 P214 |
-| 0x6065 跟随误差窗口 / 0x6067 位置窗口 | plus | 手册 UDINT，EDS INTEGER32〔不一致〕 | 同位置刻度〔推断〕 | V1.10 L9145 P205、L9177 P206；EDS L1529、L1537 |
+| `0x6064` Actual Position | `plus` (`count`) | `DINT` | Output side `[Source]` | V1.10 L9136–9137 P205: "this object represents the actual position feedback from the output-side encoder"; V3.44 §9.1–9.2 P51–52 specifies for both EtherCAT and CANopen: `6064h = turns × resolution + single_turn_position`, where resolution is the output-side encoder. Always use the live `LoadEncRes` read from the target device rather than treating the manual's 19-bit example as a default |
+| `0x607A` Target Position | `plus` | `DINT` | Same scale as `0x6064` `[Inferred]` | Unit in V1.10 L9423 P211. Basis: V1.10 L2147 P60 ("read actual position `0x6064` and set target position `0x607A` equal to the current actual position"); V3.44 L1453–1460 P57 writes `607Dh` software limits in 524288 scale, and Table 9-1 compares `607Ah` against those limits (L1474) |
+| `0x606C` Actual Velocity | `plus/s` | `DINT` | Output side `[Source + Inferred]` | Unit in V1.10 L9224 P207. V3.44 L1676–1677 P62: "operating speed command directly sets the output-side rotational speed, and velocity feedback is the output-side rotational speed feedback" (mapping to `0x606C`/`0x60FF` is inferred because object numbers are not named in that sentence) |
+| `0x60FF` Target Velocity | `plus/s` | `DINT` | Same as above | V1.10 L9873 P222 |
+| `0x6081` Profile Velocity | `plus/s` | `UDINT` | Output side `[Source chain + Inferred]` | V1.10 L9523–9525 P214: "corresponds to host UI motion panel: Velocity"; V3.44 L1785–1786 P66: "current position display and velocity parameter settings for the joint output side are expressed in encoder resolution units" |
+| `0x6083` Profile Accel / `0x6084` Profile Decel | `plus/s²` | `UDINT` | Same scale as velocity `[Inferred]` | V1.10 L9543, L9552 P214 |
+| `0x6065` Following Error Window / `0x6067` Position Window | `plus` | Manual `UDINT`, EDS `INTEGER32` `[Inconsistent]` | Same scale as position `[Inferred]` | V1.10 L9145 P205, L9177 P206; EDS L1529, L1537 |
 
-速度单位就是 count/s〔原文〕：V3.44 L1684 P63 写“关节速度单位（count/s）”，并给出 count/s 与 RPM、°/s、rad/s 的换算，分母都是 524288（L1684–1694）。“plus”在 V1.10 术语表定义为编码器分辨率单位，“The value is given in [pulses/revolution]”（L215–216 P9）；V3.44 L2578 P92 把一个单位写作“1 个编码器位置（count）”。
+Velocity is directly in `count/s` `[Source]`: V3.44 L1684 P63 states "joint velocity unit (`count/s`)" and gives conversions between `count/s` and `RPM`, `°/s`, and `rad/s`, all using denominator `524288` (L1684–1694). The V1.10 glossary defines `plus` as an encoder resolution unit ("The value is given in [pulses/revolution]", L215–216 P9), and V3.44 L2578 P92 writes one unit as "1 encoder position (`count`)".
 
-## 二、输出端编码器分辨率
+## 2. Output-Side Encoder Resolution
 
-| 项目 | 结论 | 出处 |
+| Item | Conclusion | Citation |
 |---|---|---|
-| 普通型号（S 单圈 / M 多圈） | 19 位，每圈 524288 count〔原文〕 | V3.44 L408 P14：“普通型号为 19 位分辨率”；L1360–1364 P51：输出端编码器“分辨率 19bit”，单圈位置反馈“0~524287”（“一圈输出的位置数”为 2¹⁹，文本提取成“219”）；V1.10 L1580 P48：“负载端单圈编码器的分辨率：524288” |
-| 高精度型号（HS / HM） | 资料写“可提供 20 位分辨率输出能力”〔原文〕；不能仅凭型号默认1048576，当前设备刻度取实读 LoadEncRes | V3.44 L402–407 P14；表 2-3、2-4 选装配置“输出端编码器分辨率 20Bit”（L507、L548）。手册示例按524288与19位写，不代替设备参数 |
-| 电机端编码器 | 17 位，131072〔原文〕；总线可读 0x2240（plus） | V3.44 L1360–1361 P51；V1.10 L1581 P48、L8419–8428 P186 |
-| 多圈位数 | 16 位〔原文〕 | V3.44 L1361–1362 P51 |
-| 是否随外径不同 | 普通型号各外径都是 19 位〔原文〕：表 12-1 对 eRob70～eRob170 都用 524288 计算最大 count/s，例如 eRob142H 速比 50 写 349525 count/s 对应 40 RPM（L1741–1742 P64）。表 2-2（eRob70F/70H/80H/80F）选装配置只列 19Bit（L471 P15）；表 2-3（eRob90H/110H）、表 2-4（eRob142H/170H）同时列 19Bit 和 20Bit（L506–507、L547–548）。70/80 系列有没有 HS/HM 版本，资料未写〔未给出〕 |
-| 是否随代际不同 | 表 2-3 的 eRob110H(V4)/(V6) 选装项相同；各表注明“以上参数只保留最新参数，在不同版本产品中略有差异，具体参数详见各型号、各版本图纸”（L472、L508、L549）。按代际区分的编码器差异资料未写〔未给出〕 |
+| Standard models (`S` single-turn / `M` multi-turn) | 19-bit, `524288 counts/rev` `[Source]` | V3.44 L408 P14 ("standard models have 19-bit resolution"); L1360–1364 P51: output encoder "resolution 19bit", single-turn feedback `0~524287` (`2¹⁹` counts/rev); V1.10 L1580 P48 ("load-side single-turn encoder resolution: `524288`") |
+| High-precision models (`HS` / `HM`) | Manual states "capable of 20-bit resolution output" `[Source]`; never assume `1048576` from model name alone — read live `LoadEncRes` from the target device | V3.44 L402–407 P14; Tables 2-3 & 2-4 optional spec "output-side encoder resolution 20Bit" (L507, L548). Manual examples use 524288 / 19-bit and do not replace live device parameters |
+| Motor-side encoder | 17-bit, `131072` `[Source]`; readable over bus via `0x2240` (`plus`) | V3.44 L1360–1361 P51; V1.10 L1581 P48, L8419–8428 P186 |
+| Multi-turn bits | 16-bit `[Source]` | V3.44 L1361–1362 P51 |
+| Variation across outer diameters | Standard models across all diameters are 19-bit `[Source]`: Table 12-1 uses `524288` for max `count/s` from `eRob70` through `eRob170` (e.g., `eRob142H` ratio 50 lists `349525 count/s` for 40 RPM, L1741–1742 P64). Table 2-2 (`eRob70F`/`70H`/`80H`/`80F`) lists only 19Bit (L471 P15); Tables 2-3 (`eRob90H`/`110H`) and 2-4 (`eRob142H`/`170H`) list both 19Bit and 20Bit (L506–507, L547–548). Whether 70/80 series offer `HS`/`HM` variants is `[Not Stated]` | V3.44 Tables 2-2, 2-3, 2-4, 12-1 |
+| Variation across generations | Table 2-3 lists identical options for `eRob110H(V4)` and `(V6)`; each table notes "parameters reflect the latest revision and may vary slightly across product versions — refer to the exact model/version drawing" (L472, L508, L549). Generation-specific encoder differences are `[Not Stated]` | V3.44 Tables 2-2, 2-3, 2-4 |
 
-能否从设备读出“每圈 count”：
+Can counts/rev be read directly from standard objects?
 
-- 0x608F、0x6091、0x6092：V1.10 对象目录（L7152 起）、EDS、ESI 都没有这几个对象〔未给出〕。不要读它们来取分辨率。
-- 0x6093 Position factor：V1.10 L9602–9608 P216 写“保留，暂不支持”；对象目录 L7309 P160 标 CANopen ×、EtherCAT ×〔原文〕。EDS L1787–1820 有子索引 1 “Numerator”、子索引 2 “feed constant”，默认值都是 1；ESI L2411 起有同名条目〔原文〕。资料没有解释这两个子项的含义〔未给出〕。按 CiA 402 的一般定义（不是本资料），位置因子 = Numerator / Feed constant，用来把用户单位换成内部增量；本产品写明不支持，即便能读到也只是默认 1/1，不能当作分辨率〔推断〕。0x6094、0x6095、0x6097 同样“保留，暂不支持”（L9610–9632）。
-- 厂家对象：0x20A0 负载端编码器位置（plus，L8402–8407）、0x2240 电机编码器位置、0x2241 双编码器差值、0x3B75 输出端位置偏移量（L8854–8860 P197），单位都是 plus，没有一个给出分辨率〔原文〕。
-- 上述标准对象未提供可用分辨率读取入口。厂家CAN只读参数 `LoadEncRes` 可给出当前设备输出端每圈count：CANopen用[完整身份入口](../canopen/references/full_identity_and_pdo.md)，仅有通用CoE身份且满足唯一双接口条件时用[可选CAN辅助入口](../ethercat/references/communication.md#可选-can-身份读取)。它不是一个新增的标准CoE对象。
+- `0x608F`, `0x6091`, `0x6092`: absent from the V1.10 object dictionary (L7152+), EDS, and ESI `[Not Stated]`. Do not attempt to read them for resolution.
+- `0x6093` Position factor: V1.10 L9602–9608 P216 marks it "reserved, not supported yet"; the dictionary overview (L7309 P160) marks both CANopen and EtherCAT as unsupported `[Source]`. EDS L1787–1820 defines subindex 1 `Numerator` and subindex 2 `feed constant` (both default `1`), and ESI L2411+ has matching entries `[Source]`, without explaining their semantics `[Not Stated]`. Under generic CiA 402 (external to this manual), position factor = `Numerator / Feed constant` scales user units to internal increments; because this drive explicitly marks it unsupported, reading `1/1` cannot be treated as encoder resolution `[Inferred]`. `0x6094`, `0x6095`, and `0x6097` are likewise "reserved, not supported yet" (L9610–9632).
+- Vendor objects: `0x20A0` load-side encoder position (`plus`, L8402–8407), `0x2240` motor encoder position, `0x2241` dual-encoder difference, and `0x3B75` output position offset (L8854–8860 P197) are all in `plus`; none reports encoder resolution `[Source]`.
+- Because standard objects provide no usable resolution register, read the vendor CAN read-only parameter `LoadEncRes` to obtain live output-side counts/rev: on CANopen use [Full Identity Entry](../canopen/references/full_identity_and_pdo.md); on EtherCAT when standard CoE provides only generic identity and unique dual-interface conditions hold, use [Optional CAN Assisted Entry](../ethercat/references/communication.md#optional-can-identity-read). `LoadEncRes` is not a new standard CoE object.
 
-V3.44 §9.1–9.2 给出的输出位置定义适用于 EtherCAT 和 CANopen。令本机实读 `LoadEncRes=L`，则 `6064=圈数×L+单圈位置`，相对输出角度 `Δθ=Δcount×360/L`；无需额外乘除减速比。这里结合的是手册单位定义与当前设备参数，不是独立角度精度校准。读不到有效L时保持未知，不从型号、另一台设备或历史缓存补数。
+The output-position definition in V3.44 §9.1–9.2 applies to both EtherCAT and CANopen. Given a live reading `LoadEncRes = L`, `0x6064 = turns × L + single_turn_position` and relative output angle `Δθ = Δcount × 360 / L` without multiplying or dividing by a reduction ratio. This combines manual unit definitions with the live device parameter and does not replace independent angular accuracy calibration. Whenever a valid `L` cannot be read, keep it unknown rather than filling in from a model string, another axis, or a stale cache.
 
-PyReadme L77–78 写“Encoder resolution: 524288 pulses/revolution”，标题是“Default motor parameters”，是示例程序的默认配置，不能当作 HS/HM 的依据。
+`PyReadme` L77–78 lists `"Encoder resolution: 524288 pulses/revolution"` under `"Default motor parameters"` — this is an example default and cannot serve as evidence for `HS`/`HM` units.
 
-## 三、减速比
+## 3. Reduction Ratio
 
-- 输出端 count 换算不需要减速比〔原文〕：V3.44 L1371 P52 的单圈公式只有“角度 ÷ 360 × 524288”；L1684–1694 的 count/s 与 °/s、RPM 公式也只有 524288。V1.10 L4831–4834 P108：TwinCAT 比例因子分子分母都设为 1，“主站 NC 轴控制时发送 1 个单位，从站伺服走 1 个编码器脉冲位置（plus）”。
-- 只有电机端量需要减速比，且资料写的是“减速比 + 1”〔原文〕：V3.44 L387–388 P13：“当输出端转过一圈时，电机端转过减速比+1 圈”；L1669–1673 P62：输出端转速 = 电机端转速 ÷（X + 1）。0x2241 双编码器差值是“负载端折算至电机端”的差值（V1.10 L8438 P186）。
-- 本工具只做输出端换算，不收减速比参数。
+- Output-side count conversions do **not** use the reduction ratio `[Source]`: V3.44 L1371 P52 gives the single-turn formula purely as `angle ÷ 360 × 524288`, and L1684–1694 uses only `524288` for `count/s` vs. `°/s` and `RPM`. V1.10 L4831–4834 P108 sets both numerator and denominator of the TwinCAT scaling factor to `1` ("when the master NC axis commands 1 unit, the slave servo moves 1 encoder pulse (`plus`)").
+- Only motor-side quantities involve the reduction ratio — specifically `reduction_ratio + 1` `[Source]`: V3.44 L387–388 P13 ("when the output shaft rotates 1 revolution, the motor shaft rotates `reduction_ratio + 1` revolutions") and L1669–1673 P62 (`output_speed = motor_speed ÷ (X + 1)`). `0x2241` dual-encoder difference is the load-side position reflected to the motor side minus motor position (V1.10 L8438 P186).
+- This toolkit performs output-side conversions only and accepts no reduction-ratio argument.
 
-## 四、电流与“扭矩”对象
+## 4. Current & "Torque" Objects
 
-| 对象 | 单位 | 换算 | 出处 |
+| Object | Unit | Conversion | Citation |
 |---|---|---|---|
-| 0x6075 电机额定电流 | mA，UDINT | 从设备读取，对应上位机“持续电流” | V1.10 L9356–9362 P210。手册 RW，EDS L1611–1615 为 ro〔不一致〕 |
-| 0x6071 目标扭矩 | 额定电流千分比，INT | 目标电流（mA）= 0x6071 × 0x6075 / 1000 | V1.10 L9289–9296 P208 |
-| 0x6077 实际扭矩 | 0.1%（额定电流千分比），INT | “数值含义同 0x6078” | V1.10 L9374–9385 P210 |
-| 0x6078 电机实际电流 | 0.1%（额定电流千分比），INT | 电机实际电流（mA）= 0x6078 × 0x6075 / 1000 | V1.10 L9393–9403 P211 |
-| 0x6072 最大扭矩 / 0x6073 最大电流 | 0.1%（千分比） | 峰值电流 =（0x6072 / 1000）× 持续电流 | V1.10 L9307–9333 P209 |
-| 0x60E0 / 0x60E1 正 / 负扭矩限制 | mA，不是千分比 | 不要与上面的千分比混用 | V1.10 L9773–9793 P220 |
+| `0x6075` Motor Rated Current | `mA`, `UDINT` | Read from device; corresponds to host UI "Continuous Current" | V1.10 L9356–9362 P210. Manual lists `RW`, EDS L1611–1615 lists `ro` `[Inconsistent]` |
+| `0x6071` Target Torque | Thousandths of rated current (0.1%), `INT` | `target_current_mA = 0x6071 × 0x6075 / 1000` | V1.10 L9289–9296 P208 |
+| `0x6077` Torque Actual Value | `0.1%` (thousandths of rated current), `INT` | "Same numeric meaning as `0x6078`" | V1.10 L9374–9385 P210 |
+| `0x6078` Current Actual Value | `0.1%` (thousandths of rated current), `INT` | `actual_motor_current_mA = 0x6078 × 0x6075 / 1000` | V1.10 L9393–9403 P211 |
+| `0x6072` Max Torque / `0x6073` Max Current | `0.1%` (thousandths) | `peak_current = (0x6072 / 1000) × continuous_current` | V1.10 L9307–9333 P209 |
+| `0x60E0` / `0x60E1` Positive / Negative Torque Limit | `mA` (not thousandths) | Do not confuse with the 0.1% objects above | V1.10 L9773–9793 P220 |
 
-- 这些对象都按电机电流计，不是输出端 Nm〔原文〕。0x6076 电机额定扭矩单位 0.001 Nm，“取自电机基本参数”（V1.10 L9365–9371 P210）；资料没有给出电流到输出端 Nm 的换算〔未给出〕。
-- 额定电流随型号不同，必须读设备的 0x6075，不能套用别的型号的数值。
+- All of these objects represent motor current, **not** output-side torque in `Nm` `[Source]`. `0x6076` Motor Rated Torque is in `0.001 Nm` ("derived from motor basic parameters", V1.10 L9365–9371 P210), and no current-to-output-`Nm` conversion is given in the manuals `[Not Stated]`.
+- Rated current varies by model: always read `0x6075` from the target device rather than copying another model's value.
 
-## 五、资料之间的不一致
+## 5. Discrepancies Across Official Documents
 
-- 0x6064：中文说明是“输出端编码器反馈的位置实际值”，英文同处写“It returns the motor position feedback value”（V1.10 L9137–9139）。以中文说明和 V3.44 §9.2 的计算式为准。
-- 0x6081/0x6083/0x6084：CSP 关联对象表写 UINT（V1.10 L2218–2220 P62），对象详表写 UDINT（L9523、L9543、L9552），EDS 为 UNSIGNED32、ESI 为 UDINT。工具按 UDINT 检查范围。
-- 0x6065/0x6067：手册与 ESI 为 UDINT，EDS 为 INTEGER32。工具按两者交集 0～2147483647 检查。
-- 0x6093：EDS/ESI 有条目，手册写“保留，暂不支持”。
-- 取整：V3.44 L1453–1455 P57 的 ±15° 示例写 21846 count，精确值为 21845.33…；手册没有说明取整规则〔未给出〕。本工具四舍五入得 21845，与示例差 1 count（按 524288 约 0.0007°），回算误差会在结果中给出。
+- `0x6064`: the Chinese manual description says "actual position feedback from the output-side encoder" while the parallel English sentence says `"It returns the motor position feedback value"` (V1.10 L9137–9139). Follow the output-side specification and V3.44 §9.2 formula.
+- `0x6081`/`0x6083`/`0x6084`: the CSP related-object summary lists `UINT` (V1.10 L2218–2220 P62), whereas detailed object entries list `UDINT` (L9523, L9543, L9552), EDS specifies `UNSIGNED32`, and ESI specifies `UDINT`. The toolkit validates against `UDINT`.
+- `0x6065`/`0x6067`: manual and ESI specify `UDINT`, while EDS specifies `INTEGER32`. The toolkit validates against their intersection `0..2147483647`.
+- `0x6093`: present in EDS/ESI, but marked "reserved, not supported yet" in the manual.
+- Rounding: the ±15° example in V3.44 L1453–1455 P57 prints `21846 count` whereas the exact value is `21845.33…`; no rounding rule is documented `[Not Stated]`. This toolkit rounds to nearest (`21845`, differing by 1 count ≈ `0.0007°` at 524288) and reports the back-conversion error explicitly.
 
-## 六、给 AI 的换算步骤
+## 6. Conversion Workflow for AI Agents
 
-1. 先确认对象：哪个节点号或从站号、要写或解读哪个对象。本工具只做换算，不连接设备、不发命令。
-2. 在已授权读取范围内取得该关节本次实际 `LoadEncRes`，核对身份来源和连接对象。CANopen使用完整身份入口；标准CoE读不齐时，仅在唯一关节双接口条件成立后使用可选CAN辅助入口，不把辅助CAN读数说成CoE读数。
-3. 将有效正整数L显式传给 `--counts-per-rev`，保留参数读回与V3.44 §9.1–9.2单位依据。型号缺失不自动否定一个已绑定对象的实读L；L未知则不做角度换算，不默认524288或1048576，也不妨碍不依赖角度的原生count操作。
-4. 不乘减速比。电机端对象（0x2240、0x2241）不用本工具。
-5. 运行换算，报告 count 值，同时报告回算值和误差；检查 `fits` 和 `warnings`。负速度不能写入 0x6081；非零输入换算成 0 count 要提醒操作者。
-6. 电流类对象不用本工具：mA = 原值 × 0x6075 / 1000，0x6075 从设备读取；不要换成输出端 Nm。
-7. 已知位置下 0x6064 读数与换算明显不符时，停下，请操作者确认分辨率，不要改用别的数值继续。
+1. Identify the target: which Node ID or slave index and which object is being written or interpreted. The `units` tool only performs math — it never connects to hardware or sends commands.
+2. Within authorized read scope, read the joint's live `LoadEncRes` and verify identity provenance and connection target. On CANopen use the full identity entry; on EtherCAT when standard CoE is incomplete and unique dual-interface preconditions hold, use the optional CAN assisted entry without mislabeling assisted CAN reads as CoE reads.
+3. Pass the valid positive integer `L` explicitly to `--counts-per-rev`, preserving the readback evidence and V3.44 §9.1–9.2 unit basis. A missing model string does not automatically invalidate a live bound `L`; if `L` is unknown, do not perform angular conversion and never default to `524288` or `1048576` (native count operations that do not depend on angles remain unaffected).
+4. Never multiply by a reduction ratio. Do not use this tool for motor-side objects (`0x2240`, `0x2241`).
+5. Run the conversion and report both the resulting `count` value and the back-converted value and error; inspect `fits` and `warnings`. Negative speeds cannot be written to `0x6081`; alert the operator if a non-zero angular input rounds to `0 count`.
+6. Do not use `units` for current objects: compute `mA = raw × 0x6075 / 1000` using live `0x6075` from the device, and never convert to output-side `Nm`.
+7. If live `0x6064` readings at a known pose clearly disagree with converted values, stop immediately and ask the operator to verify encoder resolution rather than substituting another number.
 
-## 七、换算工具
+## 7. Conversion CLI (`units`)
 
-公式（时间单位都是秒，三类量用同一比例）：
+Formulas (all time units in seconds; identical scale across position, velocity, and acceleration):
 
-- count = 四舍五入（输入 × counts_per_rev / 360）；恰好 .5 时远离零，例如 2.5 → 3、−2.5 → −3。
-- 回算值 back = count × 360 / counts_per_rev；误差 error = back − 输入，绝对值不超过半个 count。
-- 输入按十进制字面值精确计算，例如 0.1° 在每圈 3600 count 时正好得 1 count、误差 0。
+- `count = round_half_away_from_zero(input × counts_per_rev / 360)` (exact `.5` rounds away from zero: `2.5 → 3`, `−2.5 → −3`).
+- Back-converted value: `back = count × 360 / counts_per_rev`; rounding error: `error = back − input` (`|error| ≤ 0.5 count`).
+- Inputs are parsed as exact decimal literals (e.g., `0.1°` at `3600 counts/rev` yields exactly `1 count` with `0` error).
 
-命令（在工具包根目录运行）：
+Commands (run from the toolkit root):
 
-```
+```text
 python scripts/zeroerr.py units --counts-per-rev 524288 --deg 3 --deg-per-s 2 --deg-per-s2 2 --window-deg 0.5
 python scripts/zeroerr.py units --counts-per-rev 524288 --deg -90
 python scripts/zeroerr.py units --counts-per-rev 524288 --counts 262144 --counts-per-s 2913 --counts-per-s2 2913
 python scripts/units.py --counts-per-rev 524288 --deg 3
 ```
 
-参数：`--counts-per-rev` 必填、正整数、无默认值；`--deg`、`--deg-per-s` 可为负；`--deg-per-s2`、`--window-deg` 不能为负；`--counts`、`--counts-per-s`、`--counts-per-s2` 为整数，反算成度。不接受参数前缀缩写。
+Arguments: `--counts-per-rev` is mandatory, positive integer, no default; `--deg` and `--deg-per-s` may be negative; `--deg-per-s2` and `--window-deg` must be non-negative; `--counts`, `--counts-per-s`, and `--counts-per-s2` are integers converted back to degrees. Abbreviated flag prefixes are rejected.
 
-输出一行 JSON：
+Outputs single-line JSON containing:
 
-- `ok`、`action`（"units"）、`counts_per_rev`、`deg_per_count`。
-- `source`：提示每圈 count 由调用者提供，工具不内置分辨率、不乘减速比。
-- `rounding`：取整规则。
-- `position`、`velocity`、`acceleration`、`window`：输入值、`counts`/`counts_per_s`/`counts_per_s2`、`back_*`、`error_*`，以及 `fits`（按对象数据类型判断是否在范围内，例如 `{"0x60FF": true, "0x606C": true, "0x6081": false}`）。
-- `position_from_counts`、`velocity_from_counts`、`acceleration_from_counts`：count 反算的度值。
-- `warnings`：超出数据类型范围、负值不能写入无符号对象、非零输入换算为 0 count。
-- 出错时 `ok` 为 false，`error` 写明原因，退出码 1。
+- `ok`, `action` (`"units"`), `counts_per_rev`, `deg_per_count`.
+- `source`: notes that counts/rev was supplied by the caller and no built-in resolution or reduction ratio was applied.
+- `rounding`: rounding rule identifier.
+- `position`, `velocity`, `acceleration`, `window`: input value, `counts`/`counts_per_s`/`counts_per_s2`, `back_*`, `error_*`, and `fits` (per-object data-type fit map, e.g., `{"0x60FF": true, "0x606C": true, "0x6081": false}`).
+- `position_from_counts`, `velocity_from_counts`, `acceleration_from_counts`: degrees computed from count inputs.
+- `warnings`: out-of-range data types, negative values incompatible with unsigned objects, or non-zero inputs rounding to `0 count`.
+- On error: `ok: false`, `error` explaining the cause, exit code `1`.
 
+## Per-Axis Readings & Connection Binding
 
-## 逐轴读数与连接绑定
+Example resolutions in the documentation never substitute for a live device read. For CANopen agent workflows, obtain per-axis `LoadEncRes` via [Full Identity Entry](../canopen/references/full_identity_and_pdo.md) and convert each axis independently without copying values from another axis or sibling model. For cross-command motion, pass `--identity-record` and `--isolated-identity-bus` to re-verify against the live connection. `units` itself only evaluates explicit numbers without validating hardware, and raw-count motion carries no automatic angular-identity guarantee.
 
-上述资料中的示例分辨率不代替本次设备读数。CANopen 的 AI 操作使用 [完整身份入口](../canopen/references/full_identity_and_pdo.md) 逐轴获取 LoadEncRes；每轴独立换算，不从另一轴或同型号复制。跨命令运动使用 --identity-record 与 --isolated-identity-bus 在当前连接重读核对。units 本身只计算显式给定的数值，不验证硬件，原始 count 运动不自动带有角度身份保证。
-
-EtherCAT的可选CAN辅助结果保留同一唯一关节的CoE/CAN锚点及本次LoadEncRes；重新接线或更换关节后必须重新读取，不自动复用旧结果。此结果不兼容CANopen的 `--identity-record` 绑定格式。
+EtherCAT optional CAN-assisted results bind the CoE/CAN anchor and live `LoadEncRes` to that unique joint; re-read after any rewiring or joint replacement without reusing stale results. These results are not compatible with CANopen's `--identity-record` binding format.

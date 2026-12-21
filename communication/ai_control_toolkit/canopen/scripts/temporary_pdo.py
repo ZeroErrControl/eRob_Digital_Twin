@@ -27,7 +27,7 @@ def read_pdo_snapshot(session, node_ids):
     """Read all before-images before any write; failures remain explicit."""
     ids = list(node_ids)
     if not ids or len(ids) != len(set(ids)) or any(type(n) is not int or not 1 <= n <= 127 for n in ids):
-        raise ValueError("临时PDO需要不重复的有效节点清单")
+        raise ValueError("Temporary PDO requires a unique list of valid node IDs")
     result = {"nodes": [], "node_ids": ids, "captured_at": datetime.now(timezone.utc).isoformat()}
     for node in ids:
         row = {"can_id": node, "values": {}, "rpdo_cobids": {}, "errors": {}}
@@ -36,7 +36,7 @@ def read_pdo_snapshot(session, node_ids):
                 try:
                     value = session.read(key)
                     if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
-                        raise ValueError("未返回有效无符号整数")
+                        raise ValueError("Did not return a valid unsigned integer")
                     if key == "Statusword":
                         row["statusword"] = value
                     elif key.startswith("0x14"):
@@ -53,14 +53,14 @@ def read_pdo_snapshot(session, node_ids):
 def plan_pdo_capture(snapshot, entries, period_ms, restore_contract="exact"):
     """Pure planner. entries are validated OD mapping words in requested order."""
     if restore_contract not in ("exact", "effective"):
-        raise ValueError("PDO恢复合同须为exact或effective")
+        raise ValueError("PDO restore contract must be 'exact' or 'effective'")
     if type(period_ms) is not int or not 1 <= period_ms <= 6553:
-        raise ValueError("PDO周期须为1..6553毫秒")
+        raise ValueError("PDO period must be 1..6553 ms")
     entries = list(entries)
     if not entries or len(entries) != len(set(entries)) or any(type(v) is not int or not 0 < (v & 255) <= 64 for v in entries):
-        raise ValueError("PDO映射列表无效或重复")
+        raise ValueError("PDO mapping list is invalid or contains duplicates")
     if not snapshot.get("ok"):
-        raise ValueError("PDO原值快照不完整，未进行配置")
+        raise ValueError("PDO before-image snapshot is incomplete; configuration skipped")
     planned = []
     active_producers = []
     for row in snapshot["nodes"]:
@@ -69,13 +69,13 @@ def plan_pdo_capture(snapshot, entries, period_ms, restore_contract="exact"):
             if not cob & 0x80000000:
                 active_producers.append(cob & 0x1FFFFFFF)
     if len(active_producers) != len(set(active_producers)):
-        raise ValueError("原配置已有重复活动TPDO地址，拒绝临时修改后再恢复冲突配置")
+        raise ValueError("Original configuration already has duplicate active TPDO COB-IDs; refusing temporary modification and restoration of a conflicting configuration")
     for row in snapshot["nodes"]:
         original = row["values"]
         if row.get("statusword", 0) & 0x6F != 0x40:
-            raise ValueError(f"节点{row['can_id']}尚未确认失能；未进行临时PDO配置")
+            raise ValueError(f"Node {row['can_id']} is not confirmed disabled; temporary PDO configuration skipped")
         if classify_pdo_restore(original, original)["exact_restored"] is not True:
-            raise ValueError("PDO原始快照包含无效值")
+            raise ValueError("Original PDO snapshot contains invalid values")
         desired, selected, remaining = dict(original), {}, list(entries)
         # Prefer the already active map, or an existing nonzero prefix when inactive.
         for slot in range(4):
@@ -101,7 +101,7 @@ def plan_pdo_capture(snapshot, entries, period_ms, restore_contract="exact"):
                           (restore_contract == "effective" or all(
                               original[ref(0x1A00 + slot, sub)] != 0 for sub in range(1, len(group) + 1)))]
             if not candidates:
-                raise ValueError(f"节点{row['can_id']}无法满足{restore_contract}恢复合同；不向原零槽写入新映射")
+                raise ValueError(f"Node {row['can_id']} cannot satisfy the {restore_contract} restore contract; refusing to write new mapping into originally zero slots")
             selected[candidates[0]] = group
             remaining = remaining[len(group):]
         for slot, words in selected.items():
@@ -142,7 +142,7 @@ def plan_pdo_capture(snapshot, entries, period_ms, restore_contract="exact"):
                     claims[identifier] > 1 or identifier in blocked or default_conflict):
                 identifier = 0x180 + slot * 0x100 + plan["can_id"]
             if identifier in blocked or not 0x181 <= identifier <= 0x57F:
-                raise ValueError(f"节点{plan['can_id']}没有已确认无冲突的临时TPDO{slot + 1}地址")
+                raise ValueError(f"No verified conflict-free temporary TPDO{slot + 1} COB-ID available for node {plan['can_id']}")
             blocked.add(identifier)
             plan["desired"][key] = (old & 0x40000000) | identifier
         plan["changes"] = {key: {"before": value, "after": plan["desired"][key]}
@@ -189,7 +189,7 @@ class TemporaryPdo:
     def _write(self, node, key, value, *, cleanup=False):
         import zeroerr_canopen as co
         if key not in required_refs():
-            raise ValueError("临时PDO写入越界")
+            raise ValueError("Temporary PDO write out of allowed object scope")
         index = int(key.split(":")[0], 16)
         slot = index - (0x1A00 if index >= 0x1A00 else 0x1800)
         self.touched.setdefault(node, set()).add(slot)
@@ -201,7 +201,7 @@ class TemporaryPdo:
                 self._record(dict(row), cleanup=cleanup)  # before the device write
                 actual = self.session.write(key, value)
                 if actual != value:
-                    raise ValueError(f"PDO读回不符：期望{value}，实际{actual}")
+                    raise ValueError(f"PDO readback mismatch: expected {value}, got {actual}")
                 row.update(status="readback_verified", actual=actual,
                            download_evidence=self.session.last_download)
             except BaseException as exc:
@@ -220,14 +220,14 @@ class TemporaryPdo:
 
     def prepare(self):
         if self.closed or self.snapshot is not None:
-            raise ValueError("临时PDO对象不能再次prepare")
+            raise ValueError("TemporaryPdo instance cannot call prepare() more than once")
         try:
             if getattr(self.session, "read_only", False):
-                raise ValueError("只读会话禁止临时PDO配置与NMT")
+                raise ValueError("Temporary PDO configuration and NMT are forbidden on a read-only session")
             if not self.exclusive_bus:
-                raise ValueError("临时PDO须先确认独占及完整物理总线范围")
+                raise ValueError("Temporary PDO requires confirming exclusive and complete physical bus scope first")
             if getattr(self.session, "_temporary_pdo_owner", None) is not None:
-                raise ValueError("该会话已有临时PDO事务")
+                raise ValueError("This session already has an active temporary PDO transaction")
             self.snapshot = read_pdo_snapshot(self.session, self.ids)
             with self.session.focus(self.ids[0]):
                 import zeroerr_canopen as co
@@ -240,7 +240,7 @@ class TemporaryPdo:
             self._save("plan.json", self.plan)
             fresh = read_pdo_snapshot(self.session, self.ids)
             if any(a != b for a, b in zip(self.snapshot["nodes"], fresh["nodes"])):
-                raise ValueError("配置前原值或失能状态已变化，未写入PDO")
+                raise ValueError("Original values or disabled state changed before configuration; no PDO written")
             self.session._temporary_pdo_owner = self
             for plan in self.plan["nodes"]:
                 node = plan["can_id"]
@@ -269,7 +269,7 @@ class TemporaryPdo:
                 key = ref(mapping, sub)
                 if before[key] != after[key]:
                     if after[key] == 0:
-                        raise ValueError("禁止尝试零映射项写入")
+                        raise ValueError("Writing zero mapping entries is forbidden")
                     self._write(node, key, after[key])
             self._write(node, ref(mapping, 0), after[ref(mapping, 0)])
         for sub in (2, 3, 5):
@@ -280,7 +280,7 @@ class TemporaryPdo:
 
     def activate(self):
         if not self.result["prepare_ok"] or self.closed:
-            raise ValueError("临时PDO尚未准备完成")
+            raise ValueError("Temporary PDO is not prepared")
         for node in self.ids:
             self._nmt(node, "OPERATIONAL")
 
@@ -317,7 +317,7 @@ class TemporaryPdo:
         with self.session.focus(node):
             keys = [ref(com, sub) for sub in (2, 3, 5)] + [ref(mapping, sub) for sub in range(original[ref(mapping, 0)] + 1)]
             if any(self.session.read(key) != original[key] for key in keys):
-                raise ValueError("有效PDO配置未恢复，不重新启用该PDO")
+                raise ValueError("Effective PDO configuration was not restored; refusing to re-enable this PDO")
         self._write(node, ref(com, 1), original[ref(com, 1)], cleanup=True)
 
     def close(self):
@@ -394,7 +394,7 @@ class TemporaryPdo:
 
     def __enter__(self):
         if not self.prepare():
-            raise RuntimeError(self.result.get("error", "临时PDO准备失败"))
+            raise RuntimeError(self.result.get("error", "Temporary PDO preparation failed"))
         return self
 
     def __exit__(self, exc_type, exc, traceback):
@@ -416,7 +416,7 @@ def capture_many(session, ids, args):
     completed = False
     try:
         if not lease.prepare():
-            raise ValueError(lease.result.get("error", "临时PDO准备失败"))
+            raise ValueError(lease.result.get("error", "Temporary PDO preparation failed"))
         for node in ids:
             with session.focus(node):
                 capture = co.Capture(session, fields, "pdo", directory / f"node_{node}.csv", args.interval_ms)

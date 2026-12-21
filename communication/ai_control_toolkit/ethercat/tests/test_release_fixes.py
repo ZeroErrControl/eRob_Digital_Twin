@@ -1,5 +1,6 @@
-"""V2.0 测试包收尾修复的离线回归（EtherCAT）：每条对应一次复核发现的问题。
-全部在虚拟时钟 + FakeDrive 或 Mock 上运行，不碰网卡、不起真实服务；FakeDrive 里的数值都是模拟值。"""
+"""Offline regression tests for V2.0 release-closing fixes (EtherCAT): each case targets a review finding.
+All tests run on a virtual clock + FakeDrive or mocks without touching a NIC or starting a real service;
+FakeDrive numbers are simulated values."""
 import contextlib
 import io
 import json
@@ -21,7 +22,7 @@ DOCS = Path(__file__).resolve().parents[1] / "references/communication.md"
 
 
 class AtTargetButFast(FakeDrive):
-    """模拟：到达目标后位置不变，但 SpdActual 一直报 ±5000 count/s（位置极差 0、速度大）。"""
+    """Simulation: position stays constant at target, while SpdActual alternates +/-5000 count/s (zero spread, high speed)."""
 
     def step(self, now):
         super().step(now)
@@ -33,7 +34,7 @@ class AtTargetButFast(FakeDrive):
 
 
 class PreserveStoppedNeedsSpeedTests(MultiSlaveCase):
-    """stop-speed复核（重要）：--after preserve 成功时顶层 stopped:true 不能只看位置极差。"""
+    """stop-speed review (major): top-level stopped:true on --after preserve success cannot rely on position spread alone."""
 
     REPRO = {"speed": 3000, "accel": 400000, "decel": 400000, "position_window": 30000, "stable_seconds": 0.1,
              "stable_window": 400, "timeout": 10, "after": "preserve", "stop_speed_window": 291}
@@ -57,7 +58,7 @@ class PreserveStoppedNeedsSpeedTests(MultiSlaveCase):
         result = self.run_job(rt, started["job_id"], 30)
         self.assertFalse(result["ok"])  # position spread 0, SpdActual ±5000: never stable, the segment times out
         self.assertNotEqual(result["stopped"], True)
-        self.assertIn("未到位", result["error"])
+        self.assertIn("did not arrive", result["error"])
 
     def test_stable_seconds_zero_still_claims_nothing(self):
         rt, _, _ = self.make(0)
@@ -75,7 +76,7 @@ class PreserveStoppedNeedsSpeedTests(MultiSlaveCase):
 
 
 class StopRefusalSaysNoHaltTests(MultiSlaveCase):
-    """stop-speed复核（一般）：stop/stop-all 只给 --stop-window 被拒时要写明“未发 Halt”。"""
+    """stop-speed review (minor): refusing stop/stop-all with only --stop-window must explicitly state 'Halt not sent'."""
 
     def test_runtime_refusal_says_no_halt_and_sends_none(self):
         rt, drives, _ = self.make(0, 0)
@@ -83,7 +84,7 @@ class StopRefusalSaysNoHaltTests(MultiSlaveCase):
         for payload in ({"action": "stop", "slave": 1, "stop_window": 291},
                         {"action": "stop-all", "stop_window": 291},
                         {"action": "stop", "slave": 1, "stop_speed_window": 291}):
-            with self.subTest(payload=payload), self.assertRaisesRegex(ValueError, "未发 Halt"):
+            with self.subTest(payload=payload), self.assertRaisesRegex(ValueError, "Halt not sent"):
                 rt.handle(payload)
         self.assertFalse(rt.axes[0].outputs[0x6040] & 0x100)
         self.assertFalse(drives[0].controlword & 0x100)
@@ -95,17 +96,17 @@ class StopRefusalSaysNoHaltTests(MultiSlaveCase):
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(cli.main(base + argv), 1)
             request.assert_not_called()
-            self.assertIn("未发 Halt", json.loads(out.getvalue())["error"])
+            self.assertIn("Halt not sent", json.loads(out.getvalue())["error"])
 
     def test_client_refusal_says_no_halt(self):
         client = runtime.Client(port=1)
-        with patch.object(runtime, "request") as request, self.assertRaisesRegex(ValueError, "未发 Halt"):
+        with patch.object(runtime, "request") as request, self.assertRaisesRegex(ValueError, "Halt not sent"):
             client.stop(1, stop_window=291)
         request.assert_not_called()
 
 
 class StopAllTopLevelStoppedTests(MultiSlaveCase):
-    """docs-sweep（建议）：stop-all 两个窗口都不给时顶层也要有 stopped:null（与 stop 一致）。"""
+    """docs-sweep (suggestion): stop-all without either window must also report top-level stopped:null (matching stop)."""
 
     def test_halt_only_stop_all_reports_stopped_null(self):
         rt, _, _ = self.make(0, 0)
@@ -121,7 +122,7 @@ class StopAllTopLevelStoppedTests(MultiSlaveCase):
 
 
 class InterruptedStartIsMarkedSimulatedTests(unittest.TestCase):
-    """stop-speed复核（一般）：Ctrl+C 落在启动请求途中（尚无 job_id）时，虚拟后端结果顶层也带 simulated。"""
+    """stop-speed review (minor): Ctrl+C during an in-flight start request (before job_id) must still mark virtual results as simulated."""
 
     @staticmethod
     def request(port, payload):
@@ -129,7 +130,7 @@ class InterruptedStartIsMarkedSimulatedTests(unittest.TestCase):
             raise KeyboardInterrupt
         return {"ok": True, "slave": 1, "halt_sent": True, "stopped": True}
 
-    # speed 1/10 → 1000（release_wf_last-1 改预期）：阈值 10 须小于运动速度，原值会在本地被拒，测不到 Ctrl+C 路径。
+    # speed 1/10 -> 1000 (release_wf_last-1): threshold 10 must be below motion speed, otherwise rejected locally before Ctrl+C path.
     def test_client_result(self):
         client = runtime.Client(port=1, interface="virtual:1")
         with patch.object(runtime, "request", side_effect=self.request), \
@@ -159,10 +160,10 @@ class InterruptedStartIsMarkedSimulatedTests(unittest.TestCase):
 
 
 class ConnectAndServiceHintTests(unittest.TestCase):
-    """cleanroom-3.11/3.14（一般）：connect 失败退出码、服务不可用提示。"""
+    """cleanroom-3.11/3.14 (minor): connect failure exit code and unavailable-service hint."""
 
     def test_connect_failure_exits_one(self):
-        reply = {"ok": False, "error": "ValueError: 请求网卡与服务连接网卡不同"}
+        reply = {"ok": False, "error": "ValueError: Requested interface differs from the service interface"}
         with patch.object(runtime, "connect_service", return_value=reply), \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             code = cli.main(["--interface", "virtual:3", "--port", "1", "connect"])
@@ -178,12 +179,12 @@ class ConnectAndServiceHintTests(unittest.TestCase):
             runtime.request(18999, {"action": "status"})
         text = str(caught.exception)
         self.assertIn("connect", text)
-        self.assertNotIn("先运行 serve", text)
+        self.assertNotIn("run serve first", text)
         self.assertIn("--port", text)
 
 
 class ServeShutdownTests(unittest.TestCase):
-    """cleanroom-3.14（建议）：前台 serve 被 close 时先 shutdown 再 server_close，不打半截线程异常。"""
+    """cleanroom-3.14 (suggestion): foreground serve calls shutdown before server_close on close to avoid half thread tracebacks."""
 
     def serve(self, connection):
         server = Mock()
@@ -213,7 +214,7 @@ class ServeShutdownTests(unittest.TestCase):
 
     def test_no_shutdown_when_the_loop_never_started(self):
         connection = Mock()
-        connection.__enter__ = Mock(side_effect=RuntimeError("网卡打不开（模拟）"))
+        connection.__enter__ = Mock(side_effect=RuntimeError("Adapter open failed (simulated)"))
         connection.__exit__ = Mock(return_value=False)
         calls = self.serve(connection)
         self.assertNotIn("shutdown", calls)  # shutdown() would wait forever for a loop that never ran
@@ -221,7 +222,7 @@ class ServeShutdownTests(unittest.TestCase):
 
 
 class ResultFieldTests(MultiSlaveCase):
-    """cleanroom（建议）：move-wait 的最终误差字段名、discover 的状态名称。"""
+    """cleanroom (suggestion): move-wait final_error_count field name and discover state_name."""
 
     def test_move_wait_reports_final_error_count(self):
         rt, _, _ = self.make(0)
@@ -244,13 +245,13 @@ class ResultFieldTests(MultiSlaveCase):
         self.assertEqual([s["state"] for s in result["slaves"]], [2, 8, 0x14])
 
 
-INVALID_THRESHOLD = "速度阈值不小于运动速度，停稳判据无效；请给出明显小于运动速度的阈值"
+INVALID_THRESHOLD = cli.SPEED_THRESHOLD_INVALID
 
 
 class SpeedThresholdBelowMotionSpeedTests(MultiSlaveCase):
-    """release_wf_last-1（重要）：停稳速度阈值 ≥ 运动速度时停稳判据无效，发任何命令前拒绝。
-    复现：virtual:1 上 move-wait --target 20000 --relative --speed 3000 ... --after preserve
-    --stop-speed-window 5000 报 stopped:true 而轴仍以 3000 count/s 运动。"""
+    """release_wf_last-1 (major): standstill speed threshold >= motion speed makes the criterion invalid; refuse before any command.
+    Repro: on virtual:1, move-wait --target 20000 --relative --speed 3000 ... --after preserve --stop-speed-window 5000
+    reported stopped:true while moving at 3000 count/s."""
 
     WAIT_ARGS = ["--position-window", "30000", "--stable-window", "400", "--stable-seconds", "0.1",
                  "--timeout", "10"]
@@ -299,12 +300,12 @@ class SpeedThresholdBelowMotionSpeedTests(MultiSlaveCase):
     def test_cli_accepts_a_threshold_below_the_motion_speed(self):
         argv = self.BASE + ["move-wait", "--target", "20000", "--relative", "--speed", "3000", *self.WAIT_ARGS,
                             "--after", "preserve", "--stop-speed-window", "291"]
-        with patch.object(runtime, "request", return_value={"ok": False, "error": "模拟：服务拒绝"}) as request, \
+        with patch.object(runtime, "request", return_value={"ok": False, "error": "Simulated: service refused"}) as request, \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main(argv)
         request.assert_called_once()
         argv = self.BASE + ["motion", "velocity", "--speed", "3000", "--after", "preserve"]
-        with patch.object(runtime, "request", return_value={"ok": False, "error": "模拟：服务拒绝"}) as request, \
+        with patch.object(runtime, "request", return_value={"ok": False, "error": "Simulated: service refused"}) as request, \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main(argv)  # no standstill check at all: nothing to compare
         request.assert_called_once()
@@ -368,23 +369,27 @@ class SpeedThresholdBelowMotionSpeedTests(MultiSlaveCase):
 
     def test_docs_state_the_rule(self):
         root = Path(__file__).resolve().parents[2]
-        for name in ("README.md", "SKILL.md", "CHANGELOG.md"):
-            with self.subTest(name=name):
-                self.assertIn("速度阈值不小于运动速度", (root / name).read_text(encoding="utf-8"))
+        self.assertIn("--stop-speed-window", (root / "README.md").read_text(encoding="utf-8"))
+        skill = (root / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("--stop-speed-window", skill)
+        self.assertIn("strictly smaller than motion speed", skill)
+        self.assertIn("--stop-speed-window", DOCS.read_text(encoding="utf-8"))
 
 
 Q0 = [{"target": 3000, "relative": False, "reference": "q0", "dwell_s": 0}]
 
 
 class AsciiOutputTests(unittest.TestCase):
-    """cleanroom-3.11/3.14（重要）：终端 JSON 纯 ASCII，任何代码页都能解析。"""
+    """cleanroom-3.11/3.14 (major): terminal JSON is pure ASCII so any console code page can parse it."""
 
     def test_emit_is_ascii_and_round_trips(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            cli.emit({"error": "停稳确认需要同时给出位置窗口与速度阈值", "unit": "≤ 0.2°/s"})
+            cli.emit({"error": cli.STOP_SPEED_REQUIRED, "unit": "\u2264 0.2\u00b0/s"})
         text = out.getvalue()
         text.encode("ascii")  # raises if any non-ASCII character is printed
-        self.assertEqual(json.loads(text)["error"], "停稳确认需要同时给出位置窗口与速度阈值")
+        parsed = json.loads(text)
+        self.assertEqual(parsed["error"], cli.STOP_SPEED_REQUIRED)
+        self.assertEqual(parsed["unit"], "\u2264 0.2\u00b0/s")
 
     def test_help_prog_follows_the_entry(self):
         with patch.dict(os.environ, {"ZEROERR_PROG": "zeroerr.py ethercat"}):
@@ -395,7 +400,7 @@ class AsciiOutputTests(unittest.TestCase):
 
 
 class ZeroSpeedIsNotComparedTests(unittest.TestCase):
-    """收尾复核（建议）：速度为 0 时没有运动，阈值比较不适用（原先被拒，提示无法照做）。"""
+    """Final review (suggestion): speed 0 means no motion, so threshold comparison does not apply."""
 
     def test_zero_speed_is_not_compared(self):
         cli.check_speed_threshold(291, 0)
@@ -410,11 +415,11 @@ class ZeroSpeedIsNotComparedTests(unittest.TestCase):
                                                         "stop_speed_window": 291})
 
     def test_position_jobs_need_a_positive_profile_speed(self):
-        # 与 CANopen 一致：位置作业速度为 0 或负时在发命令前拒绝（原先服务会使能轴、等到超时才报未到位）。
+        # Consistent with CANopen: reject zero or negative speed on position jobs before sending any command.
         for action in ("move-wait", "sequence", "queue", "multi-move"):
             for speed in (0, -3000):
                 with self.subTest(action=action, speed=speed), \
-                        self.assertRaisesRegex(ValueError, "0x6081 轮廓速度 count/s）需为正"):
+                        self.assertRaisesRegex(ValueError, r"0x6081 ProfileVelocity, count/s\) must be positive"):
                     cli.check_motion_speed_threshold(action, {"speed": speed, "stop_speed_window": 291})
         cli.check_motion_speed_threshold("velocity-run", {"speed": 0, "stop_speed_window": 291})
 
@@ -426,7 +431,7 @@ class ZeroSpeedIsNotComparedTests(unittest.TestCase):
                              "--after", "stop", "--stop-speed-window", "291"])
         request.assert_not_called()
         self.assertEqual(code, 1)
-        self.assertIn("需为正", json.loads(out.getvalue())["error"])
+        self.assertIn("must be positive", json.loads(out.getvalue())["error"])
 
 
 if __name__ == "__main__":

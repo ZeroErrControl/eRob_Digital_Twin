@@ -1022,10 +1022,10 @@
       "configuration_blockers": []
     }
   ],
-  "coverage_note": "按完整位置、速度、电流动态链核对。missing_physical_fields 列出当前启用方程的独立缺项，configuration_blockers 单列正式力学求解器的结构要求。型号表中有从正负分支计算的兼容字段。",
+  "coverage_note": "Verified against the full position, velocity, and current dynamic simulation chain. missing_physical_fields lists independent missing inputs in currently enabled equations; configuration_blockers lists structural requirements of the production mechanics solver. Compatibility fields derived from directional positive/negative branches are excluded from independent missing counts.",
   "configuration_blocker_definitions": {
-    "coaxial_requires_incremental_flexspline": "同轴求解器中启用串联柔轮时，采用准静态平衡点附近的增量形式。",
-    "incremental_flexspline_requires_mesh_energy": "启用增量串联柔轮时，同时启用二阶啮合能量支路。"
+    "coaxial_requires_incremental_flexspline": "Enabling the series flexspline branch in the coaxial solver requires incremental form about the quasi-static equilibrium.",
+    "incremental_flexspline_requires_mesh_energy": "Enabling the incremental series flexspline branch also requires enabling the second-order mesh energy branch."
   },
   "optional_branch_fields": {
     "order2_mesh_energy": [
@@ -1083,5 +1083,5 @@
       "envelope_low_cos_ratio"
     ]
   },
-  "optional_branch_default": "型号尚未确定这两条支路的参数时，各数值系数取 0，两条支路关闭。"
+  "optional_branch_default": "When optional branch parameters are not yet calibrated for a model, all numeric coefficients default to 0 and both branches remain disabled."
 }

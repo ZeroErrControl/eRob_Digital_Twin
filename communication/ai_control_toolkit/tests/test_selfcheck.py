@@ -1,4 +1,4 @@
-"""selfcheck 离线测试：Windows 与 macOS 两个分支全部 Mock，不安装、不改设置、不连真实设备。"""
+"""Offline tests for selfcheck: Windows and macOS branches are fully mocked; installs nothing, changes nothing, touches no hardware."""
 import contextlib
 import io
 import json
@@ -62,8 +62,8 @@ def machine(platform_name, host, installed=VERSIONS, python=None, files=(), bpf_
         stack.enter_context(patch.object(selfcheck.glob, "glob", return_value=["/dev/bpf0", "/dev/bpf1"]))
         stack.enter_context(patch.object(selfcheck.os, "access", return_value=bpf_access))
         stack.enter_context(patch.object(selfcheck.os, "geteuid", return_value=euid, create=True))
-        stack.enter_context(patch.object(netcheck.socket, "socket", side_effect=AssertionError("不应连接")))
-        # 2026-10-22 收尾新增“虚拟环境”一项：默认按“已在虚拟环境中”模拟，结果不随运行测试的解释器变化。
+        stack.enter_context(patch.object(netcheck.socket, "socket", side_effect=AssertionError("must not connect")))
+        # 2026-10-22 release cleanup added the venv check: mock in_virtualenv=True by default so tests are interpreter-independent.
         stack.enter_context(patch.object(selfcheck, "in_virtualenv", return_value=venv))
         yield
 
@@ -97,7 +97,7 @@ class WindowsSelfcheckTests(unittest.TestCase):
     def test_npcap_without_compat_dll_is_reported(self):
         with machine("win32", FakeNpcapHost(), files=("System32/Npcap/wpcap.dll",)):
             report = selfcheck.run(args(ethercat=True))
-        self.assertIn("未启用 WinPcap API-compatible Mode", by_id(report)["npcap"]["advice"])
+        self.assertIn("without 'WinPcap API-compatible Mode'", by_id(report)["npcap"]["advice"])
 
     def test_can_only_machine_does_not_require_ethercat_parts(self):
         installed = {k: v for k, v in VERSIONS.items() if k != "pysoem"}
@@ -116,7 +116,7 @@ class WindowsSelfcheckTests(unittest.TestCase):
         with machine("win32", host, installed=installed):
             report = selfcheck.run(args())
         self.assertEqual(by_id(report)["dep:canopen"]["level"], "fail")
-        # 改预期依据：2026-10-22 收尾（cleanroom-3.11/3.14）requirements 改为绝对路径，任何工作目录都能执行。
+        # Updated expectation (2026-10-22 cleanroom-3.11/3.14): requirements path is absolute so it works from any cwd.
         self.assertEqual(report["next_command"][-4:], ["pip", "install", "-r",
                                                        str(selfcheck.ROOT / "canopen" / "requirements.txt")])
         self.assertFalse(any("pip" in " ".join(c) for c in host.commands))
@@ -177,7 +177,7 @@ class MacSelfcheckTests(unittest.TestCase):
         self.assertFalse(rows["bpf"]["required"])
         self.assertNotIn("npcap", rows)
         self.assertEqual(report["verdict"], "ok")
-        self.assertTrue(any("本地网络" in note for note in report["notes"]))
+        self.assertTrue(any("Local Network" in note for note in report["notes"]))
         self.assertEqual(report["next_command"][-3:], ["gateway-check", "--gateway", netcheck.PLANNED_GATEWAY])
         host.assert_read_only(self)
 

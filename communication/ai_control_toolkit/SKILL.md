@@ -5,8 +5,6 @@ description: Control ZeroErr eRob joint modules through public CANopen or EtherC
 
 # ZeroErr Public-Protocol Module Control (Toolkit V2.1.0)
 
-**English** | **[简体中文](SKILL_zh.md)**
-
 Version: **V2.1.0 (2026-11-09 official release)** — code-identical to `V2.1.0-rc4-can-pp-start-check` (2026-11-04). Entrypoint: `scripts/zeroerr.py`.
 
 ## Command Entrypoints
@@ -32,4 +30,4 @@ Version: **V2.1.0 (2026-11-09 official release)** — code-identical to `V2.1.0-
 3. **GCAN-212**: Strictly read-only by default; pass `--gcan-allow-control` explicitly on every write/motion/stop/disable/reset/save/PDO/capture command only after identity & wiring verification and operator approval.
 4. **Explicit Completion & Standstill Criteria**: Always pass `--after stop|preserve` (`cyclic-run` enforces `after=disable`). Arrival and standstill check both position window and velocity threshold (EtherCAT requires `--stop-speed-window`, strictly smaller than motion speed). Check `halt_sent` / `stopped` (`stop.halt_sent` / `stop.stopped` in CANopen; top-level + `final_error_count` in EtherCAT).
 5. **Offline Simulation**: CANopen `--interface virtual` spawns a freshly powered simulated drive per command (no state shared across commands); EtherCAT `virtual:...` keeps state inside one `connect` service. Never report `simulated: true` outputs as hardware verification.
-6. See [README.md](README.md), [CHANGELOG.md](CHANGELOG.md), [CHANGELOG_zh.md](CHANGELOG_zh.md), [DIAGNOSTIC_zh.md](DIAGNOSTIC_zh.md), and [SOURCES.md](SOURCES.md) for complete documentation.
+6. See [README.md](README.md), [CHANGELOG.md](CHANGELOG.md), [DIAGNOSTIC.md](DIAGNOSTIC.md), and [SOURCES.md](SOURCES.md) for complete documentation.

@@ -1,7 +1,5 @@
 # Parameter Generality & Calibration Tiers Guide
 
-**English** | **[简体中文](PARAMETER_CALIBRATION_TIERS_zh.md)**
-
 All 44 actuator models and the six-axis arm assembly share the same purely physics-based closed-loop simulation architecture; different models, reduction ratios, and installed units are distinguished solely by their parameter sets (base model library in [parameters/models/](../parameters/models), installed-unit example in [assembly/installed_axes.json](../assembly/installed_axes.json), and machine-readable classification table in [parameter_classification.json](parameter_classification.json)).
 
 In practical engineering deployment, **neither must every parameter be recalibrated per unit, nor can every parameter be transferred directly across units**. Based on installed-hardware statistics across multiple units of the same model (`eRob110T-120` and `eRob70T-100`), all parameters are categorized into four tiers by **within-model generality** and **required calibration condition**:

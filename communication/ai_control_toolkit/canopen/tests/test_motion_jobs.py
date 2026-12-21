@@ -407,7 +407,7 @@ class CliValidationTests(unittest.TestCase):
         ]
         for argv in commands:
             with self.subTest(argv=argv):
-                with self.assertRaisesRegex(ValueError, "默认只读"):
+                with self.assertRaisesRegex(ValueError, "read-only by default"):
                     co.validate_gcan_action(parse(*gcan, *argv))
                 co.validate_gcan_action(parse(*gcan, "--gcan-allow-control", *argv))
                 with patch.object(co, "make_bus") as bus, contextlib.redirect_stdout(io.StringIO()) as output:
@@ -593,7 +593,7 @@ class SingleAxisTests(unittest.TestCase):
         self.assertFalse(any(i == 0x1010 for i, _, _ in self.drive.writes))
 
     def test_param_roundtrip_refused_while_enabled(self):
-        with self.assertRaisesRegex(ValueError, "失能"):
+        with self.assertRaisesRegex(ValueError, "disabled"):
             run_job(self.session, "--can-id", 3, "param-roundtrip", "--object", "ProfileVelocity", "--value", 12345)
         self.assertFalse(self.drive.writes)
 
@@ -661,7 +661,7 @@ class SingleAxisTests(unittest.TestCase):
                      "--position-guard", 500, "--sources", "Pos")
         result = co.timed_run(self.session, args, motion=True)
         self.assertFalse(result["ok"])
-        self.assertIn("越界", result["error"])
+        self.assertIn("limit exceeded", result["error"])
         self.assertTrue(result["position_guard"]["violated"])
         self.assertTrue(result["stop"]["halt_sent"])
 
@@ -681,7 +681,7 @@ class SingleAxisTests(unittest.TestCase):
                      "--after", "stop", "--sources", "Pos", *STOP)
         result = co.timed_run(self.session, args, motion=True)
         self.assertFalse(result["ok"])
-        self.assertIn("旧目标", result["error"])
+        self.assertIn("previous target", result["error"])
         self.assertTrue(all(v & 0x100 for v in self.drive.controls()))  # Halt never cleared
         self.assertEqual(self.drive.setpoints, 0)
         self.assertEqual(round(self.drive.position), 1000)
@@ -791,7 +791,7 @@ class SingleAxisTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertTrue(result["stop"]["halt_sent"])
         self.assertFalse(result["stop"]["stopped"])
-        self.assertEqual(result["error"], "Halt 已发送，节点 3 在 0.2 s 内未确认静止")
+        self.assertEqual(result["error"], "Halt sent, but node 3 was not confirmed stationary within 0.2 s")
         # Halt not delivered: halt_sent false, error says so, the cause is kept.
         self.drive.ignore_halt = False
         failure = co.SdoCommunicationError("No SDO response received")
@@ -800,7 +800,7 @@ class SingleAxisTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIs(result["stop"]["halt_sent"], False)
         self.assertIs(result["stop"]["stopped"], False)
-        self.assertTrue(result["error"].startswith("Halt 未送达节点 3"), result["error"])
+        self.assertTrue(result["error"].startswith("Halt was not delivered to node 3"), result["error"])
         self.assertIn("No SDO response received", result["error"])
         # Failure path (guard violation) whose Halt is not confirmed: the stop text is appended.
         self.drive.ignore_halt = True
@@ -808,8 +808,8 @@ class SingleAxisTests(unittest.TestCase):
                       "--position-guard", 500, "--sources", "Pos")
         result = co.timed_run(self.session, guard, motion=True)
         self.assertFalse(result["ok"])
-        self.assertIn("越界", result["error"])
-        self.assertIn("Halt 已发送，节点 3 在 0.2 s 内未确认静止", result["error"])
+        self.assertIn("limit exceeded", result["error"])
+        self.assertIn("Halt sent, but node 3 was not confirmed stationary within 0.2 s", result["error"])
 
     def test_job_stop_unconfirmed_error_names_node_and_timeout(self):
         # R2-6: the jobs use the same wording (velocity-run whose Halt is ignored by the drive).
@@ -817,7 +817,7 @@ class SingleAxisTests(unittest.TestCase):
         self.drive.ignore_halt = True
         result = run_job(self.session, *self.velocity_args("--position-guard", 100000, "--after", "stop"))
         self.assertFalse(result["ok"])
-        self.assertIn("Halt 已发送，节点 3 在 1 s 内未确认静止", result["error"])
+        self.assertIn("Halt sent, but node 3 was not confirmed stationary within 1 s", result["error"])
         self.assertNotIn("simulated", result)  # real-bus sessions are never marked simulated
 
 
@@ -909,7 +909,7 @@ class MultiNodeTests(unittest.TestCase):
         self.drives[2].silent = True
         result = run_job(self.session, "--can-ids", "1,2,3", "stop-all")
         self.assertFalse(result["ok"])
-        self.assertTrue(result["error"].startswith("Halt 未送达节点 2"), result["error"])
+        self.assertTrue(result["error"].startswith("Halt was not delivered to node 2"), result["error"])
 
     def test_api_stop_axes_ctrl_c_still_halts_every_axis_then_reraises(self):
         # R2S1: Ctrl+C inside stop_axes never skips a Halt; the call is logged, then re-raised.
@@ -933,7 +933,7 @@ class MultiNodeTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertTrue(result["interrupted"] and result["halt_sent"])
         self.assertFalse(result["stopped"])  # confirmation given up after Ctrl+C, reported as such
-        self.assertIn("中断", result["error"])
+        self.assertIn("interrupted", result["error"].lower())
         entry = self.session.api_log[-1]
         self.assertEqual(entry["call"], "stop_axes")
         self.assertTrue(entry["response"]["interrupted"])
@@ -951,7 +951,7 @@ class MultiNodeTests(unittest.TestCase):
         self.assertTrue(result["halt_sent"])
         self.assertFalse(any(a["stopped"] for a in result["axes"]))
         self.assertTrue(all(a["confirm_interrupted"] for a in result["axes"]))
-        self.assertIn("中断", result["error"])
+        self.assertIn("interrupted", result["error"].lower())
 
     def test_axis_move_m02_never_writes_other_axes(self):
         result = run_job(self.session, "--can-ids", "1,2,3", "axis-move", "--axis", 2, "--point", "q0+3000",
@@ -1021,7 +1021,7 @@ class MultiNodeTests(unittest.TestCase):
         self.assertEqual([a["completed_segments"] for a in result["axes"]], [4, 4])
         self.assertEqual(len(result["timing"]), 4)
         self.assertTrue(all(row["setpoint_spread_s"] is not None for row in result["timing"]))
-        self.assertIn("不是同步控制", result["sync_note"])
+        self.assertIn("not synchronized control", result["sync_note"])
         self.assertEqual(result["axes"][1]["segments"][0]["target"], 8000)
 
     def test_multi_move_fault_halts_every_axis(self):
@@ -1172,7 +1172,7 @@ class CliAndApiTests(unittest.TestCase):
         for item in (result, saved):
             self.assertIs(item["simulated"], True)
             self.assertEqual(item["interface"], "virtual")
-            self.assertIn("模拟值", item["simulation_note"])
+            self.assertIn("simulated", item["simulation_note"])
         code, result = self.main("--can-ids", "3", "identity", "--expect-count", 1)
         self.assertEqual(code, 0, result)
         self.assertIs(result["simulated"], True)
@@ -1291,13 +1291,13 @@ class CliAndApiTests(unittest.TestCase):
         self.assertEqual(code, 1, result)
         self.assertTrue(result["halt_sent"])
         self.assertFalse(result["stopped"])
-        self.assertEqual(result["error"], "Halt 已发送，节点 3 在 0.2 s 内未确认静止")
+        self.assertEqual(result["error"], "Halt sent, but node 3 was not confirmed stationary within 0.2 s")
         self.drive.silent = True
         code, result = self.main("--can-id", 3, "stop", "--stop-timeout", 0.2)
         self.assertEqual(code, 1, result)
         self.assertIs(result["halt_sent"], False)
         self.assertIs(result["stopped"], False)
-        self.assertTrue(result["error"].startswith("Halt 未送达节点 3"), result["error"])
+        self.assertTrue(result["error"].startswith("Halt was not delivered to node 3"), result["error"])
         self.assertIs(result["simulated"], True)
 
 

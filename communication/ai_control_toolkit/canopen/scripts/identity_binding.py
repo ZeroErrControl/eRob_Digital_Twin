@@ -12,22 +12,22 @@ FINGERPRINT_FIELDS = ("vendor_id", "product_code", "revision_number", "hardware_
 
 def fingerprints(record):
     if not record.get("ok") or not record.get("full_identity", {}).get("ok"):
-        raise ValueError("身份记录未完整成功，不能用于运动刻度绑定")
+        raise ValueError("Identity record did not succeed completely and cannot be used for motion scale binding")
     ids = validate_bus_scope(record.get("can_ids", []))
     rows = record.get("nodes", [])
     if len(rows) != len(ids) or {row.get("can_id") for row in rows} != set(ids):
-        raise ValueError("身份记录节点清单不完整或重复")
+        raise ValueError("Identity record node list is incomplete or contains duplicates")
     values = {}
     for row in rows:
         if (row.get("identity_complete") is not True or
                 any(row.get(field) is None for field in FINGERPRINT_FIELDS) or
                 type(row.get("load_encoder_counts_per_rev")) is not int or row["load_encoder_counts_per_rev"] <= 0):
-            raise ValueError("身份记录缺少完整型号、序列号、标准身份或本轴正整数刻度")
+            raise ValueError("Identity record is missing complete model, serial number, standard identity, or positive integer per-axis scale")
         values[row["can_id"]] = tuple(row[field] for field in FINGERPRINT_FIELDS)
     if len({row["serial_number"] for row in rows}) != len(ids):
-        raise ValueError("身份记录序列号重复")
+        raise ValueError("Duplicate serial numbers in identity record")
     if not record["full_identity"].get("acquisition_id"):
-        raise ValueError("身份记录缺少acquisition_id")
+        raise ValueError("Identity record is missing acquisition_id")
     return ids, values
 
 
@@ -41,14 +41,14 @@ def ensure_identity_binding(session, args, motion_ids):
     if not path:
         return None
     if not getattr(args, "isolated_identity_bus", False):
-        raise ValueError("身份绑定需确认当前连接仍为该记录的完整独占隔离总线")
+        raise ValueError("Identity binding requires confirming that the current connection is still the complete exclusive isolated bus from that record")
     raw = Path(path).read_bytes()
     source = json.loads(raw)
     ids, expected = fingerprints(source)
     if not set(motion_ids).issubset(ids):
-        raise ValueError("运动节点不在完整身份记录内")
+        raise ValueError("Motion nodes are not within the full identity record")
     if getattr(session, "_vendor_identity_taint", {}):
-        raise ValueError("当前连接有受污染的身份事务，不允许使用刻度绑定")
+        raise ValueError("Current connection has a tainted identity transaction; scale binding is not allowed")
     digest = hashlib.sha256(raw).hexdigest()
     binding = getattr(session, "identity_binding", None)
     if binding and binding.get("ok") is True and binding["source_sha256"] == digest:
@@ -63,6 +63,6 @@ def ensure_identity_binding(session, args, motion_ids):
     session.identity_binding = binding  # retain failure evidence for the caller
     _, actual = fingerprints(fresh)
     if actual != expected or bool(source.get("simulated")) != bool(fresh.get("simulated")):
-        raise ValueError("当前连接的身份/序列号/LoadEncRes与来源记录不一致，拒绝运动")
+        raise ValueError("Current connection identity/serial/LoadEncRes does not match the source record; motion refused")
     binding["ok"] = True
     return binding

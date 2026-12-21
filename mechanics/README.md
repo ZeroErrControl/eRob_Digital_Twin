@@ -1,7 +1,5 @@
 # Module Geometry, Coordinate Frames, and Mounting
 
-**English** | **[简体中文](README_zh.md)**
-
 The [Structural Catalog](catalog.json) is indexed by the manufacturer's structural series and hardware revision. Variants where `XX` serves as a placeholder share the same STEP geometry, dimensions, and inertia matrix. To obtain 3D CAD models, open [Download Official 3D CAD by Model](cad_downloads.html) and select the corresponding drawing number.
 
 | Catalog Field | Interpretation |

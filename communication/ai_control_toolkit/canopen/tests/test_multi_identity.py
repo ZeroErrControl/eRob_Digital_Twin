@@ -287,7 +287,7 @@ class MultiIdentityTests(unittest.TestCase):
         args = parse("--full-identity", "--isolated-low-id-bus")
         jobs.validate(args)
         args.expect_count = 3
-        with self.assertRaisesRegex(ValueError, "清单长度"):
+        with self.assertRaisesRegex(ValueError, "node list length"):
             jobs.validate(args)
         for extras in (("--full-identity",), ("--isolated-low-id-bus",)):
             with self.assertRaises(ValueError):

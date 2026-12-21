@@ -1,7 +1,5 @@
 # Documentation & Software Sources
 
-**English** | **[简体中文](SOURCES_zh.md)**
-
 This public toolkit provides two industrial standard protocol communication paths: **CANopen** and **EtherCAT**.
 
 | Item | Location & Source |

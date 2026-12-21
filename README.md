@@ -1,10 +1,8 @@
 # ZeroErr eRob Digital Twin
 
-**English** | **[简体中文](README_zh.md)**
+Physics-based closed-loop digital twin, model parameter library, six-axis Newton trajectory examples, and standard-protocol (`CANopen` / `EtherCAT`) communication toolkit for **ZeroErr** `eRob` rotary actuators.
 
-Physics-based closed-loop digital twin, model parameter library, six-axis Newton trajectory examples, and standard-protocol (`CANopen` / `EtherCAT`) communication toolkit for **ZeroErr (零差云控)** `eRob` rotary actuators.
-
-> **Documentation & UI Language:** English is the primary documentation language across the repository, with full Chinese companion documents (`*_zh.md`) provided alongside every guide. The single-joint desktop workbench (`joint_workbench.pyw`) supports live **Chinese / English / Japanese** switching via its top-bar `Language` button (defaulting to Chinese).
+> **Language:** Documentation, datasets, CLI tools, and the single-joint desktop workbench GUI (`joint_workbench.pyw`) are maintained in English.
 
 All single-joint models and six-axis arm examples share one unified physics architecture: **20 kHz servo current loop + 40 kHz coupled flexible mechanics / 34-DOF Newton spatial dynamics**, modeling wave-generator O2/O4 kinematics, unilateral backlash contact, multi-branch HMS pre-sliding hysteresis, generalized Maxwell viscoelastic relaxation, internal dynamic compliance, dual-side shear-thinning grease rheology, and four-quadrant load-dependent meshing loss. The solver supports production **position (`1`), velocity (`2`), and current (`3`)** closed-loop control modes and computes interval-integrated **electromechanical efficiency** automatically.
 
@@ -58,7 +56,7 @@ python -m pip install -r requirements.txt
 python joint_workbench.pyw
 ```
 
-Interactive single-joint closed-loop workbench supporting preset models (`eRob70`–`eRob170`) and calibrated six-axis units (`J1–J6`), 6 standard excitation waveforms, servo PID & filter tuning, tiered physical parameter editing, A/B baseline waveform overlay, 8 engineering KPIs (including electromechanical efficiency `η`), parameter JSON import/export, and live **Chinese / English / Japanese** switching via the top-bar **`Language`** button (defaults to Chinese).
+Interactive single-joint closed-loop workbench supporting preset models (`eRob70`–`eRob170`) and calibrated six-axis units (`J1–J6`), 6 standard excitation waveforms, servo PID & filter tuning, tiered physical parameter editing, A/B baseline waveform overlay, 8 engineering KPIs (including electromechanical efficiency `η`), and parameter JSON import/export.
 
 > Tip: The GUI loads the six-axis example axis `J1 (erob110_120)` (V4) by default. To test `eRob110-120 V6`, `eRob142-120`, or `eRob170-120`, choose them from the preset dropdown. On first run, Numba compiles and caches kernels locally under `.cache/`.
 
@@ -164,11 +162,11 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 
 | Path | Description |
 |---|---|
-| [README.md](README.md) · [README_zh.md](README_zh.md) | English and Chinese repository guides |
-| [CAPABILITIES.md](CAPABILITIES.md) · [CAPABILITIES_zh.md](CAPABILITIES_zh.md) | Feature scope, model coverage, and pending items |
+| [README.md](README.md) | Main repository guide |
+| [CAPABILITIES.md](CAPABILITIES.md) | Feature scope, model coverage, and pending items |
 | [Isaac-Sim-110.md](Isaac-Sim-110.md) · [Isaac-Sim-110_zh.md](Isaac-Sim-110_zh.md) | End-to-end NVIDIA SimReady Central → Isaac Sim guides (Path A assembly & Path B closed-loop plugin) |
 | [isaac_sim_extension/](isaac_sim_extension/README.md) | Open-source NVIDIA Isaac Sim extension (`zeroerr.erob.twin`) coupling HF `1.0.2` USD to the 20 kHz solver + `100 N·m` validation chart |
-| [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI (ZH / EN / JA `Language` switch) |
+| [joint_workbench.pyw](joint_workbench.pyw) | Single-joint closed-loop simulation & tuning workbench GUI |
 | [engine/](engine/MODEL_ARCHITECTURE.md) | 20 kHz / 40 kHz single-joint solver (`joint.py`), efficiency analyzer (`runtime/efficiency.py`), and 34-DOF flexible Newton six-axis solver (`arm.py`) |
 | [parameters/](parameters/models) | 44 actuator model parameter files (9 calibrated & runnable, 35 pending) and installed-axis mapping layer |
 | [assembly/](assembly/robot.json) | Six-axis example arm definition (`robot.json`), calibrated axis parameters (`installed_axes.json`), and encoder mapping |
@@ -191,5 +189,5 @@ All relative paths are also indexed in [product_index.json](product_index.json):
 
 ## License & Attribution
 
-- This repository (code, documentation, parameter sets, and examples) is licensed under the **[Apache License 2.0](LICENSE)**. Any redistribution, modification, publication, or integration must retain the copyright and source attribution in **[NOTICE](NOTICE)** crediting **ZeroErr Control (零差云控)**.
+- This repository (code, documentation, parameter sets, and examples) is licensed under the **[Apache License 2.0](LICENSE)**. Any redistribution, modification, publication, or integration must retain the copyright and source attribution in **[NOTICE](NOTICE)** crediting **ZeroErr Control**.
 - Public OpenUSD assets hosted on Hugging Face (`zeroerr/simready-erob`) are separately licensed under **CC BY 4.0**. Third-party Python packages and external drivers (GCAN, Npcap) remain under their original licenses; see [communication/ai_control_toolkit/THIRD_PARTY.md](communication/ai_control_toolkit/THIRD_PARTY.md).

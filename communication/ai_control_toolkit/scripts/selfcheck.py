@@ -1,10 +1,14 @@
-"""本机环境自检（selfcheck）：Mac 到手先运行这一个，也适用于 Windows。
+"""Local environment self-check (selfcheck): run this first on macOS and Windows.
 
-逐项检查 Python 版本与位数/架构、依赖、有线网卡、（Windows）Npcap、（macOS）BPF 权限，
-给了 --gateway 时再做 GCAN-212 直连检查（netcheck）。每项给 ok/warn/fail 与中文建议，
-最后给总结论与下一条命令。
+Checks Python version and bitness/architecture, dependencies, wired NICs,
+Npcap (Windows) or BPF permissions (macOS), and optionally runs a GCAN-212
+direct-connection check (netcheck) when --gateway is provided. Each check
+reports ok/warn/fail with actionable advice, followed by an overall conclusion
+and suggested next command.
 
-只读：不安装任何东西、不改任何系统或网络设置；建议中的安装/设置命令由客户确认后本人执行。
+Read-only: never installs packages or modifies system/network settings; any
+install or configuration command in the advice must be confirmed and run by
+the user.
 """
 from __future__ import annotations
 
@@ -23,17 +27,19 @@ import sys
 import netcheck
 
 ROOT = Path(__file__).resolve().parents[1]
-MIN_PYTHON = (3, 10)  # README / references/macos.md：Python 3.10 或更新
+MIN_PYTHON = (3, 10)  # README / references/macos.md: Python 3.10 or newer
 NPCAP_URL = "https://npcap.com/#download"
 LEVELS = {"ok": 0, "warn": 1, "fail": 2}
-# (发行包名, 导入名, 用途, 何时必需)：canopen/python-can 用 CANopen 时必需（不加 --ethercat，或给了 --gateway）；
-# pyserial 只用于 SLCAN（CANopen 时缺了提醒，只查 EtherCAT 时不提）；pysoem 只在 --ethercat。只加 --ethercat 时
-# CANopen 依赖不作要求（README：只用一种协议时只装该协议的 requirements）。
+# (dist_name, import_name, purpose, when_needed): canopen/python-can are required for CANopen
+# (when --ethercat is not set, or when --gateway is given); pyserial is only for SLCAN
+# (warned for CANopen, ignored when checking EtherCAT only); pysoem is only required with --ethercat.
+# When only --ethercat is passed, CANopen dependencies are not required (README: install only the
+# requirements file for the protocol you use).
 DEPENDENCIES = (
-    ("canopen", "canopen", "CANopen 协议栈", "canopen"),
-    ("python-can", "can", "CAN 总线接口", "canopen"),
-    ("pyserial", "serial", "SLCAN 串口适配器", "slcan"),
-    ("pysoem", "pysoem", "EtherCAT 主站", "ethercat"),
+    ("canopen", "canopen", "CANopen protocol stack", "canopen"),
+    ("python-can", "can", "CAN bus interface", "canopen"),
+    ("pyserial", "serial", "SLCAN serial adapter", "slcan"),
+    ("pysoem", "pysoem", "EtherCAT master", "ethercat"),
 )
 NPCAP_QUERY = ("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
                "$s = Get-Service npcap -ErrorAction SilentlyContinue; "
@@ -73,24 +79,28 @@ def check_python(platform_name, ethercat):
     version = ".".join(map(str, info["version"]))
     rows = []
     if info["version"] < MIN_PYTHON:
-        rows.append(item("python", "Python 版本与位数", "fail", f"Python {version}，{info['bits']} 位",
-                         "安装 Python 3.10 或更新版本，重建虚拟环境后再安装依赖"))
+        rows.append(item("python", "Python version and bitness", "fail", f"Python {version}, {info['bits']}-bit",
+                         "Install Python 3.10 or newer, recreate the virtual environment, and reinstall dependencies"))
     elif info["bits"] != 64:
-        rows.append(item("python", "Python 版本与位数", "fail" if ethercat else "warn",
-                         f"Python {version}，{info['bits']} 位",
-                         "EtherCAT 需要 64 位 Python；只用 USB-CAN（ECAN 包内有 x86 DLL）或 GCAN-212 时可继续"))
+        rows.append(item("python", "Python version and bitness", "fail" if ethercat else "warn",
+                         f"Python {version}, {info['bits']}-bit",
+                         "EtherCAT requires 64-bit Python; USB-CAN (the ECAN bundle includes an x86 DLL) "
+                         "or GCAN-212 can still proceed"))
     else:
-        rows.append(item("python", "Python 版本与位数", "ok", f"Python {version}，64 位，{info['executable']}"))
+        rows.append(item("python", "Python version and bitness", "ok",
+                         f"Python {version}, 64-bit, {info['executable']}"))
     if platform_name == "darwin":
         hardware_arm = sysctl("hw.optional.arm64") == "1"
         translated = sysctl("sysctl.proc_translated") == "1"
-        detail = f"Python 进程架构 {info['machine']}；电脑为 {'Apple 芯片' if hardware_arm else 'Intel 芯片'}"
+        detail = f"Python process architecture {info['machine']}; host is {'Apple Silicon' if hardware_arm else 'Intel'}"
         if translated or (hardware_arm and info["machine"] != "arm64"):
-            rows.append(item("architecture", "Python 架构与系统一致", "fail", detail + "（Rosetta 转译运行）",
-                             "Apple 芯片请安装原生 arm64 Python，删除旧虚拟环境后重建并重新安装依赖；"
-                             "转译运行的 Python 与 arm64 依赖库混用会导入失败"))
+            rows.append(item("architecture", "Python architecture matches host", "fail",
+                             detail + " (running under Rosetta)",
+                             "Install native arm64 Python on Apple Silicon, remove the old virtual environment, "
+                             "recreate it, and reinstall dependencies; mixing Rosetta Python with arm64 binaries "
+                             "causes import failures"))
         else:
-            rows.append(item("architecture", "Python 架构与系统一致", "ok", detail + "（原生运行）"))
+            rows.append(item("architecture", "Python architecture matches host", "ok", detail + " (native)"))
     return rows
 
 
@@ -144,16 +154,20 @@ def install_command(requirement, platform_name=None):
 
 def check_venv(platform_name, missing):
     """Not in a virtual environment: the first step is creating .venv in the package root, never a global install."""
-    name = "虚拟环境"
+    name = "Virtual environment"
     if in_virtualenv():
-        return item("venv", name, "ok", f"当前解释器在虚拟环境中：{sys.prefix}", required=False)
+        return item("venv", name, "ok", f"Current interpreter is inside a virtual environment: {sys.prefix}",
+                    required=False)
     create = venv_create_command()
-    advice = (f"在工具包根目录建虚拟环境（下方 command），之后一律用 {venv_python(platform_name)} 安装依赖并运行全部命令"
-              "（客户确认后本人执行）；不要往系统 Python 里安装")
+    advice = (f"Create a virtual environment in the toolkit root (see command below), then always use "
+              f"{venv_python(platform_name)} to install dependencies and run commands "
+              "(confirm and run manually); do not install into the system Python")
     if missing:
-        return item("venv", name, "fail", f"当前解释器不在虚拟环境中（{sys.executable}），且缺少依赖", advice,
-                    required=False, command=create)
-    return item("venv", name, "warn", f"当前解释器不在虚拟环境中（{sys.executable}）；依赖已齐，可以继续",
+        return item("venv", name, "fail",
+                    f"Current interpreter is not in a virtual environment ({sys.executable}), and dependencies are missing",
+                    advice, required=False, command=create)
+    return item("venv", name, "warn",
+                f"Current interpreter is not in a virtual environment ({sys.executable}); dependencies are present, you may continue",
                 advice, required=False, command=create)
 
 
@@ -176,51 +190,59 @@ def check_dependencies(ethercat, canopen=True, platform_name=None):
         present = module_present(module)
         version = installed_version(dist) if present else None
         pin = pins.get(dist)
-        name = f"依赖 {dist}（{purpose}）"
+        name = f"Dependency {dist} ({purpose})"
         if not present:
             if required:
-                rows.append(item(f"dep:{dist}", name, "fail", "未安装",
-                                 f"用工具包虚拟环境的 Python 安装依赖：-r {requirement}（客户确认后本人执行；"
-                                 "还没有 .venv 时先按「虚拟环境」一项建好）", command=install))
+                rows.append(item(f"dep:{dist}", name, "fail", "Not installed",
+                                 f"Install dependencies with the toolkit virtual environment Python: -r {requirement} "
+                                 "(confirm and run manually; create .venv first via the 'Virtual environment' item if needed)",
+                                 command=install))
             elif needed == "slcan" and canopen:
-                rows.append(item(f"dep:{dist}", name, "warn", "未安装", "只用 SLCAN 串口适配器时需要；"
-                                 "GCAN-212、ECAN、gs_usb 不受影响", required=False))
+                rows.append(item(f"dep:{dist}", name, "warn", "Not installed",
+                                 "Only required for SLCAN serial adapters; GCAN-212, ECAN, and gs_usb are unaffected",
+                                 required=False))
             elif needed == "slcan":  # --ethercat only: SLCAN is a CANopen adapter, nothing to remind
-                rows.append(item(f"dep:{dist}", name, "ok", "未安装；仅 CANopen 的 SLCAN 串口适配器需要，本次只查 "
-                                 "EtherCAT，不作要求", required=False))
+                rows.append(item(f"dep:{dist}", name, "ok",
+                                 "Not installed; only needed for CANopen SLCAN serial adapters (not required for EtherCAT-only check)",
+                                 required=False))
             elif needed == "canopen":
-                rows.append(item(f"dep:{dist}", name, "ok", "未安装；仅 CANopen（USB-CAN / GCAN-212）需要，本次只查 "
-                                 "EtherCAT，不作要求；要用 CANopen 时安装 canopen/requirements.txt", required=False))
+                rows.append(item(f"dep:{dist}", name, "ok",
+                                 "Not installed; only needed for CANopen (USB-CAN / GCAN-212), not required for EtherCAT-only check; "
+                                 "install canopen/requirements.txt when using CANopen", required=False))
             else:
-                rows.append(item(f"dep:{dist}", name, "ok", "未安装；仅 EtherCAT 需要，本次未加 --ethercat，不作要求",
+                rows.append(item(f"dep:{dist}", name, "ok",
+                                 "Not installed; only needed for EtherCAT (--ethercat not specified, not required)",
                                  required=False))
             continue
         if pin and version and version != pin:
-            rows.append(item(f"dep:{dist}", name, "warn", f"已安装 {version}，工具包按 {pin} 验证",
-                             f"建议按 {requirement} 安装验证过的版本", required=required, version=version))
+            rows.append(item(f"dep:{dist}", name, "warn", f"Installed {version}; toolkit verified with {pin}",
+                             f"Recommended to install the verified version from {requirement}",
+                             required=required, version=version))
         else:
-            rows.append(item(f"dep:{dist}", name, "ok", f"已安装 {version or '（版本未知）'}",
+            rows.append(item(f"dep:{dist}", name, "ok", f"Installed {version or '(version unknown)'}",
                              required=required, version=version))
     return rows
 
 
 def check_wired(platform_name, ethercat):
-    name = "有线网卡"
+    name = "Wired Ethernet adapter"
     try:
         interfaces = netcheck.list_interfaces(platform_name)
     except RuntimeError as exc:
-        return item("wired", name, "fail" if ethercat else "warn", f"无法列出网卡：{exc}",
-                    "GCAN-212 与 EtherCAT 都需要有线网口；只用 USB-CAN 可忽略", required=ethercat)
+        return item("wired", name, "fail" if ethercat else "warn", f"Unable to list network adapters: {exc}",
+                    "Both GCAN-212 and EtherCAT require a wired Ethernet port; ignore if using USB-CAN only",
+                    required=ethercat)
     wired = [row for row in interfaces if row["kind"] == "wired" and row["enabled"]]
     linked = [row for row in wired if row["link_up"]]
     summary = [{"name": row["name"], "index": row["index"], "status": row["status"],
                 "addresses": [f"{a['address']}/{a['prefix']}" for a in row["addresses"]]} for row in wired]
     if linked:
-        names = "、".join(f"{row['name']}（序号 {row['index']}）" for row in linked)
-        return item("wired", name, "ok", f"已连通：{names}", required=ethercat, interfaces=summary)
-    detail = "有线网卡未连通（未插网线或对端未上电）" if wired else "未识别到有线网卡"
+        names = ", ".join(f"{row['name']} (index {row['index']})" for row in linked)
+        return item("wired", name, "ok", f"Link up: {names}", required=ethercat, interfaces=summary)
+    detail = "Wired adapter link is down (cable unplugged or peer powered off)" if wired else "No wired Ethernet adapter detected"
     return item("wired", name, "fail" if ethercat else "warn", detail,
-                "GCAN-212 与 EtherCAT 需要有线网口直连（笔记本可用 USB/雷电有线网卡）；只用 USB-CAN 可忽略",
+                "GCAN-212 and EtherCAT require a direct wired Ethernet connection (USB/Thunderbolt Ethernet adapter works on laptops); "
+                "ignore if using USB-CAN only",
                 required=ethercat, interfaces=summary)
 
 
@@ -233,24 +255,24 @@ def probe_ecan_dll():
 
 
 def check_ecan_dll():
-    name = "ECAN SDK 与 Visual C++ 2013 运行库"
+    name = "ECAN SDK and Visual C++ 2013 runtime"
     if not module_present("can"):
-        return item("ecan_dll", name, "warn", "先安装 python-can，再验证厂商 DLL 是否可加载",
-                    "按依赖项提示处理后重新自检；本项未打开任何设备", required=False)
+        return item("ecan_dll", name, "warn", "Install python-can first, then verify whether the vendor DLL can load",
+                    "Re-run selfcheck after installing dependencies; no device was opened", required=False)
     try:
         info = probe_ecan_dll()
     except (OSError, RuntimeError, ImportError) as exc:
         return item("ecan_dll", name, "fail", str(exc),
-                    getattr(exc, "advice", "按加载错误处理后重新自检；本项未打开任何设备"),
+                    getattr(exc, "advice", "Resolve the DLL load error and re-run selfcheck; no device was opened"),
                     reason=getattr(exc, "reason", "sdk_load"),
                     url=getattr(exc, "url", "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist"),
                     hardware_opened=False)
-    return item("ecan_dll", name, "ok", f"{info['python_bits']} 位 SDK 已实际加载：{info['path']}；"
-                "未打开设备，驱动和实物连接仍待联调", **info)
+    return item("ecan_dll", name, "ok", f"{info['python_bits']}-bit SDK loaded: {info['path']}; "
+                "no device opened, driver and physical wiring still require live commissioning", **info)
 
 
 def check_npcap(ethercat):
-    name = "Npcap 服务与 wpcap.dll（EtherCAT）"
+    name = "Npcap service and wpcap.dll (EtherCAT)"
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell",
                        "v1.0", "powershell.exe")
     try:
@@ -261,45 +283,47 @@ def check_npcap(ethercat):
     system32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
     compat = exists(os.path.join(system32, "wpcap.dll"))
     native = exists(os.path.join(system32, "Npcap", "wpcap.dll"))
-    detail = f"服务 {service}；System32\\wpcap.dll {'存在' if compat else '不存在'}"
+    detail = f"Service {service}; System32\\wpcap.dll {'present' if compat else 'missing'}"
     if service == "Running" and compat:
         return item("npcap", name, "ok", detail, required=ethercat)
     if service == "missing":
-        advice = "安装 Npcap 并勾选 WinPcap API-compatible Mode（客户自行下载安装），安装后重新自检"
+        advice = "Install Npcap with 'WinPcap API-compatible Mode' checked (download and install manually), then re-run selfcheck"
     elif service != "Running":
-        advice = "Npcap 服务未运行：在“服务”中启动 npcap（需管理员，客户确认后本人操作）后重新自检"
+        advice = "Npcap service is not running: start the 'npcap' service in Windows Services (requires administrator privileges) and re-run selfcheck"
     else:
-        advice = ("已安装 Npcap 但未启用 WinPcap API-compatible Mode" if native else "未找到 wpcap.dll") + \
-                 "：重新安装 Npcap 并勾选该选项"
+        advice = ("Npcap is installed without 'WinPcap API-compatible Mode'" if native else "wpcap.dll not found") + \
+                 ": reinstall Npcap with that option enabled"
     if not ethercat:
-        return item("npcap", name, "ok", detail + "；仅 EtherCAT 需要，本次未加 --ethercat，不作要求",
+        return item("npcap", name, "ok", detail + "; only needed for EtherCAT (--ethercat not specified, not required)",
                     required=False)
     return item("npcap", name, "fail", detail, advice, url=NPCAP_URL)
 
 
 def check_bpf(ethercat):
-    name = "BPF 设备读写权限（EtherCAT）"
+    name = "BPF device read/write permissions (EtherCAT)"
     devices = glob.glob("/dev/bpf*")
     root = getattr(os, "geteuid", lambda: -1)() == 0
     access = root or any(os.access(path, os.R_OK | os.W_OK) for path in devices)
-    detail = f"/dev/bpf* 共 {len(devices)} 个；当前用户{'可' if access else '不可'}读写"
+    detail = f"{len(devices)} /dev/bpf* device(s); current user {'has' if access else 'lacks'} read/write access"
     if access:
         return item("bpf", name, "ok", detail, required=ethercat)
     if not ethercat:
-        return item("bpf", name, "ok", detail + "；仅 EtherCAT 需要，本次未加 --ethercat，不作要求", required=False)
+        return item("bpf", name, "ok", detail + "; only needed for EtherCAT (--ethercat not specified, not required)",
+                    required=False)
     return item("bpf", name, "fail", detail,
-                "用 sudo 和虚拟环境 Python 的绝对路径运行 detect（下方 command，密码由客户在终端输入）；sudo 下 detect "
-                "给出的 connect 命令同样带 sudo，照它启动服务（服务以 root 常驻，之后普通用户命令复用）。"
-                "macOS 不安装 Npcap，本工具不修改系统权限",
+                "Run detect using sudo and the absolute path of the virtual environment Python (see command below; "
+                "enter password interactively in the terminal). The connect command returned under sudo also includes "
+                "sudo so the daemon runs as root and subsequent non-root commands reuse it. macOS does not use Npcap, "
+                "and this tool never changes system permissions",
                 command=["sudo", sys.executable, str(ROOT / "scripts" / "zeroerr.py"), "detect"])
 
 
 def check_gateway(gateway, connect):
     report = netcheck.check(gateway, connect=connect)
     level = "ok" if report["status"] == "ready" else "fail"
-    row = item("gateway", f"GCAN-212 直连 {report['gateway']['host']}:{report['gateway']['port']}", level,
-               f"{report['status']}：{report['message']}",
-               None if level == "ok" else "按 gateway_check.setup_guide 处理（客户确认后本人执行）",
+    row = item("gateway", f"GCAN-212 direct link {report['gateway']['host']}:{report['gateway']['port']}", level,
+               f"{report['status']}: {report['message']}",
+               None if level == "ok" else "Follow gateway_check.setup_guide (confirm and execute manually)",
                command=report.get("next_command"))
     return row, report
 
@@ -319,10 +343,11 @@ def run(args, platform_name=None):
         items.append(check_npcap(args.ethercat))
     elif platform_name == "darwin":
         items.append(check_bpf(args.ethercat))
-        notes.append("macOS 首次访问局域网设备（如 GCAN-212）时可能弹出“允许查找并连接本地网络上的设备”，请点允许；"
-                     "拒绝后在 系统设置 → 隐私与安全性 → 本地网络 中打开所用终端。本工具只提示，不操作")
+        notes.append("On first LAN access (such as GCAN-212), macOS may prompt 'Allow to find devices on local networks' - "
+                     "click Allow. If previously denied, enable your terminal under System Settings -> Privacy & Security -> "
+                     "Local Network. This tool only reports status and never changes settings.")
     else:
-        notes.append("此版本的网卡、Npcap/BPF 检查只支持 Windows 和 macOS")
+        notes.append("Network adapter and Npcap/BPF checks in this version only support Windows and macOS")
     report = {"ok": True, "verdict": "ok", "conclusion": None, "system": netcheck.system_info(platform_name),
               "options": {"gateway": args.gateway, "ethercat": args.ethercat, "connect": not args.no_connect},
               "items": items, "notes": notes, "changes_made": False}
@@ -336,30 +361,31 @@ def run(args, platform_name=None):
     warned = [row for row in items if row["level"] == "warn"]
     report.update(verdict=verdict, ok=verdict != "fail")
     if failed:
-        report["conclusion"] = f"{len(failed)} 项未通过：{'、'.join(row['name'] for row in failed)}；先按各项 advice 处理"
+        report["conclusion"] = f"{len(failed)} check(s) failed: {', '.join(row['name'] for row in failed)}; follow each item's advice first"
         first = next((row for row in failed if row.get("command")), None)
         if first:
             report["next_command"] = first["command"]
-            report["next_command_note"] = f"处理「{first['name']}」；涉及安装或权限的命令由客户确认后本人执行"
+            report["next_command_note"] = (f"Address '{first['name']}'; commands involving installation or elevated "
+                                           "privileges must be confirmed and run manually")
         else:
             report["next_command"] = rerun_command(args)
-            report["next_command_note"] = "处理失败项后重新自检"
+            report["next_command_note"] = "Re-run selfcheck after resolving the failed item(s)"
     else:
-        report["conclusion"] = "环境就绪" if not warned else \
-            f"可以继续；注意 {len(warned)} 项提醒：{'、'.join(row['name'] for row in warned)}"
+        report["conclusion"] = "Environment ready" if not warned else \
+            f"Ready to proceed; note {len(warned)} warning(s): {', '.join(row['name'] for row in warned)}"
         if gateway_report:
             report["next_command"] = gateway_report["next_command"]
-            report["next_command_note"] = "只接收网关状态通知，不发 CAN 帧"
+            report["next_command_note"] = "Receive gateway status notifications only; sends no CAN frames"
         elif args.ethercat:
             report["next_command"] = netcheck.tool_command("detect")
-            report["next_command_note"] = "自动发现 EtherCAT / CANopen 设备"
+            report["next_command_note"] = "Auto-discover EtherCAT / CANopen devices"
         elif platform_name == "darwin":
             report["next_command"] = netcheck.tool_command("gateway-check", "--gateway", netcheck.PLANNED_GATEWAY)
-            report["next_command_note"] = (f"按项目约定的网关预配置地址检查；网关若仍为出厂地址，"
-                                           f"改用 --gateway {netcheck.FACTORY_GATEWAY}")
+            report["next_command_note"] = (f"Check the project preconfigured gateway address; if the gateway is still "
+                                           f"at factory defaults, use --gateway {netcheck.FACTORY_GATEWAY}")
         else:
             report["next_command"] = netcheck.tool_command("detect")
-            report["next_command_note"] = "自动发现 CANopen / EtherCAT 设备"
+            report["next_command_note"] = "Auto-discover CANopen / EtherCAT devices"
     netcheck.add_command_texts(report, "next_command", platform_name)
     return report
 
@@ -378,12 +404,14 @@ def rerun_command(args):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="zeroerr.py selfcheck",
-        description="本机环境自检：Python 版本与架构、依赖、有线网卡、Npcap（Windows）/BPF（macOS）、"
-                    "可选 GCAN-212 直连检查。只读，不安装任何东西，不改设置。")
+        description="Local environment self-check: Python version and architecture, dependencies, wired NICs, "
+                    "Npcap (Windows) / BPF (macOS), and optional GCAN-212 direct-link check. Read-only: "
+                    "installs nothing and changes no settings.")
     parser.add_argument("--gateway", type=netcheck.gateway_type,
-                        help=f"同时检查 GCAN-212 直连，IPv4[:端口]，如 {netcheck.PLANNED_GATEWAY}")
-    parser.add_argument("--ethercat", action="store_true", help="要用 EtherCAT：pysoem、Npcap/BPF、有线网卡改为必需")
-    parser.add_argument("--no-connect", action="store_true", help="给 --gateway 时跳过 TCP 连接测试")
+                        help=f"Also check GCAN-212 direct link, IPv4[:port], e.g. {netcheck.PLANNED_GATEWAY}")
+    parser.add_argument("--ethercat", action="store_true",
+                        help="Enable EtherCAT requirements: pysoem, Npcap/BPF, and wired NIC become required")
+    parser.add_argument("--no-connect", action="store_true", help="Skip TCP connection test when --gateway is provided")
     return parser
 
 
@@ -393,8 +421,8 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8")  # --help / argparse text; the JSON on stdout is ASCII anyway
     args = build_parser().parse_args(argv)
     report = run(args)
-    # ASCII only (Chinese as \uXXXX): PowerShell 5.1 / a default subprocess on code page 936 and a UTF-8
-    # console read the same JSON (2026-10-22 release review).
+    # ASCII only (non-ASCII escaped as \uXXXX): PowerShell 5.1 / a default subprocess on legacy code pages
+    # and a UTF-8 console read the same JSON (2026-10-22 release review).
     print(json.dumps(report, ensure_ascii=True), flush=True)
     return 0 if report["ok"] else 1
 

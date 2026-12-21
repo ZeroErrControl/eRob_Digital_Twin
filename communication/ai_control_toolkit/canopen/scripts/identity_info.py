@@ -78,7 +78,7 @@ def firmware_details(text):
     result.update(decoded=True, build_time=date.isoformat(timespec="hours"),
                   protocol="CANopen" if text[-1] == "1" else "EtherCAT",
                   full_model_read_gate=date >= datetime(2025, 6, 17, 15),
-                  source="eRob用户手册V3.44图19-1；eRunner Ver1.7第50页")
+                  source="eRob User Manual V3.44 Fig. 19-1; eRunner Ver1.7 p. 50")
     return result
 
 def read_optional_identity(session, node_id):
@@ -103,10 +103,10 @@ def read_optional_identity(session, node_id):
                 reads.append({**row, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
                 continue_reads = False
     details = firmware_details(values.get("firmware_version"))
-    note = ("完整型号尚未读得；设备名称与ProductCode不替代完整型号。"
-            "本入口未执行厂家0x0232读取，也未采用EDS默认值或外部标签填充。")
+    note = ("Full joint model has not been read yet; DeviceName and ProductCode do not substitute for the full model. "
+            "This entry did not perform vendor 0x0232 reads, nor did it fill from EDS defaults or external labels.")
     if details["full_model_read_gate"] is False:
-        note += "本机固件早于手册规定的0x0232型号信息读取支持时间2025-06-17 15时。"
+        note += " This drive's firmware predates the manual's 0x0232 model-info read support date (2025-06-17 15:00)."
     return {**values, "optional_identity_reads": reads,
             "optional_identity_complete": all(r["status"] == "read" for r in reads),
             "firmware_details": details, "full_joint_model": None, "model_note": note}

@@ -44,14 +44,14 @@ AUXILIARY_IDENTITY_PAYLOADS = tuple(bytes.fromhex(value) for value in
 def ipv4(value):
     address = ipaddress.IPv4Address(value)
     if address.is_multicast or address.is_unspecified or int(address) == 0xFFFFFFFF:
-        raise ValueError("需要明确的单播 IPv4 地址")
+        raise ValueError("Explicit unicast IPv4 address required")
     return str(address)
 
 
 def endpoint(value):
     host, sep, port = str(value).rpartition(":")
     if not sep or not port.isdecimal() or not 1 <= int(port) <= 65535:
-        raise ValueError("GCAN-212 --channel 格式为 IPv4:端口，例如 192.168.1.10:4001")
+        raise ValueError("GCAN-212 --channel format must be IPv4:port, e.g. 192.168.1.10:4001")
     return ipv4(host), int(port)
 
 
@@ -59,7 +59,7 @@ def validate_binding(local_address, interface_index):
     """Verify source membership without changing any network configuration."""
     address = ipv4(local_address)
     if isinstance(interface_index, bool) or not isinstance(interface_index, int) or interface_index < 1:
-        raise ValueError("必须明确指定正整数 --interface-index")
+        raise ValueError("Positive integer --interface-index must be specified explicitly")
     if sys.platform == "win32":
         exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                            "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
@@ -73,19 +73,19 @@ def validate_binding(local_address, interface_index):
                              capture_output=True, text=True, timeout=10,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if run.returncode:
-            raise ValueError("无法核对指定网卡的 IPv4 地址；未建立 TCP 连接")
+            raise ValueError("Unable to verify IPv4 address on the specified NIC; TCP connection not established")
         indices = json.loads(run.stdout.strip() or "[]")
         if not isinstance(indices, list):
             indices = [indices]
         if interface_index not in indices:
-            raise ValueError("local-address 不是指定网卡的有效首选地址；未建立 TCP 连接")
+            raise ValueError("local-address is not a valid Preferred address on the specified NIC; TCP connection not established")
     elif sys.platform == "darwin":
         name = socket.if_indextoname(interface_index)
         run = subprocess.run(["/sbin/ifconfig", name], capture_output=True, text=True, timeout=10)
         if run.returncode or not re.search(r"\binet\s+" + re.escape(address) + r"\s", run.stdout):
-            raise ValueError("local-address 不属于指定 Mac 网卡；未建立 TCP 连接")
+            raise ValueError("local-address does not belong to the specified macOS NIC; TCP connection not established")
     else:
-        raise ValueError("此版本 GCAN-212 网卡约束仅实现 Windows 和 macOS")
+        raise ValueError("GCAN-212 NIC binding in this version is only implemented for Windows and macOS")
     return address
 
 
@@ -112,12 +112,12 @@ def open_bound_socket(host, port, local_address, interface_index, timeout):
 def encode_frame(message):
     if (message.is_fd or message.is_error_frame or message.bitrate_switch
             or message.error_state_indicator):
-        raise ValueError("GCAN-212 此入口只使用 Classic CAN")
+        raise ValueError("This GCAN-212 entry supports Classic CAN only")
     limit = 0x1FFFFFFF if message.is_extended_id else 0x7FF
     if not 0 <= message.arbitration_id <= limit or not 0 <= message.dlc <= 8:
-        raise ValueError("CAN ID 或 DLC 超出协议范围")
+        raise ValueError("CAN ID or DLC out of protocol range")
     if not message.is_remote_frame and len(message.data) != message.dlc:
-        raise ValueError("CAN DLC 与数据长度不一致")
+        raise ValueError("CAN DLC does not match data length")
     flags = message.dlc | (0x80 if message.is_extended_id else 0) | (0x40 if message.is_remote_frame else 0)
     data = b"" if message.is_remote_frame else bytes(message.data)
     return bytes([flags]) + struct.pack("!I", message.arbitration_id) + data.ljust(8, b"\0")
@@ -125,17 +125,17 @@ def encode_frame(message):
 
 def decode_record(record):
     if len(record) != 13:
-        raise ValueError("GCAN-212 记录必须为 13 字节")
+        raise ValueError("GCAN-212 record must be 13 bytes")
     if record[:4] == b"\xaa\x00\xff\x00":
         if record[4] not in (0x31, 0x32) or not record[5:].isdigit():
-            raise ValueError("无效的 GCAN-212 状态通知")
+            raise ValueError("Invalid GCAN-212 status notification")
         return {"gateway_channel": record[4] - 0x30, "serial_suffix": record[5:].decode("ascii")}
     flags, = record[:1]
     dlc = flags & 0x0F
     extended, remote = bool(flags & 0x80), bool(flags & 0x40)
     identifier = struct.unpack("!I", record[1:5])[0]
     if flags & 0x30 or dlc > 8 or identifier > (0x1FFFFFFF if extended else 0x7FF):
-        raise ValueError("无效的 GCAN-212 TCP CAN 记录；不猜测字节重同步")
+        raise ValueError("Invalid GCAN-212 TCP CAN record; no byte-level resynchronization guessed")
     return can.Message(timestamp=time.time(), arbitration_id=identifier,
                        is_extended_id=extended, is_remote_frame=remote, dlc=dlc,
                        data=b"" if remote else record[5:5 + dlc], check=True)
@@ -148,10 +148,10 @@ def require_read_request(message):
             or not 0x601 <= message.arbitration_id <= 0x67F
             or message.dlc != 8 or len(data) != 8
             or data[0] != 0x40 or data[4:] != bytes(4)):
-        raise can.CanOperationError("GCAN-212 只读接入：禁止该 CAN 发送指令")
+        raise can.CanOperationError("GCAN-212 read-only access: this CAN transmit command is forbidden")
     index, sub = int.from_bytes(data[1:3], "little"), data[3]
     if (index, sub) not in READ_OBJECTS:
-        raise can.CanOperationError(f"GCAN-212 只读范围不含 0x{index:04X}:{sub}")
+        raise can.CanOperationError(f"GCAN-212 read-only scope does not include 0x{index:04X}:{sub}")
 
 
 def is_sdo_request(message):
@@ -171,9 +171,9 @@ class GCan212Bus(can.BusABC):
         # Read-only stays the default; only an explicit caller opt-in lifts it.
         self.read_only = allow_control is not True
         if gateway_channel not in (1, 2):
-            raise ValueError("gateway-channel 必须为 1 或 2")
+            raise ValueError("gateway-channel must be 1 or 2")
         if any(not math.isfinite(t) or t <= 0 for t in (connect_timeout, handshake_timeout)):
-            raise ValueError("连接及协议等待超时必须为有限正数")
+            raise ValueError("Connection and handshake timeouts must be finite positive numbers")
         self.host, self.port = endpoint(channel)
         self.local_address, self.interface_index = local_address, interface_index
         self.gateway_channel = gateway_channel
@@ -210,8 +210,8 @@ class GCan212Bus(can.BusABC):
                     self._pending.append(message)
                 if not self._stats["protocol_record_seen"]:
                     raise can.CanInitializationError(
-                        "TCP已连接，但未收到有效GCAN状态通知或CAN记录；未发送CAN指令。"
-                        "请核对TCP Server模式、端口及状态通知配置。")
+                        "TCP connected, but no valid GCAN status notification or CAN record was received; "
+                        "no CAN command sent. Verify TCP Server mode, port, and status notification settings.")
         except BaseException as exc:
             exc.context = {"gateway": self.diagnostics()}
             self.shutdown()
@@ -244,7 +244,7 @@ class GCan212Bus(can.BusABC):
                 self._trace.append({"direction": "rx", "time": time.time(), "hex": record.hex()})
                 if isinstance(decoded, dict):
                     if decoded["gateway_channel"] != self.gateway_channel:
-                        self._fail("网关通知通道与指定 gateway-channel 不一致")
+                        self._fail("Gateway notification channel does not match the specified gateway-channel")
                     self._stats["heartbeat_count"] += 1
                     self._stats["heartbeat"] = decoded
                     self._stats["protocol_record_seen"] = True
@@ -268,9 +268,9 @@ class GCan212Bus(can.BusABC):
             except (OSError, ValueError) as exc:
                 if self._closed:
                     return None
-                self._fail(f"GCAN TCP接收失败：{exc}")
+                self._fail(f"GCAN TCP receive failed: {exc}")
             if not chunk:
-                self._fail(f"GCAN TCP对端关闭；未完成记录字节数={len(self._buffer)}")
+                self._fail(f"GCAN TCP peer closed; incomplete_record_bytes={len(self._buffer)}")
             self._buffer.extend(chunk)
         return None
 
@@ -282,34 +282,34 @@ class GCan212Bus(can.BusABC):
     def send(self, msg, timeout=None):
         record = encode_frame(msg)  # Rejects FD/error frames and malformed Classic CAN.
         if self._closed or self._fault or not self._stats["protocol_record_seen"]:
-            raise can.CanOperationError(self._fault or "GCAN连接未就绪或已关闭")
+            raise can.CanOperationError(self._fault or "GCAN connection not ready or already closed")
         duration = 1.0 if timeout is None else timeout
         if not math.isfinite(duration) or duration < 0:
-            raise ValueError("发送超时必须为有限非负数")
+            raise ValueError("Send timeout must be a finite non-negative number")
         deadline = time.monotonic() + duration
         with self._send_lock:
             if self.read_only:
                 self._require_readonly_upload(msg)
             # Another writer may have faulted while this caller waited for the lock.
             if self._closed or self._fault or not self._stats["protocol_record_seen"]:
-                raise can.CanOperationError(self._fault or "GCAN连接未就绪或已关闭")
+                raise can.CanOperationError(self._fault or "GCAN connection not ready or already closed")
             sent = 0
             try:
                 while sent < len(record):
                     remaining = deadline - time.monotonic()
                     if remaining < 0 or not select.select([], [self._sock], [], max(0, remaining))[1]:
-                        raise TimeoutError("TCP发送超时")
+                        raise TimeoutError("TCP send timeout")
                     count = self._sock.send(record[sent:])
                     if not count:
-                        raise ConnectionError("TCP发送返回0")
+                        raise ConnectionError("TCP send returned 0")
                     sent += count
             except (OSError, ValueError) as exc:
-                self._fail(f"GCAN TCP发送失败，已交给socket {sent}/13字节，不重发：{exc}")
+                self._fail(f"GCAN TCP send failed after handing {sent}/13 bytes to socket; not replayed: {exc}")
             except BaseException as exc:
                 # Even Ctrl+C can arrive after a partial write (or before send()
                 # reports its byte count). Never append another frame to that stream.
-                self._fault = (f"GCAN TCP发送中断，已确认交给socket {sent}/13字节，"
-                               f"实际发送状态不确定，禁止继续发送：{type(exc).__name__}: {exc}")
+                self._fault = (f"GCAN TCP send interrupted after handing {sent}/13 bytes to socket; "
+                               f"actual wire state uncertain, further sends forbidden: {type(exc).__name__}: {exc}")
                 raise
             # Counted only after all 13 bytes were handed to the socket.
             self._stats["sent_frames"] += 1
@@ -320,13 +320,13 @@ class GCan212Bus(can.BusABC):
     def begin_vendor_identity(self, node_id, payloads=None):
         from vendor_identity import PAYLOADS
         if isinstance(node_id, bool) or not isinstance(node_id, int) or not 1 <= node_id <= 63:
-            raise ValueError("旧厂家身份协议兼容节点范围为1..63；本窗口一次只查询一节点")
+            raise ValueError("Legacy vendor identity protocol supports node range 1..63; this window queries one node at a time")
         payloads = tuple(PAYLOADS if payloads is None else payloads)
         if len(payloads) != len(PAYLOADS) or set(payloads) != set(PAYLOADS):
-            raise ValueError("厂家身份窗口只允许完整只读白名单的排列")
+            raise ValueError("Vendor identity window allows only a permutation of the full read-only allowlist")
         with self._send_lock:
             if getattr(self, "_vendor_identity", None) is not None:
-                raise can.CanOperationError("已有厂家身份读取会话")
+                raise can.CanOperationError("A vendor identity read session is already active")
             self._vendor_identity = {"request_id": 0x640 + node_id,
                                       "remaining": deque(payloads),
                                      "deadline": time.monotonic() + 30}
@@ -338,10 +338,10 @@ class GCan212Bus(can.BusABC):
     def begin_auxiliary_identity(self, node_id):
         """Six fixed reads for the single-joint CoE-anchored helper; never enables control."""
         if isinstance(node_id, bool) or not isinstance(node_id, int) or not 1 <= node_id <= 63:
-            raise ValueError("辅助身份读取要求来自活体CoE的1..63候选节点")
+            raise ValueError("Auxiliary identity read requires a 1..63 candidate node from live CoE")
         with self._send_lock:
             if getattr(self, "_vendor_identity", None) is not None:
-                raise can.CanOperationError("已有厂家身份读取会话")
+                raise can.CanOperationError("A vendor identity read session is already active")
             self._vendor_identity = {"request_id": 0x640 + node_id,
                                      "remaining": deque(AUXILIARY_IDENTITY_PAYLOADS),
                                      "deadline": time.monotonic() + 30}
@@ -353,7 +353,7 @@ class GCan212Bus(can.BusABC):
             if (time.monotonic() > vendor["deadline"] or msg.is_extended_id or msg.is_remote_frame
                     or msg.arbitration_id != vendor["request_id"] or len(msg.data) not in (2, 4)
                     or not vendor["remaining"] or bytes(msg.data) != vendor["remaining"][0]):
-                raise can.CanOperationError("厂家身份读取顺序、时限或帧格式不符")
+                raise can.CanOperationError("Vendor identity read order, deadline, or frame format mismatch")
             vendor["remaining"].popleft()
             return
         if not hasattr(self, "_identity_uploads"):
@@ -367,7 +367,7 @@ class GCan212Bus(can.BusABC):
             if (state is None or time.monotonic() > state["deadline"] or state["remaining"] <= 0
                     or data[0] != 0x60 | (state["toggle"] << 4)):
                 self._identity_uploads.pop(node, None)
-                raise can.CanOperationError("GCAN-212拒绝无匹配身份读取或超时/超长/乱序的分段请求")
+                raise can.CanOperationError("GCAN-212 rejected segmented request with no matching identity read or timeout/length/order violation")
             state["toggle"] ^= 1
             state["remaining"] -= 1
             return

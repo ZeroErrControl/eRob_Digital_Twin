@@ -45,7 +45,7 @@ class NoThreadLeak(unittest.TestCase):
 
     def tearDown(self):
         leftover = [t.name for t in threading.enumerate() if t not in self.threads_before and t.is_alive()]
-        self.assertEqual(leftover, [], "模拟总线关闭后不得残留线程")
+        self.assertEqual(leftover, [], "No threads may remain after shutting down the simulated bus")
 
 
 class ChannelSyntaxTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class ChannelSyntaxTests(unittest.TestCase):
         code, result, _ = run("--channel", "1;lost=9", "--can-id", "1", "state", "read", "Statusword")
         self.assertEqual(code, 1)
         self.assertEqual(result["stage"], "adapter_open")
-        self.assertIn("不在模拟节点列表", result["error"])
+        self.assertIn("not in simulated node list", result["error"])
 
 
 class CommandLineFlowTests(NoThreadLeak):
@@ -288,7 +288,7 @@ class ProtocolTests(NoThreadLeak):
             if predicate():
                 return
             time.sleep(.005)
-        self.fail("等待模拟驱动状态超时")
+        self.fail("Timed out waiting for simulated drive state")
 
     def sniff(self, seconds, cob=None):
         frames, end = [], time.monotonic() + seconds
@@ -348,7 +348,7 @@ class ProtocolTests(NoThreadLeak):
         self.wait(lambda: self.read("Statusword") & 0x400)
         self.assertEqual(self.read("Pos"), 100)
         self.write("TargetPosition", 50)
-        # bit6 (relative) is "不支持" in manual V1.10 表 5-9 and §5.6.1 注: the simulator ignores it,
+        # bit6 (relative) is "not supported" in manual V1.10 Table 5-9 and Section 5.6.1 note: the simulator ignores it,
         # so 50 is an absolute target (was 100 + 50 = 150 before finding V1).
         self.write("Controlword", 0x5F)
         self.write("Controlword", 0x4F)
@@ -371,7 +371,7 @@ class ProtocolTests(NoThreadLeak):
         self.enable(1)
 
     def test_pp_bit6_relative_is_ignored(self):
-        # Finding V1: manual V1.10 表 5-9 "Bit6=1：相对运动（不支持）", §5.6.1 "注：目前不支持相对位置指令".
+        # Finding V1: manual V1.10 Table 5-9 "Bit6=1: relative motion (not supported)", Section 5.6.1 "Note: relative position commands are not currently supported".
         self.fast_pp()
         self.write("TargetPosition", 100)
         self.write("Controlword", 0x3F)
@@ -573,7 +573,7 @@ class LostWindowTests(NoThreadLeak):
         for command in (6, 7, 15):
             self.write(node, "Controlword", command)
         self.write(node, "Speed", 1000)
-        self.assertLess(time.perf_counter(), lost_at, "准备步骤应在失联窗口前完成")
+        self.assertLess(time.perf_counter(), lost_at, "Preparation steps must finish before the link-loss window")
         self.until(lost_at + .05)
         with self.assertRaises(SdoCommunicationError):
             self.read(node, "Statusword")
@@ -582,7 +582,7 @@ class LostWindowTests(NoThreadLeak):
         during = bus.snapshot()["nodes"][4]
         self.assertTrue(during["lost"])
         self.assertEqual((during["cia402"], during["velocity"]), ("OPERATION ENABLED", 1000))
-        self.assertLess(time.perf_counter(), found_at, "失联窗口内的检查超时，机器过慢")
+        self.assertLess(time.perf_counter(), found_at, "Checks inside the link-loss window timed out; host too slow")
         self.until(found_at + .02)
         self.assertEqual(self.read(node, "Statusword") & 0x6F, 0x27)   # same drive, still enabled
         self.assertEqual(self.read(node, "SpdActual"), 1000)
@@ -603,7 +603,7 @@ class LostWindowTests(NoThreadLeak):
         for command in (6, 7, 15):
             self.write(node, "Controlword", command)
         enabled_at = time.perf_counter()
-        self.assertLess(enabled_at, opened + .25, "准备步骤应在失联窗口前完成")
+        self.assertLess(enabled_at, opened + .25, "Preparation steps must finish before the link-loss window")
         self.until(enabled_at + .5 + .05)
         during = bus.snapshot()["nodes"][4]
         self.assertTrue(during["lost"])
@@ -639,7 +639,7 @@ class SimulationMarkTests(NoThreadLeak):
 
     def test_bus_describes_itself_as_simulated(self):
         bus = vd.open_virtual_bus(" 1,2;lost=2@1-6 ")
-        expected = {"simulated": True, "note": "离线模拟，数值为模拟值，不代表实物", "channel": "1,2;lost=2@1-6"}
+        expected = {"simulated": True, "note": "Offline simulation; values are simulated and do not represent physical hardware", "channel": "1,2;lost=2@1-6"}
         self.assertIs(bus.simulated, True)
         self.assertIs(vd.VirtualDriveBus.simulated, True)
         self.assertEqual(bus.describe(), expected)

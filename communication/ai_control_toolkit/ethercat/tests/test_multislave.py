@@ -80,7 +80,7 @@ class FakeDrive:
         self.clock = clock
         self.position = float(position)
         self.velocity = 0.0
-        # Simulated values only (模拟值): rated current, profile velocity, identity strings and numbers.
+        # Simulated values only: rated current, profile velocity, identity strings and numbers.
         self.coe = {(0x6075, 0): rated_ma, (0x6072, 0): 1000, (0x6081, 0): 0, (0x1010, 1): 2,
                     (0x1008, 0): b"SIM-eRob\0\0", (0x1009, 0): b"SIMH", (0x100A, 0): b"SIMS",
                     (0x2422, 0): 1, (0x1018, 1): 0x5A5A, (0x1018, 2): 0x1001, (0x1018, 4): serial}
@@ -114,7 +114,7 @@ class FakeDrive:
 
     def sdo_read(self, index, sub):
         if (index, sub) in self.fail_reads:
-            raise RuntimeError("SDO 读取超时（模拟）")
+            raise RuntimeError("SDO read timeout (simulated)")
         value = round(self.position) if (index, sub) == (0x6064, 0) else self.coe.get((index, sub), 0)
         if isinstance(value, bytes):
             return value
@@ -301,7 +301,7 @@ class MultiSlaveCase(unittest.TestCase):
         end = self.clock.now + seconds
         while not predicate() and self.clock.now < end:
             rt.cycle()
-        self.assertTrue(predicate(), "条件在虚拟时间内未满足")
+        self.assertTrue(predicate(), "Condition was not met within virtual time")
 
     def run_job(self, rt, job_id, seconds=30):
         self.until(rt, lambda: rt.jobs[job_id]["done"], seconds)
@@ -374,12 +374,12 @@ class RuntimeTests(MultiSlaveCase):
                     {"action": "move-wait", "target": 1, **WAIT},
                     {"action": "sequence", "points": [{"target": 1}], **WAIT})
         for payload in payloads:
-            with self.assertRaisesRegex(ValueError, "需要 --slave"):
+            with self.assertRaisesRegex(ValueError, "requires --slave"):
                 rt.handle(payload)
         self.assertFalse(any(axis.enabled for axis in rt.axes))
-        with self.assertRaisesRegex(ValueError, "1～2"):
+        with self.assertRaisesRegex(ValueError, r"1\.\.2"):
             rt.handle({"action": "status", "slave": 3})
-        with self.assertRaisesRegex(ValueError, "1～2"):
+        with self.assertRaisesRegex(ValueError, r"1\.\.2"):
             rt.handle({"action": "motion", "slave": 0, "mode": "velocity", "speed": 1})
 
     def test_status_lists_all_slaves_or_one(self):
@@ -439,7 +439,7 @@ class RuntimeTests(MultiSlaveCase):
         for _ in range(3):
             rt.cycle()
         for axis in rt.axes:
-            self.assertEqual(axis.last_error, "连续 PDO 通讯失败")
+            self.assertEqual(axis.last_error, "Consecutive PDO communication failures")
             self.assertFalse(axis.enabled)
             self.assertEqual(axis.outputs[0x6040], 0)
             self.assertEqual(axis.snapshot["valid"], 0)
@@ -486,7 +486,7 @@ class RuntimeTests(MultiSlaveCase):
         started = rt.handle({"action": "move-wait", "slave": 1, "target": 100000, **WAIT, "timeout": 1})
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
-        self.assertIn("未到位", result["error"])
+        self.assertIn("did not arrive", result["error"])
         self.assertIn("100000", result["error"])
         self.assertEqual(result["segments"][0]["result"], "timeout")
         self.assertAlmostEqual(result["position"], 20000, delta=300)
@@ -550,7 +550,7 @@ class RuntimeTests(MultiSlaveCase):
     def test_job_rejects_busy_slave_and_stop_cancels(self):
         rt, _, _ = self.make(0)
         started = rt.handle({"action": "move-wait", "slave": 1, "target": 100000, **WAIT, "speed": 1000, "timeout": 60})
-        with self.assertRaisesRegex(RuntimeError, "已有作业"):
+        with self.assertRaisesRegex(RuntimeError, "already has a running job"):
             rt.handle({"action": "move-wait", "slave": 1, "target": 5, **WAIT})
         status = rt.handle({"action": "status"})
         self.assertEqual(status["jobs"][0]["job_id"], started["job_id"])
@@ -565,10 +565,10 @@ class RuntimeTests(MultiSlaveCase):
         self.assertTrue(result["halt_sent"])
         self.assertTrue(result["stopped"])
         self.assertEqual(rt.handle({"action": "status"})["jobs"], [])
-        with self.assertRaisesRegex(ValueError, "未知作业"):
+        with self.assertRaisesRegex(ValueError, "Unknown job"):
             rt.handle({"action": "job-result", "job_id": "nope"})
         outputs = dict(rt.axes[0].outputs)
-        with self.assertRaisesRegex(ValueError, "超时必须大于 0"):
+        with self.assertRaisesRegex(ValueError, "timeout must be greater than 0"):
             rt.handle({"action": "move-wait", "slave": 1, "target": 5, **WAIT, "timeout": 0})
         # Halt (0x6040 bit8) stops the movement per 0x605D, default 1 = slow-down ramp; the drive stays in
         # Operation Enabled (manual v1.10 PP/CSV/PV control-word tables, §8.2.73). Only 0x605D=0 would disable.
@@ -628,7 +628,7 @@ class RuntimeTests(MultiSlaveCase):
         result = rt.capture_results[started["capture_id"]]
         self.assertEqual([s["slave"] for s in result["slaves"]], [2])
         self.assertIn("position_delta_count", result)  # one captured slave keeps the flat summary
-        with self.assertRaisesRegex(ValueError, "1～2"):
+        with self.assertRaisesRegex(ValueError, r"1\.\.2"):
             rt.handle({"action": "capture", "seconds": 1, "output": str(out), "after": "preserve", "slaves": [3]})
 
     def test_single_slave_legacy_usage_still_works(self):
@@ -660,7 +660,7 @@ class RuntimeTests(MultiSlaveCase):
         self.assertEqual(len(closed["slaves"]), 1)
         self.assertFalse(rt.running)
         self.assertFalse(rt.axes[0].enabled)
-        with self.assertRaisesRegex(ValueError, "仅发现 1 个从站"):
+        with self.assertRaisesRegex(ValueError, r"Only 1 slave\(s\) found"):
             self.make(0, slave=2)
 
 
@@ -710,15 +710,15 @@ class JobSafetyTests(MultiSlaveCase):
         self.assertFalse(result["ok"])
         self.assertTrue(result["halt_sent"])
         self.assertFalse(result["stopped"])
-        self.assertIn("未确认静止", result["error"])
-        self.assertIn("未稳定", result["stop_check"]["reason"])
-        with self.assertRaisesRegex(ValueError, "不能超过 10"):
+        self.assertIn("did not confirm standstill", result["error"])
+        self.assertIn("did not stabilize", result["stop_check"]["reason"])
+        with self.assertRaisesRegex(ValueError, "cannot exceed 10"):
             rt.handle({"action": "stop", "slave": 1, "stop_window": 5, "stop_speed_window": 10, "stop_timeout": 11})
 
     def test_motion_is_rejected_while_a_job_owns_the_slave(self):
         rt, _, _ = self.make(0, 0)
         started = rt.handle({"action": "move-wait", "slave": 1, "target": 100000, **WAIT, "timeout": 30})
-        with self.assertRaisesRegex(RuntimeError, "已有作业"):
+        with self.assertRaisesRegex(RuntimeError, "already has a running job"):
             self.velocity(rt, 1, 1000)
         self.assertFalse(rt.jobs[started["job_id"]]["done"])
         self.assertEqual(rt.axes[0].outputs[0x607A], 100000)
@@ -735,7 +735,7 @@ class JobSafetyTests(MultiSlaveCase):
             replies.append(result)
         runtime.run_loop(rt, requests)
         busy, progress, closed = (reply["response"] for reply in replies)
-        self.assertIn("已有作业", busy["error"])
+        self.assertIn("already has a running job", busy["error"])
         self.assertTrue(progress["pending"])
         self.assertEqual(progress["phase"], "moving")  # before the fix the rejection disabled slave 1
         self.assertTrue(closed["ok"])
@@ -784,7 +784,7 @@ class VelocityRunTests(MultiSlaveCase):
         started = rt.handle({**self.RUN, "limit": 5000})
         result = self.run_job(rt, started["job_id"], 30)
         self.assertFalse(result["ok"])
-        self.assertIn("越界", result["error"])
+        self.assertIn("position limit exceeded", result["error"])
         self.assertEqual(result["failed_slaves"], [1])
         self.assertGreater(abs(result["limit_exceeded"]["excursion_count"]), 5000)
         self.assertLessEqual(result["max_excursion_count"], 5000 + 2 * 20)  # one cycle at 10000 count/s
@@ -798,7 +798,7 @@ class VelocityRunTests(MultiSlaveCase):
         for missing, message in (("limit", "--limit"), ("stop_window", "--stop-window")):
             with self.assertRaisesRegex(ValueError, message):
                 rt.handle({k: v for k, v in self.RUN.items() if k != missing})
-        with self.assertRaisesRegex(ValueError, "统计区间"):
+        with self.assertRaisesRegex(ValueError, "measurement window"):
             rt.handle({**self.RUN, "measure_start": 1.9, "measure_end": 1.5})
         self.assertFalse(rt.axes[0].enabled)
         self.assertEqual(rt.jobs, {})
@@ -876,7 +876,7 @@ class MultiAxisJobTests(MultiSlaveCase):
         result = self.run_job(rt, started["job_id"], 60)
         self.assertTrue(result["ok"], result.get("error"))
         self.assertFalse(result["synchronized"])
-        self.assertIn("不是同步", result["note"])
+        self.assertIn("not synchronized", result["note"])
         self.assertEqual(result["completed_rounds"], 2)
         self.assertEqual([lane["slave"] for lane in result["lanes"]], [1, 2])
         timing = result["timing"]
@@ -906,7 +906,7 @@ class MultiAxisJobTests(MultiSlaveCase):
                                                                                     "reference": "q0"}]}],
                            "total_timeout": 0.3, **FAST, "timeout": 30})
         result = self.run_job(rt, timed["job_id"])
-        self.assertIn("总时长", result["error"])
+        self.assertIn("total duration exceeded", result["error"])
         self.assertEqual(result["segments"][0]["result"], "timeout")
         self.assertLess(result["elapsed_s"], 0.6)
 
@@ -921,7 +921,7 @@ class MultiAxisJobTests(MultiSlaveCase):
         listed = rt.handle({"action": "status"})
         self.assertEqual(listed["jobs"][0]["slaves"], [1, 2])
         self.assertEqual([s["job"] for s in listed["slaves"]], [started["job_id"]] * 2 + [None])
-        with self.assertRaisesRegex(RuntimeError, "从站 2 已有作业"):
+        with self.assertRaisesRegex(RuntimeError, "Slave 2 already has a running job"):
             rt.handle({"action": "move-wait", "slave": 2, "target": 1, **WAIT})
         stopped = rt.handle({"action": "stop", "slave": 1, "stop_window": 20, "stop_speed_window": 10})
         self.assertTrue(stopped["stopped"])
@@ -1033,17 +1033,17 @@ class ParamRoundtripTests(MultiSlaveCase):
 
     def test_refuses_pdo_objects_store_enabled_axis_and_same_value(self):
         rt, drives, _ = self.make(0)
-        with self.assertRaisesRegex(ValueError, "周期 PDO"):
+        with self.assertRaisesRegex(ValueError, "cyclic PDO"):
             self.roundtrip(rt, object="TargetPosition", value=5)
-        with self.assertRaisesRegex(ValueError, "保存/恢复"):
+        with self.assertRaisesRegex(ValueError, "store/restore"):
             self.roundtrip(rt, object="StoreParameters", value=1)
-        with self.assertRaisesRegex(ValueError, "只读"):
+        with self.assertRaisesRegex(ValueError, "Read-only"):
             self.roundtrip(rt, object="DeviceName", value="x")
         same = self.roundtrip(rt, value=0)
         self.assertFalse(same["ok"])
-        self.assertIn("相同", same["error"])
+        self.assertIn("equals the original", same["error"])
         self.velocity(rt, 1, 1000)
-        with self.assertRaisesRegex(ValueError, "失能"):
+        with self.assertRaisesRegex(ValueError, "disable"):
             self.roundtrip(rt)
         self.assertEqual([w for w in drives[0].writes if w[0] == 0x6081], [])
 
@@ -1053,7 +1053,7 @@ class ParamRoundtripTests(MultiSlaveCase):
 
         def reject(index, sub, data):
             if (index, sub) == (0x6081, 0) and int.from_bytes(data, "little") == 30000:
-                raise RuntimeError("SDO abort 0x06090030（模拟）")
+                raise RuntimeError("SDO abort 0x06090030 (simulated)")
             return data
 
         drives[0].on_write = reject
@@ -1087,7 +1087,7 @@ class DiscoveryAndFaultIsolationTests(MultiSlaveCase):
         self.assertEqual({(i["DeviceName"], i["SoftwareVersion"]) for i in identities}, {("SIM-eRob", "SIMS")})
         wrong = rt.handle({"action": "discover", "expect_count": 4})
         self.assertFalse(wrong["ok"])
-        self.assertIn("期望 4", wrong["error"])
+        self.assertIn("expected 4", wrong["error"])
         self.assertEqual(wrong["slave_count"], 3)
 
     def test_identity_read_failure_stays_with_that_slave(self):
@@ -1103,7 +1103,7 @@ class DiscoveryAndFaultIsolationTests(MultiSlaveCase):
     def test_state_read_failure_names_the_slave(self):
         rt, drives, _ = self.make(0, 0)
         drives[1].fail_reads = {(0x6064, 0)}
-        with self.assertRaisesRegex(RuntimeError, "从站 2 读取 Pos 失败"):
+        with self.assertRaisesRegex(RuntimeError, "Failed to read Pos on slave 2"):
             rt.handle({"action": "state", "slave": 2, "state_action": "read", "refs": ["Pos"]})
         read = rt.handle({"action": "state", "slave": 1, "state_action": "read", "refs": ["Pos"]})
         self.assertEqual(read["rows"][0]["value"], 0)
@@ -1124,7 +1124,7 @@ class DiscoveryAndFaultIsolationTests(MultiSlaveCase):
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
         self.assertEqual(result["failed_slaves"], [2])
-        self.assertIn("疑似异常从站 2", result["error"])
+        self.assertIn("suspected faulty slave(s): 2", result["error"])
         self.assertEqual([s["slave"] for s in result["segments"]], [1, 1, 2])
         self.assertEqual(rt.axes[2].outputs[0x607A], 0)  # the queue never moved on to slave 3
         self.assertTrue(result["stopped"])
@@ -1156,7 +1156,7 @@ class CaptureTimingTests(MultiSlaveCase):
         self.assertAlmostEqual(result["max_gap_ms"], 100, delta=3)
         self.assertEqual(result["completion_action"], "preserve_motion")
         self.assertFalse(result["halt_sent"])
-        self.assertIn("同一帧", result["time_basis"])
+        self.assertIn("same frame", result["time_basis"])
         self.assertEqual(rt.axes[0].outputs[0x60FF], 3000)  # preserve: the running target is untouched
         self.assertFalse(rt.axes[0].outputs[0x6040] & 0x100)
 
@@ -1229,7 +1229,7 @@ class LoopbackClientTests(unittest.TestCase):
             port = probe.getsockname()[1]
         result = runtime.Client(port=port).status()
         self.assertFalse(result["ok"])
-        self.assertIn("持续通讯服务不可用", result["error"])
+        self.assertIn("Persistent communication service unavailable", result["error"])
 
 
 class CommandLineTests(unittest.TestCase):
@@ -1257,7 +1257,7 @@ class CommandLineTests(unittest.TestCase):
         with patch.object(runtime, "serve") as serve, contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(["serve"]), 1)
         serve.assert_not_called()
-        self.assertIn("serve 需要 --interface", json.loads(out.getvalue())["error"])  # 改预期依据：2026-10-22 收尾终端 JSON 改为纯 ASCII（中文转义，见 cleanroom 编码问题），解析后再比对
+        self.assertIn("serve requires --interface", json.loads(out.getvalue())["error"])
 
     def test_connect_without_slave_starts_service_for_whole_chain(self):
         args = SimpleNamespace(interface="en5", slave=None, port=8792, period_ms=2, sync="free", allow_init=True)
@@ -1275,7 +1275,7 @@ class CommandLineTests(unittest.TestCase):
                 patch.object(runtime, "request", return_value={"ok": True}) as request:
             runtime.connect_service(args)
         request.assert_called_once_with(8792, {"action": "status", "interface": "en5"})
-        with self.assertRaisesRegex(ValueError, "需要 --interface"):
+        with self.assertRaisesRegex(ValueError, "requires --interface"):
             runtime.connect_service(SimpleNamespace(interface=None, slave=None, port=8792))
 
     def test_points_and_slave_list_parsing(self):
@@ -1319,7 +1319,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_sequence_cli_sends_structured_points_and_saves_output(self):
         responses = [{"ok": True, "job_id": "j2"},
-                     {"ok": False, "job_id": "j2", "error": "第 1 轮第 2 段 2.0 s 内未到位", "segments": []}]
+                     {"ok": False, "job_id": "j2", "error": "Slave 1 round 1 segment 2 did not arrive within 2.0 s", "segments": []}]
         with tempfile.TemporaryDirectory() as tmp:
             out_path = Path(tmp) / "seq.json"
             with patch.object(runtime, "request", side_effect=responses) as request, \
@@ -1343,13 +1343,13 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(cli.main(["--interface", "en5", "stop-all"]), 0)
         self.assertEqual(request.call_args.args[1]["action"], "stop-all")
         self.assertIsNone(request.call_args.args[1]["slave"])
-        rejected = {"ok": False, "error": "ValueError: motion 需要 --slave（1～2）"}
+        rejected = {"ok": False, "error": "ValueError: motion requires --slave (1..2)"}
         with patch.object(runtime, "request", return_value=rejected) as request, \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(["--interface", "en5", "motion", "velocity", "--speed", "1", "--after",
                                        "preserve"]), 1)
         self.assertIsNone(request.call_args.args[1]["slave"])
-        self.assertIn("需要 --slave", json.loads(out.getvalue())["error"])  # 改预期依据：2026-10-22 收尾终端 JSON 改为纯 ASCII（中文转义，见 cleanroom 编码问题），解析后再比对
+        self.assertIn("requires --slave", json.loads(out.getvalue())["error"])
 
     # R2-1 decision: position jobs state --stop-speed-window (no default); kept before --after so [:-2] drops --after.
     WAIT_ARGS = ["--speed", "20000", "--position-window", "20", "--stable-seconds", "0.2", "--timeout", "10",
@@ -1397,8 +1397,8 @@ class CommandLineTests(unittest.TestCase):
         shared = parser().parse_args(["queue", "--slaves", "1,2", "--point", "3000:q0", "--point", "0:q0",
                                       *self.WAIT_ARGS])
         self.assertEqual([(lane["slave"], len(lane["points"])) for lane in cli.lanes_from(shared)], [(1, 2), (2, 2)])
-        for argv, message in ((["--slaves", "1", "--lane", "2=1"], "二选一"),
-                              (["--lane", "1=1", "--lane", "1=2"], "不能重复"), ([], "需要 --lane")):
+        for argv, message in ((["--slaves", "1", "--lane", "2=1"], "not both"),
+                              (["--lane", "1=1", "--lane", "1=2"], "Duplicate"), ([], "requires --lane")):
             with self.assertRaisesRegex(ValueError, message):
                 cli.lanes_from(parser().parse_args(["queue", *argv, *self.WAIT_ARGS]))
 
@@ -1475,7 +1475,7 @@ class CommandLineTests(unittest.TestCase):
 
             def read(self, number, refs):
                 if (number, refs[0]) == (2, "SerialNumber"):
-                    raise RuntimeError("SDO 超时（模拟）")
+                    raise RuntimeError("SDO timeout (simulated)")
                 return [{"value": {"SerialNumber": 7, "ProductCode": 0x1001, "VendorId": 0x5A5A}.get(refs[0], "SIM")}]
 
         with patch.object(runtime, "service_available", return_value=False), \
@@ -1484,7 +1484,7 @@ class CommandLineTests(unittest.TestCase):
         result = json.loads(out.getvalue().strip().splitlines()[-1])
         self.assertEqual(code, 1)
         self.assertFalse(result["ok"])
-        self.assertIn("期望 3", result["error"])
+        self.assertIn("expected 3", result["error"])
         self.assertEqual(result["slave_count"], 2)
         self.assertEqual(result["slaves"][0]["identity"]["ProductCode"], "0x1001")
         self.assertEqual(result["slaves"][0]["identity"]["SerialNumber"], 7)
@@ -1498,8 +1498,8 @@ class CommandLineTests(unittest.TestCase):
             {"target": 7, "dwell_s": 0.0, **q0}])
         self.assertEqual(cli.parse_lane("2=q0+3000::1,q0"), {"slave": 2, "points": [
             {"target": 3000, "dwell_s": 1.0, **q0}, {"target": 0, "dwell_s": 0.0, **q0}]})
-        for bad, message in (("q0+1:rel", "rel"), ("q0+", "目标"), ("abc", "目标"), ("1:abs:x", "停留"),
-                             ("1:abs:inf", "有限"), ("q0+1::nan", "有限")):
+        for bad, message in (("q0+1:rel", "rel"), ("q0+", "target"), ("abc", "target"), ("1:abs:x", "Dwell"),
+                             ("1:abs:inf", "finite"), ("q0+1::nan", "finite")):
             with self.assertRaisesRegex(ValueError, message):
                 parse_points([bad])
         try:
@@ -1546,7 +1546,7 @@ class CommandLineTests(unittest.TestCase):
                                  "--output", str(path)])
             self.assertEqual(code, 1)
             request.assert_not_called()
-            self.assertIn("已存在", json.loads(out.getvalue())["error"])  # 改预期依据：2026-10-22 收尾终端 JSON 改为纯 ASCII（中文转义，见 cleanroom 编码问题），解析后再比对
+            self.assertIn("already exists", json.loads(out.getvalue())["error"])
             self.assertEqual(path.read_text(encoding="utf-8"), "earlier evidence")
             with self.assertRaises(FileExistsError):
                 cli.save_json(path, {"ok": True})
@@ -1559,13 +1559,13 @@ class CommandLineTests(unittest.TestCase):
     def test_ctrl_c_while_waiting_cancels_the_job(self):
         calls = []
         cancelled = {"ok": False, "job_id": "j1", "cancelled": True, "halt_sent": True, "stopped": True,
-                     "error": "作业被 Ctrl+C 取消"}
+                     "error": "Job cancelled by Ctrl+C"}
 
         def fake(port, payload):
             calls.append(payload)
             return cancelled if payload["action"] == "job-cancel" else {"ok": True, "job_id": "j1", "max_duration_s": 5}
 
-        for interrupt, reason in ((KeyboardInterrupt, "Ctrl+C"), (TimeoutError("作业结果未返回"), "超时")):
+        for interrupt, reason in ((KeyboardInterrupt, "Ctrl+C"), (TimeoutError("Job result did not return"), "timeout")):
             calls.clear()
             with patch.object(runtime, "request", side_effect=fake), \
                     patch.object(runtime, "wait_job", side_effect=interrupt), \
@@ -1621,7 +1621,7 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual((second["action"], second["slaves"], second["seconds"]), ("observe", [1], 5.0))
 
     def test_motion_seconds_and_after_go_together(self):
-        # R2S3 (方案 1): --after is required; preserve may omit --seconds (start and keep running), stop needs
+        # R2S3 (Option 1): --after is required; preserve may omit --seconds (start and keep running), stop needs
         # --seconds and --stop-window. The old "neither given" form is gone (the tool used to pick preserve).
         base = ["--interface", "en5", "--slave", "1", "motion", "velocity", "--speed", "100"]
         args = parser().parse_args(base + ["--seconds", "1", "--after", "stop", "--stop-window", "5"])
@@ -1760,7 +1760,7 @@ class ReviewFixTests(MultiSlaveCase):
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
         self.assertFalse(result["stopped"])
-        self.assertIn("未确认", result["error"])
+        self.assertIn("did not confirm standstill", result["error"])
 
     def test_velocity_run_after_preserve_keeps_the_last_run_going(self):
         rt, _, _ = self.make(0)
@@ -1798,7 +1798,7 @@ class ReviewFixTests(MultiSlaveCase):
         ended = rt.handle({"action": "job-cancel", "job_id": observe["job_id"], "reason": "Ctrl+C"})
         self.assertTrue(ended["read_only"] and ended["cancelled"])
         self.assertTrue(rt.jobs[observe["job_id"]]["done"])
-        with self.assertRaisesRegex(ValueError, "未知作业"):
+        with self.assertRaisesRegex(ValueError, "Unknown job"):
             rt.handle({"action": "job-cancel", "job_id": "nope"})
 
     # E5 / S9 / F11
@@ -1837,7 +1837,7 @@ class ReviewFixTests(MultiSlaveCase):
             result = rt.capture_results[started["capture_id"]]
         self.assertFalse(result["ok"])
         self.assertFalse(result["stopped"])
-        self.assertIn("未确认", result["error"])
+        self.assertIn("did not confirm standstill", result["error"])
 
     # E6
     def test_pp_handshake_waits_for_bit12_before_a_new_set_point(self):
@@ -1859,7 +1859,7 @@ class ReviewFixTests(MultiSlaveCase):
         started = rt.handle({"action": "move-wait", "slave": 1, "target": 10000, **FAST, "timeout": 0.5})
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
-        self.assertIn("设定点", result["error"])
+        self.assertIn("setpoint", result["error"])
         self.assertEqual(result["segments"][0]["result"], "setpoint")
         self.assertTrue(result["halt_sent"])
         rt.handle({"action": "disable", "slave": 1})  # the refused target 10000 is still in 0x607A
@@ -1922,11 +1922,11 @@ class ReviewFixTests(MultiSlaveCase):
         with tempfile.TemporaryDirectory() as tmp:
             blocker = Path(tmp) / "file"
             blocker.write_text("x", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "输出目录"):
+            with self.assertRaisesRegex(ValueError, "output directory"):
                 rt.handle({"action": "capture", "seconds": 0.05, "output": str(blocker / "c.csv"), "after": "preserve"})
             existing = Path(tmp) / "exists.csv"
             existing.write_text("old", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "已存在"):
+            with self.assertRaisesRegex(ValueError, "already exists"):
                 rt.handle({"action": "capture", "seconds": 0.05, "output": str(existing), "after": "preserve"})
             self.assertEqual(existing.read_text(encoding="utf-8"), "old")
         self.assertIsNone(rt.capture)
@@ -1943,7 +1943,7 @@ class ReviewFixTests(MultiSlaveCase):
         result = rt.handle({"action": "fault-reset", "slave": 1, "reset_timeout": 1.0})
         self.assertFalse(result["ok"])
         self.assertFalse(result["fault_cleared"])
-        self.assertIn("故障仍存在", result["error"])
+        self.assertIn("Fault still present", result["error"])
         self.assertGreaterEqual(self.clock.now - start, 1.0 - 1e-6)
         drives[0].persist_fault = False
         result = rt.handle({"action": "fault-reset", "slave": 1, "reset_timeout": 1.0})
@@ -1965,7 +1965,7 @@ class ReviewFixTests(MultiSlaveCase):
                                               "stop": {"window": 4, "seconds": runtime.STOP_SECONDS,
                                                        "timeout": runtime.STOP_TIMEOUT, "speed_window": 100},
                                               "arrival_rule": runtime.ARRIVAL_RULE})
-        # 改预期依据：2026-10-22 收尾（stop-speed复核“重要”项）到位稳定判定加了每帧速度条件，criteria 写明所用判据。
+        # Updated expectation (2026-10-22 stop-speed review major finding): arrival stability now includes per-frame speed check; criteria records the rule.
         # R2-1: the stop criterion carries speed_window. Expected value changed None → 100 by the 2026-10-22
         # decision: position jobs must now state --stop-speed-window (WAIT gives 100), there is no unchecked form.
         self.assertEqual(result["requested_profile"], {"speed": 20000, "accel": None, "decel": None})
@@ -1980,7 +1980,7 @@ class ReviewFixTests(MultiSlaveCase):
         drives[1].position += 50  # simulated disturbance on the non-target slave
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
-        self.assertIn("非目标从站 2", result["error"])
+        self.assertIn("Non-target slave 2", result["error"])
         self.assertEqual(result["failed_slaves"], [2])
         self.assertFalse(result["non_target_within_window"])
         self.assertTrue(result["halt_sent"])
@@ -2026,7 +2026,7 @@ class ReviewFixTests(MultiSlaveCase):
                                  "record_sources": ["Pos", "SpdActual", "Statusword"], "record_interval_ms": 10})
             result = self.run_job(rt, started["job_id"])
             header = out.read_text(encoding="utf-8-sig").splitlines()[0].split(",")
-            with self.assertRaisesRegex(ValueError, "已存在"):
+            with self.assertRaisesRegex(ValueError, "already exists"):
                 rt.handle({"action": "queue", "lanes": lanes, **FAST, "record_output": str(out)})
         self.assertTrue(result["ok"], result.get("error"))
         for name in ("host_time_s", "wall_time_s", "s1_Pos", "s2_Pos", "s1_SpdActual", "s2_Statusword"):
@@ -2119,9 +2119,9 @@ class ReviewFixTests(MultiSlaveCase):
         self.assertTrue(rt.handle({"action": "stop", "slave": 1, "stop_window": 5, "stop_speed_window": 10})["stopped"])
         self.assertTrue(rt.jobs[started["job_id"]]["done"])
         halted_at = drives[0].position
-        with self.assertRaisesRegex(RuntimeError, "旧目标"):
+        with self.assertRaisesRegex(RuntimeError, "stale target"):
             rt.handle({"action": "move-wait", "slave": 1, "target": 0, **WAIT})
-        with self.assertRaisesRegex(RuntimeError, "旧目标"):
+        with self.assertRaisesRegex(RuntimeError, "stale target"):
             rt.handle({"action": "motion", "slave": 1, "mode": "position", "target": 0, "speed": 1000,
                        "after": "preserve"})
         rt.pump_for(0.1)
@@ -2143,7 +2143,7 @@ class ReviewFixTests(MultiSlaveCase):
                       stop_entry))
         requests.put(({"action": "close"}, threading.Event(), {}))
         runtime.run_loop(rt, requests)
-        self.assertIn("作废", entry["response"]["error"])
+        self.assertIn("abandoned", entry["response"]["error"])
         self.assertEqual(rt.jobs, {})
         self.assertTrue(stop_entry["response"]["halt_sent"])  # safety requests still run
         self.assertEqual({word & 0x0F for _, word in drives[0].history}, {0})  # never enabled
@@ -2168,7 +2168,7 @@ class ReviewFixTests(MultiSlaveCase):
         runtime.run_loop(rt, requests)
         job = next(iter(rt.jobs.values()))
         self.assertEqual(job["fail_tag"], "cancelled")
-        self.assertIn("作废", job["error"])
+        self.assertIn("abandoned", job["error"])
         self.assertEqual(progress["response"]["abandoned_requests"][0]["action"], "move-wait")
 
     # virtual backend marking
@@ -2176,7 +2176,7 @@ class ReviewFixTests(MultiSlaveCase):
         rt, _, _ = self.make(0, simulated=True)
         status = rt.handle({"action": "status"})
         self.assertTrue(status["simulated"])
-        self.assertIn("模拟值", status["simulation_note"])
+        self.assertIn("simulated", status["simulation_note"])
         started = rt.handle({"action": "move-wait", "slave": 1, "target": 100, **FAST})
         self.assertTrue(started["simulated"])
         self.assertTrue(self.run_job(rt, started["job_id"])["simulated"])
@@ -2199,7 +2199,7 @@ class AbandonedHttpRequestTests(unittest.TestCase):
         with patch.object(runtime, "REQUEST_WAIT_S", 0.2):
             reply = runtime.Client(port=server.server_address[1]).call("move-wait", slave=1, target=5)
         self.assertFalse(reply["ok"])
-        self.assertIn("作废", reply["error"])
+        self.assertIn("abandoned", reply["error"])
         payload, done, entry = requests.get(timeout=1)
         self.assertTrue(entry["abandoned"])
         self.assertFalse(done.is_set())
@@ -2222,14 +2222,14 @@ class ClientCancelTests(unittest.TestCase):
                 patch.object(runtime.time, "monotonic", side_effect=lambda: next(ticks)), \
                 patch.object(runtime.time, "sleep"):
             client = runtime.Client(port=1)
-            # speed 1 → 1000（release_wf_last-1 改预期）：阈值须小于运动速度，原 speed=1 < 阈值 10 会被本地拒绝，
-            # 测不到本用例的超时取消路径；本用例与速度数值无关。
+            # speed 1 -> 1000 (release_wf_last-1): threshold must be below motion speed; speed=1 < 10 would be
+            # refused locally before reaching this timeout-cancel path; exact speed value does not matter here.
             result = client.move_wait(1, 5, speed=1000, position_window=1, stable_seconds=0, timeout=1, after="stop",
                                       stop_speed_window=10)
         self.assertTrue(result["cancelled"])
         self.assertFalse(result["ok"])
-        self.assertIn("时限", result["error"])
-        self.assertEqual(calls[-1], {"action": "job-cancel", "job_id": "j9", "reason": "客户端等待超时"})
+        self.assertIn("time limit", result["error"])
+        self.assertEqual(calls[-1], {"action": "job-cancel", "job_id": "j9", "reason": "client wait timeout"})
         self.assertEqual(client.log[-1]["request"]["action"], "job-cancel")
 
     def test_ctrl_c_in_run_job_cancels_then_reraises(self):
@@ -2276,7 +2276,7 @@ class SecondReviewTests(MultiSlaveCase):
         rt, _, _ = self.make(0, drive=RampDrive)
         self.velocity(rt, 1, 3000)
         rt.pump_for(0.1)
-        with self.assertRaisesRegex(ValueError, "停稳确认需要同时给出位置窗口与速度阈值（--stop-speed-window）"):
+        with self.assertRaisesRegex(ValueError, r"Standstill confirmation requires both a position window and a speed threshold \(--stop-speed-window\)"):
             rt.handle({"action": "stop", "slave": 1, "stop_window": 291})
         self.assertFalse(rt.axes[0].outputs[0x6040] & 0x100)  # refused: no Halt went out
         check = rt.handle({"action": "stop", "slave": 1, "stop_window": 291, "stop_speed_window": 291})["stop_check"]
@@ -2285,7 +2285,7 @@ class SecondReviewTests(MultiSlaveCase):
         self.assertLessEqual(abs(check["speed_count_s"]), 291)
         # Braking 3000 → 291 count/s at 2000 count/s² takes 1.35 s, then the 0.2 s hold; the fallback said ~1 s.
         self.assertGreaterEqual(check["confirm_s"], (3000 - 291) / 2000 + 0.2 - 0.01)
-        self.assertIn("每帧", check["criterion"])
+        self.assertIn("every frame", check["criterion"])
 
     def test_vibration_inside_the_window_is_not_called_stopped(self):
         rt, _, _ = self.make(0, drive=JitterDrive)
@@ -2299,7 +2299,7 @@ class SecondReviewTests(MultiSlaveCase):
             self.assertFalse(result["ok"], extra)
             self.assertTrue(result["halt_sent"])
             self.assertFalse(result["stopped"], extra)  # before the fix: spread 10 ≤ 20 was enough
-            self.assertIn("未确认静止", result["error"])
+            self.assertIn("did not confirm standstill", result["error"])
             check = result["stop_check"]
             self.assertIn("SpdActual", check["reason"])
             self.assertGreater(abs(check["speed_count_s"]), 100)
@@ -2307,8 +2307,8 @@ class SecondReviewTests(MultiSlaveCase):
     def test_speed_window_is_validated_before_anything_moves(self):
         rt, _, _ = self.make(0)
         self.velocity(rt, 1, 1000)
-        for payload, message in (({"stop_window": 5, "stop_speed_window": -1}, "不能为负"),
-                                 ({"stop_window": 5, "stop_speed_window": float("nan")}, "有限数"),
+        for payload, message in (({"stop_window": 5, "stop_speed_window": -1}, "cannot be negative"),
+                                 ({"stop_window": 5, "stop_speed_window": float("nan")}, "finite number"),
                                  ({"stop_speed_window": 5}, "--stop-window")):
             with self.assertRaisesRegex(ValueError, message):
                 rt.handle({"action": "stop", "slave": 1, **payload})
@@ -2368,7 +2368,7 @@ class SecondReviewTests(MultiSlaveCase):
         drives[0].creep = 0  # the drift ends before the job's second Halt is checked
         result = self.run_job(rt, started["job_id"])
         self.assertFalse(result["ok"])
-        self.assertIn("未确认静止", result["error"])
+        self.assertIn("did not confirm standstill", result["error"])
         self.assertFalse(result["segments"][0]["stop"]["stopped"])
         self.assertFalse(result["stopped"])  # before the fix the re-check turned this into true
         self.assertFalse(result["stopped_segment"])
@@ -2426,7 +2426,7 @@ class SecondReviewClientTests(unittest.TestCase):
             for item in patches:
                 stack.enter_context(item)
             client = runtime.Client(port=1)
-            # speed 1 → 1000（release_wf_last-1 改预期）：阈值 10 须小于运动速度，否则本地拒绝、测不到取消路径。
+            # speed 1 -> 1000 (release_wf_last-1): threshold 10 must be below motion speed, else refused locally before cancel path.
             return client, client.move_wait(1, 5, speed=1000, position_window=1, stable_seconds=0, timeout=1,
                                             after="stop", stop_speed_window=10)
 
@@ -2436,7 +2436,7 @@ class SecondReviewClientTests(unittest.TestCase):
             self.assertIn(name, result)
             self.assertIsNone(result[name])
         self.assertIsNone(result["cancel_delivered"])
-        self.assertIn("取消请求未获有效确认", result["error"])
+        self.assertIn("cancel request did not receive valid confirmation", result["error"])
         self.assertIn("stop/stop-all", result["error"])
         self.assertIn("status", result["error"])
 
@@ -2447,13 +2447,13 @@ class SecondReviewClientTests(unittest.TestCase):
             calls.append(payload["action"])
             if payload["action"] == "move-wait":
                 return {"ok": True, "job_id": "j9", "max_duration_s": 1}
-            raise RuntimeError("持续通讯服务不可用；先运行 serve")
+            raise RuntimeError("Persistent communication service unavailable")
 
         _, result = self.run_move(request)
         self.assertEqual(calls, ["move-wait", "job-result", "job-cancel"])
         self.assert_unknown_halt(result)
-        self.assertIn("轮询失败", result["error"])  # the original error is kept
-        self.assertNotIn("已请求取消作业并 Halt", result["error"])
+        self.assertIn("polling failed", result["error"])  # the original error is kept
+        self.assertNotIn("Halt sent", result["error"])
 
     def test_deadline_with_an_unanswered_cancel(self):
         def request(port, payload):
@@ -2465,19 +2465,19 @@ class SecondReviewClientTests(unittest.TestCase):
 
         _, result = self.run_move(request, iter(range(0, 10000, 10)))
         self.assert_unknown_halt(result)
-        self.assertIn("时限", result["error"])
-        self.assertNotIn("已取消作业并对作业从站发 Halt", result["error"])
+        self.assertIn("time limit", result["error"])
+        self.assertNotIn("job cancelled", result["error"])
 
     def test_pending_cancel_is_polled_to_the_final_result(self):
         state = {"cancelled": False}
         final = {"ok": False, "job_id": "j9", "cancelled": True, "halt_sent": True, "stopped": True,
-                 "stops": [{"slave": 1, "stopped": True}], "error": "作业被 客户端等待超时 取消"}
+                 "stops": [{"slave": 1, "stopped": True}], "error": "Job cancelled by client wait timeout"}
 
         def request(port, payload):
             if payload["action"] == "job-cancel":
                 state["cancelled"] = True
                 return {"ok": False, "pending": True, "job_id": "j9", "cancelled": True, "halt_sent": True,
-                        "error": "已发 Halt，停稳确认仍在进行；用 job-result 查询"}
+                        "error": "Halt sent; standstill confirmation still in progress; query with job-result"}
             if payload["action"] == "job-result":
                 return dict(final) if state["cancelled"] else {"ok": True, "pending": True}
             return {"ok": True, "job_id": "j9", "max_duration_s": 1}
@@ -2488,9 +2488,9 @@ class SecondReviewClientTests(unittest.TestCase):
         self.assertTrue(result["halt_sent"])
         self.assertTrue(result["stopped"])
         self.assertTrue(result["cancel_delivered"])
-        self.assertIn("时限", result["error"])
-        self.assertIn("已发 Halt", result["error"])
-        self.assertIn("已确认停稳", result["error"])
+        self.assertIn("time limit", result["error"])
+        self.assertIn("Halt sent", result["error"])
+        self.assertIn("standstill confirmed", result["error"])
         self.assertEqual(result["job_error"], final["error"])  # the service's own error is not overwritten
         self.assertEqual(client.log[-1]["response"]["stops"], final["stops"])
 
@@ -2498,14 +2498,14 @@ class SecondReviewClientTests(unittest.TestCase):
         def request(port, payload):
             if payload["action"] == "job-cancel":
                 return {"ok": False, "job_id": "j9", "cancelled": True, "halt_sent": False, "stopped": None,
-                        "error": "作业被 轮询失败 取消"}
+                        "error": "Job cancelled by poll failed"}
             if payload["action"] == "job-result":
-                raise RuntimeError("持续通讯服务不可用；先运行 serve")
+                raise RuntimeError("Persistent communication service unavailable")
             return {"ok": True, "job_id": "j9", "max_duration_s": 1}
 
         _, result = self.run_move(request)
         self.assertFalse(result["halt_sent"])
-        self.assertIn("Halt 未确认送出", result["error"])
+        self.assertIn("Halt transmission was not confirmed", result["error"])
         self.assertIn("stop/stop-all", result["error"])
 
     def test_ctrl_c_with_an_undelivered_cancel_still_reraises_with_the_result(self):
@@ -2513,7 +2513,7 @@ class SecondReviewClientTests(unittest.TestCase):
             if payload["action"] == "job-result":
                 raise KeyboardInterrupt
             if payload["action"] == "job-cancel":
-                raise RuntimeError("持续通讯服务不可用；先运行 serve")
+                raise RuntimeError("Persistent communication service unavailable")
             return {"ok": True, "job_id": "j9", "max_duration_s": 1}
 
         with patch.object(runtime, "request", side_effect=request), patch.object(runtime.time, "sleep"):
@@ -2602,7 +2602,7 @@ class SimulatedServiceLineTests(unittest.TestCase):
                 result = runtime.connect_service(args)
             if simulated:
                 self.assertTrue(result["simulated"])
-                self.assertIn("模拟值", result["simulation_note"])
+                self.assertIn("simulated", result["simulation_note"])
             else:
                 self.assertNotIn("simulated", result)
 
@@ -2635,7 +2635,7 @@ class SimulatedServiceLineTests(unittest.TestCase):
             self.assertTrue(line["status"]["ok"])
             if simulated:
                 self.assertTrue(line["simulated"])
-                self.assertIn("模拟值", line["simulation_note"])
+                self.assertIn("simulated", line["simulation_note"])
             else:
                 self.assertNotIn("simulated", line)
 
@@ -2650,7 +2650,7 @@ class VirtualBackendTests(unittest.TestCase):
         master.config_init.return_value = slaves
         master.slaves = [node] * slaves
         api = SimpleNamespace(Master=Mock(return_value=master), OP_STATE=8, INIT_STATE=1,
-                              al_status_code_to_string=lambda code: "模拟", find_adapters=lambda: [])
+                              al_status_code_to_string=lambda code: "simulated", find_adapters=lambda: [])
         module = SimpleNamespace(is_virtual=lambda name: str(name).startswith("virtual"),
                                  backend=Mock(return_value=api))
         return module, master
@@ -2665,7 +2665,7 @@ class VirtualBackendTests(unittest.TestCase):
         result = json.loads(out.getvalue().strip().splitlines()[-1])
         self.assertEqual(code, 0, result)
         self.assertTrue(result["simulated"])
-        self.assertIn("模拟值", result["simulation_note"])
+        self.assertIn("simulated", result["simulation_note"])
         self.assertEqual(result["interface"], "virtual:1")
         master.open.assert_called_once_with("virtual:1")  # not turned into an NPF device name
         self.assertTrue(connection.simulated)
@@ -2673,7 +2673,7 @@ class VirtualBackendTests(unittest.TestCase):
 
     def test_virtual_interface_without_the_module_says_so(self):
         with patch.dict(sys.modules, {"virtual_ethercat": None, "pysoem": None}):
-            with self.assertRaisesRegex(RuntimeError, "离线模拟"):
+            with self.assertRaisesRegex(RuntimeError, "Offline simulation"):
                 Connection("virtual:3")
             with self.assertRaisesRegex(RuntimeError, "pysoem"):
                 Connection("en5", allow_init=True)
@@ -2685,8 +2685,8 @@ class StopSpeedDecisionTests(MultiSlaveCase):
     and --stop-speed-window together; a job's default window (= stable window) does not make the speed optional; the
     window_over_hold fallback is gone. A missing speed threshold is refused before any command is sent; stop /
     stop-all without --stop-window keep their Halt-only behaviour. RampDrive numbers are simulated values."""
-    REQUIRED = "停稳确认需要同时给出位置窗口与速度阈值（--stop-speed-window）"
-    HINT = "默认取稳定阈值"
+    REQUIRED = cli.STOP_SPEED_REQUIRED
+    HINT = "default the standstill window to the stable window"
 
     def test_runtime_refuses_a_window_without_speed_before_any_command(self):
         rt, _, _ = self.make(0, 0)
@@ -2757,7 +2757,7 @@ class StopSpeedDecisionTests(MultiSlaveCase):
         self.assertFalse(result["ok"])
         self.assertTrue(result["halt_sent"])
         self.assertIsNone(result["stopped"])
-        self.assertIn("未做停稳确认", result["stops"][0]["reason"])
+        self.assertIn("standstill not confirmed", result["stops"][0]["reason"])
         rt.pump_for(0.1)  # the cycle owner keeps running
 
     def test_client_refuses_before_any_request(self):
@@ -2791,7 +2791,7 @@ class StopSpeedDecisionTests(MultiSlaveCase):
 
         client = runtime.Client(port=1)
         with patch.object(runtime, "request", side_effect=request), self.assertRaises(KeyboardInterrupt):
-            # speed 1 → 1000（release_wf_last-1 改预期）：阈值 10 须小于运动速度，否则本地拒绝、测不到中断路径。
+            # speed 1 -> 1000 (release_wf_last-1): threshold 10 must be below motion speed, else refused locally before interrupt path.
             client.move_wait(1, 5, speed=1000, position_window=20, stable_seconds=0, timeout=1, after="stop",
                              stop_speed_window=10)
         self.assertEqual((calls[1]["action"], calls[1]["stop_window"], calls[1]["stop_speed_window"]), ("stop", 20, 10))

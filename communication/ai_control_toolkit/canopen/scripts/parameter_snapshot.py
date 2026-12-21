@@ -57,18 +57,18 @@ def readiness(rows):
     register = values.get((0x1001, 0))
     reasons = []
     if status is None or error is None or register is None:
-        reasons.append("状态字、故障码或错误寄存器未完整读得")
+        reasons.append("Statusword, ErrorCode, or ErrorRegister was not read completely")
     if error:
-        reasons.append(f"故障码为 0x{error:04X}，需先按手册处理")
+        reasons.append(f"ErrorCode is 0x{error:04X}; troubleshoot per manual first")
     if register:
-        reasons.append(f"错误寄存器为 0x{register:02X}，需先按手册处理")
+        reasons.append(f"ErrorRegister is 0x{register:02X}; troubleshoot per manual first")
     if status is not None and status & 8:
-        reasons.append("状态字故障位置位")
+        reasons.append("Statusword fault bit is set")
     return {"assessment": "blocked" if reasons else "not_motion_verified",
             "statusword": status, "error_code": error, "error_register": register,
             "operation_enabled": None if status is None else (status & 0x6F) == 0x27,
             "reasons": reasons, "motion_tested": False,
-            "note": "本命令只有读取；无故障也不等于已验证运动。"}
+            "note": "This command performs reads only; no active fault does not mean motion is verified."}
 
 
 def snapshot(session, node_id, progress=None, single_joint=False):
@@ -95,7 +95,7 @@ def snapshot(session, node_id, progress=None, single_joint=False):
             if progress is not None:
                 progress(row)
     identity = (read_optional_identity(session, node_id) if not stopped else
-                {"full_joint_model": None, "model_note": "参数读取发生通信错误，未继续身份读取"})
+                {"full_joint_model": None, "model_note": "Communication error during parameter read; identity read skipped"})
     if any(row["status"] in ("failed", "not_attempted") for row in identity.get("optional_identity_reads", [])):
         stopped = "standard_identity_read_failed"
     if not stopped and single_joint:
@@ -105,9 +105,9 @@ def snapshot(session, node_id, progress=None, single_joint=False):
         if vendor.get("identity_decoded"):
             identity["full_joint_model"] = vendor.get("full_joint_model")
             identity["serial_number"] = vendor.get("serial_number")
-            identity["model_note"] = "通过旧版eTuner 0x0201读取并按厂家规则解码；不使用铭牌或历史值填充。"
+            identity["model_note"] = "Read via legacy eTuner 0x0201 and decoded using vendor rules; not filled from nameplate or historical values."
         else:
-            identity["model_note"] = vendor.get("reason", "厂家身份未完整读取或解码")
+            identity["model_note"] = vendor.get("reason", "Vendor identity was not completely read or decoded")
     counts = dict(Counter(row["status"] for row in rows))
     return {"ok": not stopped, "ok_scope": "parameter_acquisition", "identity_complete": False,
             "can_id": node_id, "read_only": True,
@@ -116,4 +116,4 @@ def snapshot(session, node_id, progress=None, single_joint=False):
             "all_documented_parameters_read": counts.get("read", 0) == len(rows),
             "stopped_reason": stopped, "identity": identity, "parameters": rows,
             "control_readiness": readiness(rows),
-            "scope_note": "范围为随包官方 EDS 的可读整数对象；不代表厂家全部内部参数。"}
+            "scope_note": "Scope is readable integer objects in the bundled official EDS; does not represent all internal vendor parameters."}

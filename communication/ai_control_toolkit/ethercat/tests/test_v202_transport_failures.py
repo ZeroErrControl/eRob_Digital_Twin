@@ -110,7 +110,7 @@ class ClientFailureTests(unittest.TestCase):
                 self.assertIs(result["cancelled"], cancelled)
                 self.assertTrue(result["halt_sent"])
                 self.assertTrue(result["stopped"])
-                self.assertNotIn("已取消", result["error"])
+                self.assertNotIn("cancelled", result["error"])
 
     def test_initial_ctrl_c_is_preserved_after_interrupted_stop(self):
         calls = []
@@ -207,8 +207,8 @@ class CliFailureTests(unittest.TestCase):
         self.assertIsNone(result["halt_sent"])
         self.assertIsNone(result["stopped"])
         self.assertIsNone(result["cancel_delivered"])
-        self.assertNotIn("已取消", result["error"])
-        self.assertNotIn("未送达", result["error"])
+        self.assertNotIn("cancelled", result["error"])
+        self.assertNotIn("not delivered", result["error"])
 
     def test_pending_cancel_sleep_interrupt_returns_json_result(self):
         calls = []

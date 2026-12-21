@@ -326,7 +326,7 @@ class SimulationMarkTests(unittest.TestCase):
         self.assertEqual(code, 0, result)
         self.assertIs(result["simulated"], True)
         self.assertEqual(result["interface"], "virtual")
-        self.assertIn("模拟值", result["simulation_note"])
+        self.assertIn("simulated", result["simulation_note"])
         for row in result["mapping"] + result["nodes"]:
             self.assertIs(row["simulated"], True)
             self.assertEqual(row["product_code_hex"], f"0x{row['product_code']:08X}")
@@ -348,9 +348,9 @@ class HelpTextTests(unittest.TestCase):
         return next(a for a in co.parser()._actions if name in a.option_strings)
 
     def test_interface_and_channel_help_cover_virtual(self):
-        self.assertIn("virtual（离线模拟，结果带 simulated）", self.option("--interface").help)
+        self.assertIn("virtual (offline simulation; results carry simulated)", self.option("--interface").help)
         channel = self.option("--channel").help or ""
-        for token in ("ecan", "gcan212", "IP:端口", "virtual", "empty", "1,2", ";lost=", ";fault=", ";trip=",
+        for token in ("ecan", "gcan212", "IP:port", "virtual", "empty", "1,2", ";lost=", ";fault=", ";trip=",
                       ";pos=", "virtual_drive.py"):
             self.assertIn(token, channel)
         text = co.parser().format_help()  # also proves the help strings format (no stray %)

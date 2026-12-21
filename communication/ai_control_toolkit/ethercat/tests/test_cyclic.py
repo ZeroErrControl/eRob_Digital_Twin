@@ -352,7 +352,7 @@ class CyclicRuntimeTests(unittest.TestCase):
                     if recover_after is None:
                         self.assertFalse(reply["ok"])
                         self.assertIn("error", reply)
-                        self.assertNotIn("Halt 已发送", reply["error"])
+                        self.assertNotIn("Halt sent", reply["error"])
                         self.assertIsNone(row["disable_confirmed"])
                         self.assertIsNone(row["stopped"])
                         self.assertEqual(row["pdo"]["valid"], 0)
@@ -544,7 +544,7 @@ class CyclicClientTests(unittest.TestCase):
             rt.Client(1).run_job("cyclic-run", **fields())
         self.assertEqual(calls, ["cyclic-run", "job-result", "job-cancel"])
         self.assertTrue(caught.exception.result["disable_confirmed"])
-        self.assertNotIn("Halt 未确认", caught.exception.result["error"])
+        self.assertNotIn("Halt transmission was not confirmed", caught.exception.result["error"])
 
     def test_cli_parses_trajectory_and_start_loss_disables(self):
         with tempfile.TemporaryDirectory() as tmp:

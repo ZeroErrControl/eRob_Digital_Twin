@@ -478,7 +478,7 @@ class PreparedRuntime:
         Nsamples = int(t.size)
         ref = np.asarray(ref, dtype=np.float64).reshape(-1)
         if ref.size != Nsamples:
-            raise ValueError("ref 与 t 长度必须一致")
+            raise ValueError("ref and t must have the same length")
 
         angle_amplitude = angle_phase = 0.
         if isinstance(tau_ext_l, AngleTorqueSource):
@@ -491,14 +491,14 @@ class PreparedRuntime:
             if tau_ext_l_array.ndim == 0:
                 torque_value = float(tau_ext_l_array)
                 if not isfinite(torque_value):
-                    raise ValueError("tau_ext_l 必须全部为有限值")
+                    raise ValueError("tau_ext_l must contain only finite values")
                 tau_ext_l_array = np.full(Nsamples, torque_value, dtype=np.float64)
             else:
                 tau_ext_l_array = tau_ext_l_array.reshape(-1)
                 if tau_ext_l_array.size != Nsamples:
-                    raise ValueError("tau_ext_l 必须是标量或与 t 等长的数组")
+                    raise ValueError("tau_ext_l must be a scalar or an array matching t")
                 if not np.all(np.isfinite(tau_ext_l_array)):
-                    raise ValueError("tau_ext_l 必须全部为有限值")
+                    raise ValueError("tau_ext_l must contain only finite values")
 
         if iq_ff_target is None:
             iq_ff_target_array = np.zeros(Nsamples, dtype=np.float64)
@@ -639,15 +639,15 @@ def prepare_runtime(
     """Parse one fixed parameter revision and compile its output selection."""
     ctrl_mode = int(np.round(ctrl_mode))
     if ctrl_mode not in (1, 2, 3):
-        raise ValueError("ctrl_mode: 1=位置，2=速度，3=电流")
+        raise ValueError("ctrl_mode must be 1 (position), 2 (velocity), or 3 (current)")
 
     opti = np.asarray(opti, dtype=np.float64).reshape(-1)
     if ctrl_mode == 1 and opti.size < 5:
-        raise ValueError("位置模式 ctrl_mode=1 要求 opti 至少包含 [Kp_i Ki_i Kp_w Ki_w Kp_theta]")
+        raise ValueError("Position mode (ctrl_mode=1) requires opti with at least [Kp_i, Ki_i, Kp_w, Ki_w, Kp_theta]")
     if ctrl_mode == 2 and opti.size < 4:
-        raise ValueError("速度模式 ctrl_mode=2 要求 opti 至少包含 [Kp_i Ki_i Kp_w Ki_w]")
+        raise ValueError("Velocity mode (ctrl_mode=2) requires opti with at least [Kp_i, Ki_i, Kp_w, Ki_w]")
     if ctrl_mode == 3 and opti.size < 2:
-        raise ValueError("电流模式要求 opti 至少包含 [Kp_i Ki_i]")
+        raise ValueError("Current mode requires opti with at least [Kp_i, Ki_i]")
 
     Kp_i = float(opti[0])
     Ki_i = float(opti[1])
@@ -678,11 +678,11 @@ def prepare_runtime(
     theta_l0 = float(P.phys.theta_l0)
 
     if Nkin <= 1:
-        raise ValueError("要求 Nkin > 1")
+        raise ValueError("Nkin must be > 1")
     if Jm <= 0 or Jl <= 0:
-        raise ValueError("要求 Jm > 0, Jl > 0")
+        raise ValueError("Jm and Jl must be > 0")
     if L <= 0 or R <= 0:
-        raise ValueError("要求 L > 0, R > 0")
+        raise ValueError("L and R must be > 0")
 
     delaytime_i = float(P.delay.i) if hasattr(P, "delay") else 0.0
     delaytime_w = float(P.delay.w) if hasattr(P, "delay") else 0.0
@@ -1500,7 +1500,7 @@ def prepare_runtime(
         raise ValueError("P.order2_mesh_energy and legacy torque/hybrid contact cannot be enabled together")
 
     if not hasattr(P, "trans") or not hasattr(P.trans, "spring"):
-        raise ValueError("需要提供 P.trans.spring")
+        raise ValueError("P.trans.spring is required")
     spring = P.trans.spring
     spring_speed_nodes, spring_speed_gains = prepare_spring_speed_gain(spring)
     spring_type = str(getattr(spring, "type", "pwl")).strip().lower()
@@ -1577,15 +1577,15 @@ def prepare_runtime(
         raise ValueError(f"unsupported P.trans.spring.type: {spring_type!r}")
 
     if not hasattr(P.trans, "hms"):
-        raise ValueError("需要提供 P.trans.hms")
+        raise ValueError("P.trans.hms is required")
     hms_enable = bool(P.trans.hms.enable)
     if hms_enable:
         hms_j = as_row(P.trans.hms.j)
         hms_W = as_row(P.trans.hms.W)
         if hms_j.size != hms_W.size:
-            raise ValueError("P.trans.hms.j 与 P.trans.hms.W 长度必须一致")
+            raise ValueError("P.trans.hms.j and P.trans.hms.W must have the same length")
         if hms_j.size < 1:
-            raise ValueError("至少需要 1 个 Maxwell-slip 元")
+            raise ValueError("At least 1 Maxwell-slip element is required")
     else:
         hms_j = np.empty(0, dtype=np.float64)
         hms_W = np.empty(0, dtype=np.float64)
@@ -1915,7 +1915,7 @@ def joint_servo_loop_hms_two_inertia_numba(
     )
 
 
-# 兼容别名
+# Compatibility alias
 joint_servo_loop_hms_two_inertia = joint_servo_loop_hms_two_inertia_numba
 JointServoLoop_HMS_TwoInertia = joint_servo_loop_hms_two_inertia_numba
 
@@ -2724,7 +2724,7 @@ def _joint_servo_core_numba(
     denom_m = Jm / Ts + Bm
     denom_l = Jl / Ts + Bl
     if denom_m <= 0.0 or denom_l <= 0.0:
-        raise ValueError("阻尼隐式更新要求 J/Ts + B > 0")
+        raise ValueError("Implicit damping update requires J/Ts + B > 0")
 
     coax_work = np.zeros(len(COAX_FIELDS))
     coax_events = np.zeros((1, 3))
@@ -4871,7 +4871,7 @@ def parse_hd_side(hd: SimpleNamespace, side_name: str, allow_legacy_top: bool) -
         elif hasattr(hd, "m"):
             src = hd.m
     else:
-        raise ValueError(f"未知 HD 侧名称：{side_name}")
+        raise ValueError(f"Unknown HD side name: {side_name}")
 
     if src is None and allow_legacy_top:
         src = hd
@@ -4887,33 +4887,33 @@ def parse_hd_side(hd: SimpleNamespace, side_name: str, allow_legacy_top: bool) -
     if hasattr(src, "orders") and np.asarray(src.orders).size > 0:
         side.orders = as_row(src.orders)
         if not hasattr(src, "ratios") or np.asarray(src.ratios).size == 0:
-            raise ValueError(f"P.hd.{side_name}.orders 存在时，必须提供 P.hd.{side_name}.ratios")
+            raise ValueError(f"P.hd.{side_name}.ratios is required when P.hd.{side_name}.orders is present")
         side.ratios = as_row(src.ratios)
         side.phases = as_row(src.phases) if hasattr(src, "phases") and np.asarray(src.phases).size > 0 else np.zeros_like(side.orders)
         if side.orders.size != side.ratios.size:
-            raise ValueError(f"P.hd.{side_name}.orders 与 P.hd.{side_name}.ratios 长度必须一致")
+            raise ValueError(f"P.hd.{side_name}.orders and P.hd.{side_name}.ratios must have the same length")
         if side.orders.size != side.phases.size:
-            raise ValueError(f"P.hd.{side_name}.orders 与 P.hd.{side_name}.phases 长度必须一致")
+            raise ValueError(f"P.hd.{side_name}.orders and P.hd.{side_name}.phases must have the same length")
 
     if hasattr(src, "base_orders") and np.asarray(src.base_orders).size > 0:
         side.base_orders = as_row(src.base_orders)
         if not hasattr(src, "base_amps") or np.asarray(src.base_amps).size == 0:
-            raise ValueError(f"P.hd.{side_name}.base_orders 存在时，必须提供 P.hd.{side_name}.base_amps")
+            raise ValueError(f"P.hd.{side_name}.base_amps is required when P.hd.{side_name}.base_orders is present")
         side.base_amps = as_row(src.base_amps)
         side.base_phases = as_row(src.base_phases) if hasattr(src, "base_phases") and np.asarray(src.base_phases).size > 0 else np.zeros_like(side.base_orders)
         if side.base_orders.size != side.base_amps.size:
-            raise ValueError(f"P.hd.{side_name}.base_orders 与 P.hd.{side_name}.base_amps 长度必须一致")
+            raise ValueError(f"P.hd.{side_name}.base_orders and P.hd.{side_name}.base_amps must have the same length")
         if side.base_orders.size != side.base_phases.size:
-            raise ValueError(f"P.hd.{side_name}.base_orders 与 P.hd.{side_name}.base_phases 长度必须一致")
+            raise ValueError(f"P.hd.{side_name}.base_orders and P.hd.{side_name}.base_phases must have the same length")
     return side
 
 
 def validate_friction_model(fric: SimpleNamespace, name_str: str) -> None:
     for field in ("Tc", "Ts", "ws", "p", "w_eps"):
         if not hasattr(fric, field):
-            raise ValueError(f"{name_str} 缺少字段 {field}")
+            raise ValueError(f"{name_str} is missing required field {field}")
     if fric.ws <= 0 or fric.p <= 0 or fric.w_eps <= 0:
-        raise ValueError(f"{name_str} 中 ws, p, w_eps 必须 > 0")
+        raise ValueError(f"{name_str} requires ws > 0, p > 0, and w_eps > 0")
 
 
 def friction_low_speed_params(fric: SimpleNamespace, name_str: str) -> tuple[float, float, float, float]:

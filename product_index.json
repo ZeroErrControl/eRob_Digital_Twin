@@ -5,33 +5,27 @@
   "paths_relative_to": "product_root",
   "joint_workbench": "joint_workbench.pyw",
   "usage": "README.md",
-  "usage_zh": "README_zh.md",
   "capabilities": "CAPABILITIES.md",
-  "capabilities_zh": "CAPABILITIES_zh.md",
   "isaac_sim_guide": "Isaac-Sim-110.md",
   "isaac_sim_guide_zh": "Isaac-Sim-110_zh.md",
   "isaac_sim_extension": "isaac_sim_extension/README.md",
   "isaac_sim_extension_zh": "isaac_sim_extension/README_zh.md",
   "models": "knowledge/models.json",
   "parameter_generality_guide": "knowledge/PARAMETER_CALIBRATION_TIERS.md",
-  "parameter_generality_guide_zh": "knowledge/PARAMETER_CALIBRATION_TIERS_zh.md",
   "parameter_classification": "knowledge/parameter_classification.json",
   "installed_parameters": "assembly/installed_axes.json",
   "mechanical_catalog": "mechanics/catalog.json",
   "manual_pages": "knowledge/manual_pages.json",
   "diagnostic_guide": "knowledge/USAGE_AND_DIAGNOSTICS.md",
-  "diagnostic_guide_zh": "knowledge/USAGE_AND_DIAGNOSTICS_zh.md",
   "measurement_channels": "knowledge/signals.json",
   "communication": {
     "guide": "communication/README.md",
-    "guide_zh": "communication/README_zh.md",
     "canopen": "communication/reference/canopen.json",
     "canopen_eds": "communication/reference/ZeroErr Driver_V1.5.eds",
     "ethercat": "communication/reference/ethercat.json",
     "ethercat_esi": "communication/reference/ZeroErr Driver_V3.2.0.xml",
     "faults": "communication/reference/faults.json",
     "gcan_driver_guide": "communication/vendor/README.md",
-    "gcan_driver_guide_zh": "communication/vendor/README_zh.md",
     "official_manuals_url": "https://www.zeroerr.cn/download/eRob.html",
     "firmware_baseline": "X5072917X",
     "ai_control_toolkit": "communication/ai_control_toolkit",
@@ -40,15 +34,12 @@
   },
   "newton_assembly": "assembly/robot.json",
   "newton_integration": "engine/MODEL_ARCHITECTURE.md",
-  "newton_integration_zh": "engine/MODEL_ARCHITECTURE_zh.md",
   "example_workflow": "examples/README.md",
-  "example_workflow_zh": "examples/README_zh.md",
   "examples": [
     {
       "name": "Pattern 1 · Mecha",
       "directory": "examples/pattern_1",
       "real_alignment": "examples/pattern_1/real_alignment.png",
-      "real_alignment_zh": "examples/pattern_1/real_alignment_zh.png",
       "real_measurement": "examples/pattern_1/real_measurement.npz",
       "real_demo_video": "examples/pattern_1/real_demo_720p.mp4"
     },
@@ -56,12 +47,10 @@
       "name": "Pattern 2 · Great Wave",
       "directory": "examples/pattern_2",
       "real_alignment": "examples/pattern_2/real_alignment.png",
-      "real_alignment_zh": "examples/pattern_2/real_alignment_zh.png",
       "real_measurement": "examples/pattern_2/real_measurement.npz"
     }
   ],
   "model_parameter_gaps": "knowledge/MODEL_PARAMETER_GAPS.md",
-  "model_parameter_gaps_zh": "knowledge/MODEL_PARAMETER_GAPS_zh.md",
   "mechanical_variants": "mechanics/cad_downloads.html",
   "control_modes": [
     "position",
@@ -69,18 +58,13 @@
     "current"
   ],
   "gui_languages": [
-    "zh",
-    "en",
-    "ja"
+    "en"
   ],
   "calibration": {
     "guide": "calibration/README.md",
-    "guide_zh": "calibration/README_zh.md",
     "workflow": "calibration/CALIBRATION_WORKFLOW.md",
-    "workflow_zh": "calibration/CALIBRATION_WORKFLOW_zh.md",
     "worked_example_dir": "calibration/erob142_120_v4",
     "worked_example_readme": "calibration/erob142_120_v4/README.md",
-    "worked_example_readme_zh": "calibration/erob142_120_v4/README_zh.md",
     "noload_script": "calibration/erob142_120_v4/calibrate_noload.py",
     "unified_script": "calibration/erob142_120_v4/calibrate_unified.py"
   },

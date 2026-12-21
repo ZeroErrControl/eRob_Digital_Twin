@@ -174,7 +174,7 @@ class StopAndPpTests(unittest.TestCase):
         self.assertEqual(session.read("Pos"), 0)
         self.assertFalse(result["arrival_confirmed"])
     def test_pp_missing_ack_or_missing_release_times_out(self):
-        for mode, label in (("never_ack", "未确认"), ("never_clear", "未释放")):
+        for mode, label in (("never_ack", "not acknowledged"), ("never_clear", "not released")):
             session = PpModel(self.clock, **{mode: True})
             with self.assertRaisesRegex(TimeoutError, label):
                 session.pp_setpoint(4369)

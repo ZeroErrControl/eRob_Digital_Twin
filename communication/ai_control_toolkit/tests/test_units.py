@@ -14,7 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 import units
 import zeroerr
 
-# 测试里出现的 524288 只是手册普通 19 位型号的示例值（V3.44 §9.1），工具本身不内置。
+# 524288 in these tests is merely the manual's 19-bit example (V3.44 §9.1); the tool has no built-in resolution.
 MANUAL_19BIT = 524288
 
 
@@ -27,7 +27,7 @@ def run_cli(function, argv):
 
 class PureFunctionTests(unittest.TestCase):
     def test_manual_example_20_degrees(self):
-        # V3.44 §9.1：20° 对应 20 ÷ 360 × 524288 = 29127.1…
+        # V3.44 §9.1: 20 deg corresponds to 20 / 360 * 524288 = 29127.1...
         item = units.deg_to_counts(20, MANUAL_19BIT)
         self.assertEqual(item["counts"], 29127)
         self.assertEqual(item["back_deg"], 29127 * 360 / MANUAL_19BIT)
@@ -41,7 +41,7 @@ class PureFunctionTests(unittest.TestCase):
             self.assertEqual(units.counts_to_deg(cpr, cpr), 360.0)
 
     def test_ties_round_half_away_from_zero(self):
-        # cpr=720：1 count = 0.5°，0.25° 恰好半个 count。
+        # cpr=720: 1 count = 0.5 deg, so 0.25 deg is an exact half-count tie.
         expected = {0.25: 1, -0.25: -1, 0.75: 2, -0.75: -2, 1.25: 3, -1.25: -3}
         for deg, counts in expected.items():
             self.assertEqual(units.deg_to_counts(deg, 720)["counts"], counts, deg)
@@ -58,7 +58,7 @@ class PureFunctionTests(unittest.TestCase):
         item = units.deg_to_counts(0.1, 3600)
         self.assertEqual(item["counts"], 1)
         self.assertEqual(item["error_deg"], 0.0)
-        # 0.025° × 7200 / 360 = 0.5，按十进制字面值判为恰好半个 count。
+        # 0.025 deg * 7200 / 360 = 0.5: evaluated from the decimal literal as an exact half-count tie.
         self.assertEqual(units.deg_to_counts(0.025, 7200)["counts"], 1)
         self.assertEqual(units.deg_to_counts(Decimal("-0.025"), 7200)["counts"], -1)
         self.assertEqual(units.deg_to_counts(Fraction(1, 2), 720)["counts"], 1)
@@ -133,7 +133,7 @@ class ConvertTests(unittest.TestCase):
         self.assertIn("position", result)
         for key in ("velocity", "acceleration", "window", "position_from_counts"):
             self.assertNotIn(key, result)
-        self.assertIn("调用者", result["source"])
+        self.assertIn("caller", result["source"])
         self.assertEqual(result["warnings"], [])
 
     def test_dint_boundaries(self):
@@ -148,7 +148,7 @@ class ConvertTests(unittest.TestCase):
         result = units.convert(360, deg_per_s=-5)
         self.assertEqual(result["velocity"]["counts_per_s"], -5)
         self.assertEqual(result["velocity"]["fits"], {"0x60FF": True, "0x606C": True, "0x6081": False})
-        self.assertTrue(any("0x6081" in w and "无符号" in w for w in result["warnings"]))
+        self.assertTrue(any("0x6081" in w and "unsigned" in w for w in result["warnings"]))
 
     def test_udint_boundaries_for_acceleration(self):
         self.assertTrue(all(units.convert(360, deg_per_s2=2 ** 32 - 1)["acceleration"]["fits"].values()))
@@ -161,15 +161,15 @@ class ConvertTests(unittest.TestCase):
             units.convert(360, window_deg=-0.5)
         tiny = units.convert(360, window_deg=0.1)
         self.assertEqual(tiny["window"]["counts"], 0)
-        self.assertTrue(any("窗口" in w for w in tiny["warnings"]))
-        # 0x6065/0x6067 手册为 UDINT、EDS 为 INTEGER32，取交集。
+        self.assertTrue(any("Window" in w for w in tiny["warnings"]))
+        # 0x6065/0x6067: manual specifies UDINT while EDS specifies INTEGER32; use their intersection.
         self.assertTrue(all(units.convert(360, window_deg=2 ** 31 - 1)["window"]["fits"].values()))
         self.assertFalse(any(units.convert(360, window_deg=2 ** 31)["window"]["fits"].values()))
 
     def test_nonzero_rounding_to_zero_is_warned(self):
         result = units.convert(360, deg_per_s=0.4)
         self.assertEqual(result["velocity"]["counts_per_s"], 0)
-        self.assertTrue(any("为 0 count" in w for w in result["warnings"]))
+        self.assertTrue(any("to 0 count" in w for w in result["warnings"]))
 
 
 class CliTests(unittest.TestCase):
@@ -181,7 +181,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(out["ok"])
         self.assertEqual(out["counts_per_rev"], MANUAL_19BIT)
-        self.assertIn("调用者", out["source"])
+        self.assertIn("caller", out["source"])
         self.assertEqual(out["position"]["counts"], 4369)
         self.assertEqual(out["velocity"]["counts_per_s"], 2913)
         self.assertEqual(out["acceleration"]["counts_per_s2"], 2913)
@@ -239,7 +239,7 @@ class CliTests(unittest.TestCase):
 
     def test_no_quantity_and_unknown_options(self):
         self.assertEqual(run_cli(units.main, ["--counts-per-rev", "360"])[0], 1)
-        # 不接受前缀缩写，避免 --window 被悄悄当成 --window-deg。
+        # Reject prefix abbreviations so --window is never silently interpreted as --window-deg.
         self.assertEqual(run_cli(units.main, ["--counts-per-rev", "360", "--window", "0.5"])[0], 1)
         self.assertEqual(run_cli(units.main, ["--counts-per-rev", "360", "--bogus", "1"])[0], 1)
 

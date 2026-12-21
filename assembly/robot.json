@@ -16,10 +16,10 @@
   "scope": "Geometry, mass allocation and limits for the six-axis flexible Newton arm.",
   "torque_assessment": {
     "field": "start_stop_allowable_torque_Nm",
-    "official_label": "启停峰值扭矩",
+    "official_label": "Start/stop peak allowable torque",
     "rule": "abs(required_output_torque_Nm) <= start_stop_allowable_torque_Nm"
   },
-  "output_flange_tilt_model": "绕输出轴垂直平面内两方向采用相同角刚度，转动中心暂取输出法兰原点；直接径向/轴向平移柔度另行定义。",
+  "output_flange_tilt_model": "Isotropic bending stiffness along both axes perpendicular to the output shaft, pivoted at the output flange origin; direct radial/axial translational compliance is defined separately.",
   "omissions": [
     "cables, cable guards, connector masses and fastening screws",
     "contact and self-collision",
@@ -716,7 +716,7 @@
       "approximate": false
     },
     {
-      "name": "2-091-001 5kg底座",
+      "name": "2-091-001 5kg Base",
       "link": "link0",
       "mass_kg": 0.6457515295640675,
       "volume_cm3": 230.62554627288122,
@@ -746,7 +746,7 @@
       ]
     },
     {
-      "name": "3-091-001 底座钣金",
+      "name": "3-091-001 Base Sheet Metal Cover",
       "link": "link0",
       "mass_kg": 0.03301850415650594,
       "volume_cm3": 12.229075613520717,
@@ -776,7 +776,7 @@
       ]
     },
     {
-      "name": "2-091-002 5kg二关节连杆",
+      "name": "2-091-002 5kg Joint-2 Link",
       "link": "link2",
       "mass_kg": 1.5295458910291844,
       "volume_cm3": 546.2663896532802,
@@ -806,7 +806,7 @@
       ]
     },
     {
-      "name": "2-091-005 5kg三关节连杆",
+      "name": "2-091-005 5kg Joint-3 Link",
       "link": "link3",
       "mass_kg": 1.2013618771142862,
       "volume_cm3": 444.94884337566157,
@@ -836,7 +836,7 @@
       ]
     },
     {
-      "name": "2-130-003 机器人三轴输出转接",
+      "name": "2-130-003 Axis-3 Output Adapter",
       "link": "link3",
       "mass_kg": 0.4822175074098259,
       "volume_cm3": 172.22053836065209,
@@ -866,7 +866,7 @@
       ]
     },
     {
-      "name": "2-130-004 机器人三轴外壳转接",
+      "name": "2-130-004 Axis-3 Housing Adapter",
       "link": "link3",
       "mass_kg": 0.24467913757293988,
       "volume_cm3": 87.38540627604995,
@@ -896,7 +896,7 @@
       ]
     },
     {
-      "name": "110假轴",
+      "name": "110 Dummy Shaft",
       "link": "link3",
       "mass_kg": 2.1932564590997137,
       "volume_cm3": 783.3058782498977,
