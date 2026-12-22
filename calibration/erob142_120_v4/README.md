@@ -1,6 +1,6 @@
 # Worked Calibration Example: ZeroErr `eRob142-120 V4` (39 Bench Cases)
 
-> **Actuator:** `eRob142-120 V4` (`N = 120`, exact kinematic ratio `Nkin = 121`, `PolePrs = 5`, standard `iC-MU FILT 5`)  
+> **Actuator:** `eRob142-120 V4` (`N = 120`, exact kinematic ratio `Nkin = 121`, `PolePrs = 5`, `iC-MU FILT 5`)  
 > **Dataset:** 27 no-load cases ([data/noload/manifest.json](data/noload/manifest.json), `5.9 min`) + 12 gravity-loaded cases ([data/loaded_133nm/manifest.json](data/loaded_133nm/manifest.json), `TauG = 133.023 N·m` = `83.1%` rated, `6.5 min`) — **12.4 min total bench capture**  
 > **Workflow Reference:** [../CALIBRATION_WORKFLOW.md](../CALIBRATION_WORKFLOW.md)  
 > **Promoted Parameter File:** [../../parameters/models/erob142_120.json](../../parameters/models/erob142_120.json) (promoted baseline from the same 39-case dataset; [results/erob142_120_v4_unified_v13.json](results/erob142_120_v4_unified_v13.json) is the reproducible output with Stage L3 `preload_Nm` anchored at the `40.0 N·m` single-load prior — `< 0.6%` torque-loss difference across `0–133 N·m`)

@@ -45,7 +45,7 @@ Some models use `Ts = 1.2 × Tc` or fix motor-side low-speed friction boost at z
 - **`eRob90-100 V6`** (`v15`): nominal ratio `100` (kinematic reduction ratio `101`), `R = 0.28 Ω`, closed-loop equivalent inductance `L = 0.3585 mH`; upgraded to full loaded pure-physics calibration (enabling dual-side rheological friction, O2/O4 geometric meshing completion, and `harmonic_mechanics` viscoelastic relaxation / internal dynamic compliance / four-quadrant meshing loss).
 - **`eRob110-120 V6`** (`v16`): nominal ratio `120`, `R = 0.128 Ω`, `L = 0.1633 mH`; upgraded to full loaded pure-physics calibration (including dual-encoder `FILT5` filtering, current-sampling error compensation, and the complete `harmonic_mechanics` branch).
 - **`eRob142-120`** (`v13`): nominal ratio `120`, `R = 0.059 Ω`, `L = 0.2167 mH`, `Kt = 0.22 N·m/A`; full loaded pure-physics calibration completed, now supporting full closed-loop dynamic simulation in position, velocity, and current modes.
-- **`eRob170-120`** (`v13`) supports position, velocity and current control. See its [loaded calibration parameters](../parameters/models/erob170_120.json).
+- **`eRob170-120`** (`v13`) supports position, velocity and current control (uses `motor_filt = load_filt = 6` as a newer-module example; `FILT 5` vs. `FILT 6` depends on older vs. newer module revision rather than model). See its [loaded calibration parameters](../parameters/models/erob170_120.json).
 
 ## How the Five Compatibility Fields Are Derived
 
