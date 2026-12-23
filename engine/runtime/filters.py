@@ -8,6 +8,8 @@ from functools import lru_cache
 import numpy as np
 from scipy.linalg import expm
 
+from .ic_mu_filter import DEFAULT_IC_MU_ZETA
+
 
 def paired_encoder_filter_config(enc):
     """Return (motor_mpc, load_mpc, motor_filt, load_filt) for configured iC-MU FILT5/FILT6 sensors."""
@@ -22,6 +24,32 @@ def paired_encoder_filter_config(enc):
     if any(v != int(v) or v <= 0 for v in periods):
         raise ValueError("Encoder MPC must be a positive integer number of periods per revolution")
     return int(periods[0]), int(periods[1]), int(motor_filt), int(load_filt)
+
+
+def paired_encoder_filter_zeta(enc, default: float = DEFAULT_IC_MU_ZETA) -> float:
+    """Return the damping ratio zeta for the 2nd-order iC-MU tracking filter (0.0 selects legacy 1-pole).
+
+    When `enc.encoder_filter` is configured:
+    - `order == 1` selects legacy 1-pole (`0.0`);
+    - an explicit `zeta` field (`>= 0.0`) takes precedence;
+    - otherwise defaults to `DEFAULT_IC_MU_ZETA` (0.65, hardware-aligned 2nd-order model).
+    """
+    config = getattr(enc, "encoder_filter", None)
+    if config is None:
+        return 0.0
+    fields = config if isinstance(config, dict) else vars(config)
+    order = fields.get("order", None)
+    if order is not None:
+        if order not in (1, 2):
+            raise ValueError("Encoder filter order must be 1 (legacy 1-pole) or 2 (2nd-order tracking filter)")
+        if order == 1:
+            return 0.0
+    if "zeta" in fields and fields["zeta"] is not None:
+        zeta = float(fields["zeta"])
+        if zeta < 0.0 or not np.isfinite(zeta):
+            raise ValueError("Encoder filter zeta must be finite and >= 0.0")
+        return zeta
+    return float(default)
 
 
 def paired_encoder_filter_mpc(enc):

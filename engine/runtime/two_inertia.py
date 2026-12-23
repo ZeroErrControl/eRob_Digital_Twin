@@ -32,8 +32,8 @@ from .harmonic_mechanics import (
 )
 from .angle_torque import AngleTorqueSource
 from .friction import _advance_mech_axis_event_nb, _advance_mech_pair_implicit_damping_nb, _stribeck_friction_nb
-from .filters import c2d_zoh, lpf2_zoh, paired_encoder_filter_config, velocity_loop_filter
-from .ic_mu_filter import ic_mu_filt
+from .filters import c2d_zoh, lpf2_zoh, paired_encoder_filter_config, paired_encoder_filter_zeta, velocity_loop_filter
+from .ic_mu_filter import ic_mu_filt, ic_mu_filt_2p
 from .spring_speed import prepare_spring_speed_gain, spring_speed_gain_nb
 EPS = np.finfo(float).eps
 
@@ -273,7 +273,8 @@ S_ENCODER_FILTER = 44
 S_MEMORY_TWIST = S_ENCODER_FILTER + 4
 S_MEMORY_TORQUE = S_MEMORY_TWIST + 1
 S_HARMONIC_MECH = S_MEMORY_TORQUE + 1
-N_RUNTIME_STATE_FLOATS = S_HARMONIC_MECH + HARMONIC_MECH_STATE_DIM
+S_ENCODER_FILTER_V = S_HARMONIC_MECH + HARMONIC_MECH_STATE_DIM
+N_RUNTIME_STATE_FLOATS = S_ENCODER_FILTER_V + 2
 
 SI_WI = 0
 SI_WW = 1
@@ -388,6 +389,10 @@ def _adapt_runtime_state(
         result.values = np.r_[result.values, motor, motor, load, load]
     if result.values.size == S_MEMORY_TWIST:
         result.values = np.r_[result.values, np.nan, 0.]
+    if result.values.size == S_HARMONIC_MECH:
+        result.values = np.r_[result.values, np.zeros(HARMONIC_MECH_STATE_DIM, dtype=np.float64)]
+    if result.values.size == S_ENCODER_FILTER_V:
+        result.values = np.r_[result.values, 0.0, 0.0]
     if result.voltage_delay.size != int(flags[4]) + 1:
         result.voltage_delay, result.indices[SI_WI] = _resize_delay_buffer(
             result.voltage_delay, int(result.indices[SI_WI]), int(flags[4]) + 1,
@@ -1620,6 +1625,7 @@ def prepare_runtime(
     nd_w = max(0, matlab_round_scalar(delaytime_w / Ts) - 1)
     nd_th = max(0, matlab_round_scalar(delaytime_theta / Ts) - 1)
     motor_mpc, load_mpc, motor_filt, load_filt = paired_encoder_filter_config(P.enc)
+    ic_mu_zeta_ppm = int(round(paired_encoder_filter_zeta(P.enc) * 1_000_000.0))
     if motor_mpc:
         nd_w = nd_th = 0
 
@@ -1819,7 +1825,7 @@ def prepare_runtime(
             spring_model,
             int(order2_flex_series_envelope_recruitment_enable),
             int(hms_enable),
-            motor_mpc, load_mpc, motor_filt, load_filt,
+            motor_mpc, load_mpc, motor_filt, load_filt, ic_mu_zeta_ppm,
         ],
         dtype=np.int64,
     )
@@ -2494,6 +2500,7 @@ def _joint_servo_core_numba(
     motor_mpc, load_mpc = flags[35], flags[36]
     motor_filt = flags[37] if flags.size > 37 else 5
     load_filt = flags[38] if flags.size > 38 else 5
+    ic_mu_zeta = (flags[39] * 1.0e-6) if flags.size > 39 else 0.0
 
     len_i = nd_i + 1
     len_w = nd_w + 1
@@ -2592,6 +2599,8 @@ def _joint_servo_core_numba(
             obs_menc_o16_load_torque_scale_Nm,
         )
     motor_input_prev = motor_filtered = theta_m + e_m_o1_init + e_m_o2_init + e_m_o16_init
+    motor_filt_v = 0.0
+    load_filt_v = 0.0
     theta_m_meas_prev = _matlab_round_scalar_nb(motor_input_prev / dtheta_m_enc) * dtheta_m_enc
     e_l_o1_init = load_o1_sin*np.sin(theta_l) + load_o1_cos*np.cos(theta_l)
     load_input_prev = load_filtered = theta_l + e_l_o1_init
@@ -2672,6 +2681,8 @@ def _joint_servo_core_numba(
         hms_coordinate_prev = state_values[S_HMS_COORDINATE_PREV]
         theta_m_meas_prev = state_values[S_THETA_M_MEAS_PREV]
         motor_input_prev, motor_filtered, load_input_prev, load_filtered = state_values[S_ENCODER_FILTER:S_MEMORY_TWIST]
+        motor_filt_v = state_values[S_ENCODER_FILTER_V]
+        load_filt_v = state_values[S_ENCODER_FILTER_V + 1]
         e_rep_m = state_values[S_E_REP_M]
         e_rep_l = state_values[S_E_REP_L]
         I_w = state_values[S_I_W]
@@ -3941,8 +3952,12 @@ def _joint_servo_core_numba(
             e_l_o1 = load_o1_sin*np.sin(theta_l_k) + load_o1_cos*np.cos(theta_l_k)
         load_input = theta_l_k + e_rep_l + e_l_o1
         if motor_mpc:
-            motor_filtered = ic_mu_filt(motor_input, motor_input_prev, motor_filtered, Ts, motor_mpc, motor_filt)
-            load_filtered = ic_mu_filt(load_input, load_input_prev, load_filtered, Ts, load_mpc, load_filt)
+            if ic_mu_zeta > 0.0:
+                motor_filtered, motor_filt_v = ic_mu_filt_2p(motor_input, motor_input_prev, motor_filtered, motor_filt_v, Ts, motor_mpc, motor_filt, ic_mu_zeta)
+                load_filtered, load_filt_v = ic_mu_filt_2p(load_input, load_input_prev, load_filtered, load_filt_v, Ts, load_mpc, load_filt, ic_mu_zeta)
+            else:
+                motor_filtered = ic_mu_filt(motor_input, motor_input_prev, motor_filtered, Ts, motor_mpc, motor_filt)
+                load_filtered = ic_mu_filt(load_input, load_input_prev, load_filtered, Ts, load_mpc, load_filt)
         else:
             motor_filtered, load_filtered = motor_input, load_input
         motor_input_prev, load_input_prev = motor_input, load_input
@@ -4770,6 +4785,8 @@ def _joint_servo_core_numba(
     state_values[S_ENCODER_FILTER + 1] = motor_filtered
     state_values[S_ENCODER_FILTER + 2] = load_input_prev
     state_values[S_ENCODER_FILTER + 3] = load_filtered
+    state_values[S_ENCODER_FILTER_V] = motor_filt_v
+    state_values[S_ENCODER_FILTER_V + 1] = load_filt_v
     state_values[S_E_REP_M] = e_rep_m
     state_values[S_E_REP_L] = e_rep_l
     state_values[S_I_W] = I_w

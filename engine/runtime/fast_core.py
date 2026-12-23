@@ -30,7 +30,7 @@ from .harmonic_mechanics import (
     HARMONIC_MECH_STATE_DIM,
     step_harmonic_mechanics_axis,
 )
-from .ic_mu_filter import ic_mu_filt
+from .ic_mu_filter import ic_mu_filt, ic_mu_filt_2p
 from .spring_speed import spring_speed_gain_nb
 from . import two_inertia as _ti
 
@@ -66,6 +66,7 @@ S_ENCODER_FILTER = _ti.S_ENCODER_FILTER
 S_MEMORY_TWIST = _ti.S_MEMORY_TWIST
 S_MEMORY_TORQUE = _ti.S_MEMORY_TORQUE
 S_HARMONIC_MECH = _ti.S_HARMONIC_MECH
+S_ENCODER_FILTER_V = _ti.S_ENCODER_FILTER_V
 S_E_REP_M = _ti.S_E_REP_M
 S_E_REP_L = _ti.S_E_REP_L
 S_I_W = _ti.S_I_W
@@ -750,8 +751,13 @@ def _eval_servo_step(
     if flags[35]:
         m_filt_code = flags[37] if flags.size > 37 else 5
         l_filt_code = flags[38] if flags.size > 38 else 5
-        m_flt = ic_mu_filt(m_in, sv[2], sv[3], Ts, flags[35], m_filt_code)
-        l_flt = ic_mu_filt(l_in, sv[4], sv[5], Ts, flags[36], l_filt_code)
+        ic_mu_zeta = (flags[39] * 1.0e-6) if flags.size > 39 else 0.0
+        if ic_mu_zeta > 0.0:
+            m_flt, sv[22] = ic_mu_filt_2p(m_in, sv[2], sv[3], sv[22], Ts, flags[35], m_filt_code, ic_mu_zeta)
+            l_flt, sv[23] = ic_mu_filt_2p(l_in, sv[4], sv[5], sv[23], Ts, flags[36], l_filt_code, ic_mu_zeta)
+        else:
+            m_flt = ic_mu_filt(m_in, sv[2], sv[3], Ts, flags[35], m_filt_code)
+            l_flt = ic_mu_filt(l_in, sv[4], sv[5], Ts, flags[36], l_filt_code)
     else:
         m_flt = m_in
         l_flt = l_in
@@ -1074,8 +1080,8 @@ def _joint_servo_core_prod_numba(
         for i in range(flags[6] + 1):
             state_buf_th[i] = th_l_meas_i
 
-    # Compact servo state vector sv[0..21] and ring indices si[0..2]
-    sv = np.zeros(22, dtype=np.float64)
+    # Compact servo state vector sv[0..23] (22..23 hold 2nd-order iC-MU velocity states) and ring indices si[0..2]
+    sv = np.zeros(24, dtype=np.float64)
     sv[2], sv[3], sv[4], sv[5], sv[6] = m_in_i, m_in_i, l_in_i, l_in_i, th_m_meas_i
     sv[13] = theta_ref[0]
     sv[15] = theta_ref[0]
@@ -1110,6 +1116,7 @@ def _joint_servo_core_prod_numba(
         hms_coord_prev = state_values[S_HMS_COORDINATE_PREV]
         sv[6] = state_values[S_THETA_M_MEAS_PREV]
         sv[2], sv[3], sv[4], sv[5] = state_values[S_ENCODER_FILTER], state_values[S_ENCODER_FILTER + 1], state_values[S_ENCODER_FILTER + 2], state_values[S_ENCODER_FILTER + 3]
+        sv[22], sv[23] = state_values[S_ENCODER_FILTER_V], state_values[S_ENCODER_FILTER_V + 1]
         sv[0], sv[1] = state_values[S_E_REP_M], state_values[S_E_REP_L]
         sv[16], sv[17] = state_values[S_I_W], state_values[S_I_I]
         sv[15], sv[21] = state_values[S_THETA_REF_PREV], state_values[S_OMEGA_REF_PREV_FOR_DBG]
@@ -1381,6 +1388,7 @@ def _joint_servo_core_prod_numba(
         state_values[S_HARMONIC_MECH + _si] = hm_state[_si]
     state_values[S_ENCODER_FILTER], state_values[S_ENCODER_FILTER + 1] = sv[2], sv[3]
     state_values[S_ENCODER_FILTER + 2], state_values[S_ENCODER_FILTER + 3] = sv[4], sv[5]
+    state_values[S_ENCODER_FILTER_V], state_values[S_ENCODER_FILTER_V + 1] = sv[22], sv[23]
     state_values[S_E_REP_M], state_values[S_E_REP_L] = sv[0], sv[1]
     state_values[S_I_W], state_values[S_I_I] = sv[16], sv[17]
     state_values[S_THETA_REF_PREV] = sv[15]
@@ -1768,7 +1776,7 @@ def step_arm_port_six(
             sv13 = theta_ref_k; sv14 = 0.0; sv15 = theta_ref_k
             sv16 = 0.0; sv17 = 0.0
             sv18 = theta_ref_k if ffcur_en else 0.0
-            sv19 = sv18; sv20 = 0.0; sv21 = 0.0
+            sv19 = sv18; sv20 = 0.0; sv21 = 0.0; sv22 = 0.0; sv23 = 0.0
             si0 = 0; si1 = 0; si2 = 0
             x_fs = 0.0; w_fs = 0.0; x_fs_qs_prev = 0.0
             if fs_en and fs_inc:
@@ -1786,6 +1794,8 @@ def step_arm_port_six(
             sv3 = values_6[ax, S_ENCODER_FILTER + 1]
             sv4 = values_6[ax, S_ENCODER_FILTER + 2]
             sv5 = values_6[ax, S_ENCODER_FILTER + 3]
+            sv22 = values_6[ax, S_ENCODER_FILTER_V]
+            sv23 = values_6[ax, S_ENCODER_FILTER_V + 1]
             sv6 = values_6[ax, S_THETA_M_MEAS_PREV]
             sv7 = values_6[ax, S_XFB0]
             sv8 = values_6[ax, S_XFB1]
@@ -2136,8 +2146,13 @@ def step_arm_port_six(
         if flags_6[ax, 35]:
             m_fc = flags_6[ax, 37] if flags_6.shape[1] > 37 else 5
             l_fc = flags_6[ax, 38] if flags_6.shape[1] > 38 else 5
-            m_flt = ic_mu_filt(m_in, sv2, sv3, Ts, flags_6[ax, 35], m_fc)
-            l_flt = ic_mu_filt(l_in, sv4, sv5, Ts, flags_6[ax, 36], l_fc)
+            ic_mu_zeta = (flags_6[ax, 39] * 1.0e-6) if flags_6.shape[1] > 39 else 0.0
+            if ic_mu_zeta > 0.0:
+                m_flt, sv22 = ic_mu_filt_2p(m_in, sv2, sv3, sv22, Ts, flags_6[ax, 35], m_fc, ic_mu_zeta)
+                l_flt, sv23 = ic_mu_filt_2p(l_in, sv4, sv5, sv23, Ts, flags_6[ax, 36], l_fc, ic_mu_zeta)
+            else:
+                m_flt = ic_mu_filt(m_in, sv2, sv3, Ts, flags_6[ax, 35], m_fc)
+                l_flt = ic_mu_filt(l_in, sv4, sv5, Ts, flags_6[ax, 36], l_fc)
         else:
             m_flt = m_in
             l_flt = l_in
@@ -2350,6 +2365,8 @@ def step_arm_port_six(
         values_6[ax, S_ENCODER_FILTER + 1] = sv3
         values_6[ax, S_ENCODER_FILTER + 2] = sv4
         values_6[ax, S_ENCODER_FILTER + 3] = sv5
+        values_6[ax, S_ENCODER_FILTER_V] = sv22
+        values_6[ax, S_ENCODER_FILTER_V + 1] = sv23
         values_6[ax, S_THETA_M_MEAS_PREV] = sv6
         values_6[ax, S_XFB0] = sv7
         values_6[ax, S_XFB1] = sv8
