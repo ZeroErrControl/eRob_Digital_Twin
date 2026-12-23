@@ -17,7 +17,7 @@ from numba import njit
 from .arm_spatial_dynamics import ArmSpatial, _rotation
 from .arm_structure import beam_elements
 from .zeroerr_plant import newton, wp
-from .newton_dynamics_cache import CachedNewtonDynamics
+from .newton_dynamics_cache import CachedNewtonDynamics, eval_world_com_inertia
 
 
 NQ = 34
@@ -457,7 +457,6 @@ class FlexibleArmSpatial:
         Newton COM Jacobians are projected before multiplication to avoid
         forming a dense mass matrix for redundant section coordinates.
         """
-        from newton._src.sim.articulation import compute_body_spatial_inertia
         if self._model is None:
             self._build()
         m, state = self._model, self._state
@@ -467,8 +466,7 @@ class FlexibleArmSpatial:
         newton.eval_fk(m, state.joint_q, state.joint_qd, state)
         newton.eval_jacobian(m, state, J=self._jac, joint_S_s=self._motion)
         newton.eval_inverse_dynamics_passive(m, state, coriolis_force=self._velocity_bias)
-        wp.launch(compute_body_spatial_inertia, dim=m.body_count, device="cpu",
-                  inputs=[m.body_inertia, m.body_mass, state.body_q], outputs=[self._body_i])
+        eval_world_com_inertia(m, state, self._body_i)
         J = self._jac.numpy().reshape(m.body_count, 6, -1)[self._massive] @ S
         I = self._body_i.numpy()[self._massive]
         H = J.reshape(-1, NQ).T @ (I @ J).reshape(-1, NQ)

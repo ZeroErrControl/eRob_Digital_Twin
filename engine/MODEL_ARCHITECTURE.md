@@ -25,6 +25,12 @@ Unit-to-unit differences among installed actuators of the same model are bound i
 3. On every tick, [six-axis servo ports](arm_servo_ports.py) first evaluate electrical actuation, rheological friction, multi-branch hysteresis, and contact stiffness; [closed-loop replay kernel](csp_replay_kernel.py) then overlays geometric O2/O4 harmonics, generalized Maxwell relaxation, internal dynamic compliance, and four-quadrant meshing loss on the same 20 kHz tick; [coupled mechanics integrator](runtime/coupled_mechanics.py) advances the motor, load, and elastic DOFs. Updated states pass through the iC-MU encoder filter chain back into the next control tick. The example arm uses an R8 pen holder measuring `23.0 mm` from the flange mounting face to the holder front face, with the pen tip protruding an additional `20.5 mm`.
 4. [Synchronous CSP replay](arm.py) updates one 800 Hz command tuple across all six axes every 25 ticks; each joint internally executes 20 kHz interpolation, position filtering, and velocity feedforward. All position, current, and end-effector predictions are generated directly by the closed-loop simulation.
 
+### Newton compatibility
+
+The [dynamics adapter](newton_dynamics_cache.py) records Newton's public `eval_fk`, `eval_jacobian` and `eval_inverse_dynamics_passive` calls in a Warp graph. Each replay reads the current joint positions and velocities. The flexible arm rotates each body's inertia into the world frame at its center of mass and projects the Jacobians onto the 34 generalized coordinates before assembling the mass matrix.
+
+Both six-axis examples have been verified with Newton 1.7.0, 1.8.0 and 1.9.0 using Warp 1.19.0 on Windows x64. After changing versions, run `python -m unittest discover -s tests` from the repository root to compare the projected dynamics with Newton's dense calculation at 0, 1 and 5 kg of added payload.
+
 ### Replacing with Your Own Arm or Recalibrating
 
 First determine each axis's kinematic order, housing attachment, positive sign convention, and encoder zero offset. Enter mass, center of mass, inertia tensor, and tool TCP. Then populate or import per-axis parameters following the same JSON schema (`assembly/installed_axes.json`). Use the [calibration tiers](../knowledge/PARAMETER_CALIBRATION_TIERS.md) to decide which values can transfer between units of the same model. The [eRob142-120 V4 bench example](../calibration/erob142_120_v4/README.md) shows how to fit and verify parameters using recorded measurements.
@@ -41,4 +47,4 @@ First determine each axis's kinematic order, housing attachment, positive sign c
 | `current_demand_peak_A`, `torque_demand_peak_Nm` | Pre-clipping peak current demand (`A`) and its output-side equivalent driving torque (`N·m`) scaled by installed effective torque constant and kinematic reduction ratio |
 | `current_clipped_ticks`, `voltage_clipped_ticks` | Number of servo ticks per axis within the command segment during which current or voltage saturation occurred |
 
-End-effector predictions account for load-deformed links, tilting flanges, and the uncompressed pen-tip position. The dynamics core invokes the Newton 1.7.0 joint-tree and inverse-dynamics kernels. Two full end-to-end demonstrations are provided in [Planning & Optimization Examples](../examples/README.md).
+End-effector predictions account for load-deformed links, tilting flanges, and the uncompressed pen-tip position. Two full end-to-end demonstrations are provided in [Planning & Optimization Examples](../examples/README.md).
